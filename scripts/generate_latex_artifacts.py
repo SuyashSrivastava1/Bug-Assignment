@@ -519,7 +519,7 @@ def write_tab_shap(data: dict, tab_dir: Path) -> None:
 def write_tab_sensitivity(data: dict, tab_dir: Path) -> None:
     ds_map = data["datasets"]
     lines = [
-        r"\begin{table*}[t]",
+        r"\begin{table*}[tb]",
         r"\centering",
         r"\caption{Temporal validation-split hyperparameter sensitivity analysis across all four repositories (zero test-set tuning): (Panel~A) Stage-1 retrieval pool size $K$ showing Recall@$K$, LTR Top-1, and LTR MRR; (Panel~B) hybrid weight $\alpha$ sweep. Default configuration ($K=20$, $\alpha=0.50$) is bolded.}",
         r"\label{tab:hyperparam_k}",
@@ -650,7 +650,7 @@ def write_tab_latency(data: dict, tab_dir: Path) -> None:
         ("XGBRanker Prediction", "xgb_predict"),
     ]
     lines = [
-        r"\begin{table*}[t]",
+        r"\begin{table*}[tb]",
         r"\centering",
         r"\caption{Per-stage single-query CPU inference latency breakdown at $K=20$ (\texttt{batch\_size=1}, Intel Core Ultra 5 125U, CPU-only), reported as Mean / p95 (ms).}",
         r"\label{tab:latency_breakdown}",

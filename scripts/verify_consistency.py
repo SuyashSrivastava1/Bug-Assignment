@@ -182,7 +182,16 @@ def main() -> None:
         "HRleave", "LTR PCA-6",
         "anonymous_review_artifact.zip", "https://github.com/ Assignment",
         "PASTE_YOUR", "ANONYMOUS_REPO_URL",
+        "32.4--129.6", "32.4-129.6", "23.8--44.2", "23.8-44.2",
     ]
+    import zipfile
+    with zipfile.ZipFile(FR / "Response_to_Reviewers.docx", "r") as zf:
+        docx_xml = zf.read("word/document.xml").decode("utf-8")
+    for tok in [r"\vspace", r"\begin{", r"\end{", r"\#", r"\$", "`", "''", r"$\pm$"]:
+        check(tok not in docx_xml, f"No raw LaTeX token '{tok}' in Response_to_Reviewers.docx XML")
+    for name, content in [("Response_to_Reviewers.docx", resp_docx_txt), ("Response_to_Reviewers.pdf", resp_pdf_txt)]:
+        check("Table 14" in content, f"Has 'Table 14' in {name}")
+        check("Section V-G and Table 13" not in content and "exceptions in Table 13" not in content, f"No stale 'Table 13' CV ref in {name}")
     tb_tex = (FR / "tables" / "tab_baselines.tex").read_text(encoding="utf-8")
     tcv_tex = (FR / "tables" / "tab_temporal_cv.tex").read_text(encoding="utf-8")
     check(tb_tex.count(r"\uparrow") >= 20 and tb_tex.count(r"\downarrow") >= 2, "tab_baselines.tex has uparrow & downarrow")
