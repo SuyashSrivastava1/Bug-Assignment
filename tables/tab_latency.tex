@@ -1,0 +1,24 @@
+\begin{table*}[t]
+\centering
+\caption{Per-stage single-query CPU inference latency breakdown at $K=20$ (\texttt{batch\_size=1}, Intel Core Ultra 5 125U, CPU-only), reported as Mean / p95 (ms).}
+\label{tab:latency_breakdown}
+\renewcommand{\arraystretch}{1.12}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}l cccc@{}}
+\toprule
+\textbf{Pipeline Stage / Model} & \textbf{Eclipse IDE} & \textbf{Mozilla Firefox} & \textbf{Mozilla Core} & \textbf{Thunderbird} \\
+\midrule
+SBERT Bug Encoding & 18.89 / 22.79 & 17.86 / 21.67 & 23.58 / 31.23 & 17.85 / 22.42 \\
+TF-IDF Vectorization & 1.02 / 1.27 & 0.94 / 1.17 & 1.21 / 1.63 & 0.94 / 1.15 \\
+Dense Index Search & 32.50 / 37.96 & 30.11 / 36.05 & 177.66 / 210.82 & 10.04 / 12.07 \\
+Sparse Index Search + Top-$K$ & 4.91 / 5.59 & 4.95 / 5.71 & 32.73 / 42.92 & 2.14 / 2.51 \\
+SPW Prototype Scoring & 0.90 / 1.07 & 0.84 / 1.06 & 0.99 / 1.59 & 0.73 / 0.87 \\
+Candidate \& Feature Construction & 0.73 / 0.95 & 0.80 / 1.09 & 1.04 / 1.80 & 0.70 / 0.92 \\
+XGBRanker Prediction & 1.28 / 1.54 & 1.20 / 1.54 & 1.36 / 2.13 & 1.26 / 1.58 \\
+\midrule
+\textbf{Total End-to-End (Hybrid SPW + LTR)} & \textbf{60.23 / 68.14} & \textbf{56.70 / 65.77} & \textbf{238.56 / 274.91} & \textbf{33.66 / 38.52} \\
+Hybrid SPW + LTR + Recency ($K=20$) & 56.96 / 61.60 & 70.32 / 81.88 & 236.56 / 274.50 & 32.92 / 38.33 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}

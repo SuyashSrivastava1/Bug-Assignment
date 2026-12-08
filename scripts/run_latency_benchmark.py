@@ -108,10 +108,12 @@ def benchmark_ltr_across_k(
     def _run_one(bug, k: int):
         t0 = time.perf_counter()
         new_dense = assigner._dense_model.encode([bug.description], show_progress_bar=False)
+        t_sbert = time.perf_counter()
         new_sparse = assigner._sparse_model.transform([bug.description])
         t1 = time.perf_counter()
 
         sim_dense = cosine_similarity(new_dense, assigner._historical_dense)[0]
+        t_dense = time.perf_counter()
         sim_sparse = cosine_similarity(new_sparse, assigner._historical_sparse)[0]
         similarities = (sim_dense * assigner.alpha) + (sim_sparse * (1.0 - assigner.alpha))
         top_k_indices = similarities.argsort()[-k:][::-1]
@@ -129,10 +131,30 @@ def benchmark_ltr_across_k(
         if not available:
             available = list(assigner._active_developers)
 
-        cand_data, _ = assigner._build_candidate_features_from_retrieval(
-            bug, None, new_dense, similarities, available
-        )
-        X = np.array([f for _, f in cand_data], dtype=float)
+        t_spw0 = time.perf_counter()
+        raw_sims = cosine_similarity(new_dense, assigner._prototype_vectors)[0]
+        prototype_scores = list((raw_sims + 1.0) / 2.0)
+        t_spw1 = time.perf_counter()
+
+        rows = []
+        for dev in available:
+            valid_indices, exp, ft, ds, comp_match = assigner._get_temporal_stats(dev, bug, None)
+            if len(valid_indices) > 0:
+                sims_dev = similarities[valid_indices]
+                knn_aff = float(sims_dev.mean())
+                sim_max = float(sims_dev.max())
+            else:
+                knn_aff = 0.0
+                sim_max = 0.0
+            rows.append([
+                exp, ft, dev.success_rate, dev.workload, ds, knn_aff,
+                1.0 if comp_match else 0.0, float(len(valid_indices)), sim_max, knn_aff,
+                1.0 if bug.severity == "critical" else 0.0,
+                1.0 if bug.severity == "normal" else 0.0,
+                1.0 if bug.severity == "minor" else 0.0,
+                *prototype_scores,
+            ])
+        X = np.array(rows, dtype=float)
         t3 = time.perf_counter()
 
         scores = assigner._ltr_model.predict(X)
@@ -145,6 +167,12 @@ def benchmark_ltr_across_k(
             "feature_extraction_ms": (t3 - t2) * 1000.0,
             "xgb_predict_ms": (t4 - t3) * 1000.0,
             "total_e2e_ms": (t4 - t0) * 1000.0,
+            "sbert_encode_ms": (t_sbert - t0) * 1000.0,
+            "tfidf_transform_ms": (t1 - t_sbert) * 1000.0,
+            "dense_search_ms": (t_dense - t1) * 1000.0,
+            "sparse_search_ms": (t2 - t_dense) * 1000.0,
+            "spw_prototype_scoring_ms": (t_spw1 - t_spw0) * 1000.0,
+            "candidate_feature_construction_ms": ((t_spw0 - t2) + (t3 - t_spw1)) * 1000.0,
             "n_candidates": len(available),
         }
 
@@ -161,9 +189,58 @@ def benchmark_ltr_across_k(
             "feature_extraction": summarize_ms([r["feature_extraction_ms"] for r in records]),
             "xgb_predict": summarize_ms([r["xgb_predict_ms"] for r in records]),
             "total_e2e": summarize_ms([r["total_e2e_ms"] for r in records]),
+            "stage_breakdown": {
+                "sbert_encode": summarize_ms([r["sbert_encode_ms"] for r in records]),
+                "tfidf_transform": summarize_ms([r["tfidf_transform_ms"] for r in records]),
+                "dense_search": summarize_ms([r["dense_search_ms"] for r in records]),
+                "sparse_search": summarize_ms([r["sparse_search_ms"] for r in records]),
+                "spw_prototype_scoring": summarize_ms([r["spw_prototype_scoring_ms"] for r in records]),
+                "candidate_feature_construction": summarize_ms([r["candidate_feature_construction_ms"] for r in records]),
+                "xgb_predict": summarize_ms([r["xgb_predict_ms"] for r in records]),
+            },
             "avg_candidates": round(float(np.mean([r["n_candidates"] for r in records])), 2),
         }
     return results_by_k
+
+
+def benchmark_ltr_recency_k20(
+    assigner: BugAssigner,
+    recency_model,
+    test_bugs: list,
+    n_warmup: int = 10,
+) -> dict:
+    """Measure single-bug CPU latency for Hybrid SPW + LTR + Recency at K=20."""
+    try:
+        assigner._dense_model.to("cpu")
+    except Exception:
+        pass
+
+    def _run_one(bug):
+        t0 = time.perf_counter()
+        new_dense = assigner._dense_model.encode([bug.description], show_progress_bar=False)
+        new_sparse = assigner._sparse_model.transform([bug.description])
+        sim_dense = cosine_similarity(new_dense, assigner._historical_dense)[0]
+        sim_sparse = cosine_similarity(new_sparse, assigner._historical_sparse)[0]
+        similarities = (sim_dense * assigner.alpha) + (sim_sparse * (1.0 - assigner.alpha))
+        top_k_indices = similarities.argsort()[-20:][::-1]
+        candidate_ids = {
+            assigner._resolutions[assigner._historical_bugs[idx].id]
+            for idx in top_k_indices
+            if similarities[idx] >= 0 and assigner._historical_bugs[idx].id in assigner._resolutions
+        }
+        available = [d for d in assigner._active_developers if d.id in candidate_ids] or list(assigner._active_developers)
+        cand_data, _ = assigner._build_candidate_features_from_retrieval(
+            bug, None, new_dense, similarities, available, include_recency=True
+        )
+        X = np.array([f for _, f in cand_data], dtype=float)
+        scores = recency_model.predict(X)
+        _ = scores.argsort()[::-1]
+        return (time.perf_counter() - t0) * 1000.0
+
+    for b in test_bugs[:n_warmup]:
+        _run_one(b)
+    times = [_run_one(b) for b in test_bugs]
+    return summarize_ms(times)
 
 
 def benchmark_transformer(clf_dir: Path, test_bugs: list, n_warmup: int = 10) -> dict | None:

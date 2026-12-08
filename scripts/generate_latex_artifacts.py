@@ -337,12 +337,13 @@ def write_tab_baselines(data: dict, tab_dir: Path) -> None:
         ("WSM-Uniform ($W_j=1/6$)", "WSM-Uniform"),
         ("WSM-SPW", "WSM-SPW"),
         (r"\textbf{Hybrid SPW + LTR (Proposed)}", "Hybrid SPW + LTR (Proposed)"),
+        ("Hybrid SPW + LTR + Recency (22-dim)", "Hybrid SPW + LTR + Recency"),
     ]
 
     lines = [
         r"\begin{table*}[t]",
         r"\centering",
-        r"\caption{Comprehensive baseline comparison on identical 200-bug chronological test splits across all four repositories. Two-tailed paired bootstrap MRR significance markers ($^{*}p<0.05$, $^{\dagger}p<0.01$) compare Hybrid SPW + LTR vs.\ each baseline: $\uparrow$ denotes Hybrid SPW + LTR significantly outperforms the baseline; $\downarrow$ denotes the baseline significantly outperforms Hybrid SPW + LTR.}",
+        r"\caption{Comprehensive baseline comparison on identical 200-bug chronological test splits across all four repositories. Holm--Bonferroni-adjusted two-tailed paired bootstrap MRR significance markers ($^{*}p_{\mathrm{adj}}<0.05$, $^{\dagger}p_{\mathrm{adj}}<0.01$) compare Hybrid SPW + LTR vs.\ each baseline: $\uparrow$ denotes Hybrid SPW + LTR significantly outperforms the baseline; $\downarrow$ denotes the baseline significantly outperforms Hybrid SPW + LTR. Bottom rows report Stage-2 Conditional Ranking metrics ($d^* \in C_i$).}",
         r"\label{tab:baselines}",
         r"\renewcommand{\arraystretch}{1.12}",
         r"\resizebox{\textwidth}{!}{%",
@@ -369,14 +370,16 @@ def write_tab_baselines(data: dict, tab_dir: Path) -> None:
 
         for label, mkey in models:
             is_prop = mkey == "Hybrid SPW + LTR (Proposed)"
+            is_rec = mkey == "Hybrid SPW + LTR + Recency"
             cells = []
             for ds in (ds1, ds2):
                 m = ds_map[ds]["single_split_test"][mkey]
                 sig = ds_map[ds]["single_split_significance"].get(mkey, {})
                 mark = ""
-                if not is_prop and sig:
-                    pv_b = sig["paired_bootstrap"]["delta_mrr"]["p_value_two_tailed"]
-                    dv_b = sig["paired_bootstrap"]["delta_mrr"]["observed_diff"]
+                if not is_prop and not is_rec and sig:
+                    dm = sig["paired_bootstrap"]["delta_mrr"]
+                    pv_b = dm.get("p_value_holm_two_tailed", dm["p_value_two_tailed"])
+                    dv_b = dm["observed_diff"]
                     arr_b = r"\uparrow" if dv_b > 0 else r"\downarrow"
                     if pv_b < 0.01:
                         mark = rf"$^{{\dagger{arr_b}}}$"
@@ -390,6 +393,18 @@ def write_tab_baselines(data: dict, tab_dir: Path) -> None:
                     cells.append(f"{m['top1']:.2f} & {m['top3']:.2f} & {m['top5']:.2f} & {m['mrr']:.4f}{mark}")
             lines.append(f"{label} & {cells[0]} & {cells[1]} \\\\")
 
+        lines.append(r"\midrule")
+        for clabel, ckey in [
+            (r"Stage-2 Cond.\ (Hybrid SPW + LTR, $d^*\!\in C_i$)", "Hybrid SPW + LTR (Proposed)"),
+            (r"Stage-2 Cond.\ (+ Recency, $d^*\!\in C_i$)", "Hybrid SPW + LTR + Recency"),
+        ]:
+            c1 = ds_map[ds1]["single_split_conditional_stage2"][ckey]
+            c2 = ds_map[ds2]["single_split_conditional_stage2"][ckey]
+            lines.append(
+                f"{clabel} & {c1['cond_top1']:.2f} & {c1['cond_top3']:.2f} & {c1['cond_top5']:.2f} & {c1['cond_mrr']:.4f}"
+                f" & {c2['cond_top1']:.2f} & {c2['cond_top3']:.2f} & {c2['cond_top5']:.2f} & {c2['cond_mrr']:.4f} \\\\"
+            )
+
     lines.extend([
         r"\bottomrule",
         r"\end{tabular}%",
@@ -402,7 +417,8 @@ def write_tab_baselines(data: dict, tab_dir: Path) -> None:
 def write_tab_ablation(data: dict, tab_dir: Path) -> None:
     ds_map = data["datasets"]
     variants = [
-        (r"\textbf{Full LTR (19-dim)}", "Full LTR (19-dim)", True),
+        (r"\textbf{Full LTR (Raw $R_1$--$R_6$, 19-dim)}", "Full LTR (19-dim)", True),
+        (r"LTR w/ Weighted SPW ($W_1$--$W_6$, 19-dim)", "LTR w/ Weighted SPW (W_1..W_6)", False),
         (r"w/o SPW / Cat.\ D (13-dim)", "LTR w/o SPW / Cat. D (13-dim)", False),
         (r"LTR + PCA-6 Control (19-dim)", "LTR + PCA-6 Control", False),
         (r"LTR + RandProj-6 Control (19-dim)", "LTR + RandProj-6 Control", False),
@@ -414,22 +430,22 @@ def write_tab_ablation(data: dict, tab_dir: Path) -> None:
     lines = [
         r"\begin{table*}[t]",
         r"\centering",
-        r"\caption{5-fold expanding-window temporal CV ablation study across all four repositories (all variants retrained from scratch). $\Delta\mathrm{MRR}$ and two-tailed $p$-values compare Full LTR minus each ablated variant via paired bootstrap ($n=10{,}000$).}",
+        r"\caption{5-fold expanding-window temporal CV ablation study across all four repositories (9 variants, all retrained from scratch). $\Delta\mathrm{MRR}$ and two-tailed $p_{\mathrm{strat}}\,/\,p_{\mathrm{holm}}$ compare Full LTR minus each ablated variant via fold-stratified paired bootstrap ($n=10{,}000$) with Holm--Bonferroni correction across the 8 comparisons per repository.}",
         r"\label{tab:ablation}",
         r"\renewcommand{\arraystretch}{1.12}",
         r"\resizebox{\textwidth}{!}{%",
         r"\begin{tabular}{@{}ll ccc c@{}}",
         r"\toprule",
-        r"\textbf{Repository} & \textbf{Variant} & \textbf{Top-1 (Mean $\pm$ Std)} & \textbf{MRR (Mean $\pm$ Std)} & $\mathbf{\Delta\mathrm{MRR}}$ \textbf{[95\% CI]} & $\mathbf{p}$\textbf{-value} \\",
+        r"\textbf{Repository} & \textbf{Variant} & \textbf{Top-1 (Mean $\pm$ Std)} & \textbf{MRR (Mean $\pm$ Std)} & $\mathbf{\Delta\mathrm{MRR}}$ \textbf{[95\% CI]} & $\mathbf{p_{\mathrm{strat}}\,/\,p_{\mathrm{holm}}}$ \\",
         r"\midrule",
     ]
     for ds_name in DS_ORDER:
         abl = ds_map[ds_name]["ablation_study"]["temporal_cv_5fold"]
         summ = abl["summary"]
-        sig = abl["pooled_significance_vs_full"]
+        sig = abl["fold_stratified_significance_vs_full"]
         for idx, (label, vkey, is_full) in enumerate(variants):
             s = summ[vkey]
-            ds_col = rf"\multirow{{8}}{{*}}{{{ds_name}}}" if idx == 0 else ""
+            ds_col = rf"\multirow{{9}}{{*}}{{{ds_name}}}" if idx == 0 else ""
             t1_str = f"{s['top1_mean']:.2f}$\\pm${s['top1_std']:.2f}\\%"
             mrr_str = f"{s['mrr_mean']:.4f}$\\pm${s['mrr_std']:.4f}"
             if is_full:
@@ -437,7 +453,7 @@ def write_tab_ablation(data: dict, tab_dir: Path) -> None:
             else:
                 dm = sig[vkey]["delta_mrr"]
                 d_str = f"{dm['observed_diff']:+.4f} [{dm['ci_95_low']:+.4f}, {dm['ci_95_high']:+.4f}]"
-                p_str = fmt_p(dm["p_value_two_tailed"])
+                p_str = f"{fmt_p(dm['p_value_two_tailed'])} / {fmt_p(dm['p_value_holm_two_tailed'])}"
                 lines.append(f"{ds_col} & {label} & {t1_str} & {mrr_str} & {d_str} & {p_str} \\\\")
         lines.append(r"\midrule")
     lines[-1] = r"\bottomrule"
@@ -505,12 +521,14 @@ def write_tab_sensitivity(data: dict, tab_dir: Path) -> None:
     lines = [
         r"\begin{table*}[t]",
         r"\centering",
-        r"\caption{Hyperparameter sensitivity analysis across all four repositories: (Panel~A) Stage-1 retrieval pool size $K$ showing Recall@$K$, LTR Top-1, and LTR MRR; (Panel~B) Validation-split hybrid weight $\alpha$ sweep. Default configuration ($K=20$, $\alpha=0.50$) is bolded.}",
+        r"\caption{Temporal validation-split hyperparameter sensitivity analysis across all four repositories (zero test-set tuning): (Panel~A) Stage-1 retrieval pool size $K$ showing Recall@$K$, LTR Top-1, and LTR MRR; (Panel~B) hybrid weight $\alpha$ sweep. Default configuration ($K=20$, $\alpha=0.50$) is bolded.}",
         r"\label{tab:hyperparam_k}",
         r"\renewcommand{\arraystretch}{1.14}",
         r"\resizebox{\textwidth}{!}{%",
         r"\begin{tabular}{@{}c ccc ccc ccc ccc@{}}",
         r"\toprule",
+        r"\multicolumn{13}{@{}l}{\textbf{Panel A: Temporal Validation-Split Stage-1 Candidate Pool Size $K$ Sweep}} \\",
+        r"\midrule",
         r"& \multicolumn{3}{c}{\textbf{Eclipse IDE}} & \multicolumn{3}{c}{\textbf{Mozilla Firefox}} & \multicolumn{3}{c}{\textbf{Mozilla Core}} & \multicolumn{3}{c}{\textbf{Thunderbird}} \\",
         r"\cmidrule(lr){2-4} \cmidrule(lr){5-7} \cmidrule(lr){8-10} \cmidrule(lr){11-13}",
         r"$\mathbf{K}$ & \textbf{R@$K$} & \textbf{Top-1} & \textbf{MRR} & \textbf{R@$K$} & \textbf{Top-1} & \textbf{MRR} & \textbf{R@$K$} & \textbf{Top-1} & \textbf{MRR} & \textbf{R@$K$} & \textbf{Top-1} & \textbf{MRR} \\",
@@ -519,10 +537,10 @@ def write_tab_sensitivity(data: dict, tab_dir: Path) -> None:
     for k in [5, 10, 15, 20, 25, 30]:
         cells = []
         for ds in DS_ORDER:
-            entry = ds_map[ds]["hyperparameter_sensitivity"]["k"][str(k)]
-            r_pct = entry["stage1_recall"]["recall_pct"]
-            t1 = entry["ltr"]["top1"]
-            mrr = entry["ltr"]["mrr"]
+            entry = ds_map[ds]["hyperparameter_sensitivity"]["k_validation_sweep"][str(k)]
+            r_pct = entry["val_stage1_recall"]["recall_pct"]
+            t1 = entry["val_ltr"]["top1"]
+            mrr = entry["val_ltr"]["mrr"]
             if k == 20:
                 cells.append(f"\\textbf{{{r_pct:.2f}}} & \\textbf{{{t1:.2f}}} & \\textbf{{{mrr:.4f}}}")
             else:
@@ -560,17 +578,18 @@ def write_tab_temporal_cv(data: dict, tab_dir: Path) -> None:
     lines = [
         r"\begin{table*}[t]",
         r"\centering",
-        r"\caption{5-fold expanding-window temporal cross-validation results across all four repositories: raw per-fold Top-1 (\%) / MRR, Mean $\pm$ Std, and two-tailed pooled paired bootstrap ($n=10{,}000$) MRR $p$-values vs.\ Hybrid SPW + LTR ($\uparrow$: Hybrid SPW + LTR significantly outperforms the baseline; $\downarrow$: the baseline significantly outperforms Hybrid SPW + LTR).}",
+        r"\caption{5-fold expanding-window temporal cross-validation results across all four repositories: raw per-fold Top-1 (\%) / MRR, Mean $\pm$ Std, and two-tailed fold-stratified paired bootstrap ($n=10{,}000$) Holm--Bonferroni-adjusted MRR $p_{\mathrm{holm}}$ vs.\ Hybrid SPW + LTR ($\uparrow$: Hybrid SPW + LTR significantly outperforms the baseline; $\downarrow$: the baseline significantly outperforms Hybrid SPW + LTR; for +Recency, raw fold-stratified $p_{\mathrm{strat}}$ vs.\ recency-free Hybrid SPW + LTR is shown).}",
         r"\label{tab:temporal_cv}",
         r"\renewcommand{\arraystretch}{1.12}",
         r"\resizebox{\textwidth}{!}{%",
         r"\begin{tabular}{@{}ll ccccc cc@{}}",
         r"\toprule",
-        r"\textbf{Repository} & \textbf{Model} & \textbf{Fold 1} & \textbf{Fold 2} & \textbf{Fold 3} & \textbf{Fold 4} & \textbf{Fold 5} & \textbf{Mean $\pm$ Std (Top-1 / MRR)} & $\mathbf{p}$\textbf{-value (vs.\ LTR)} \\",
+        r"\textbf{Repository} & \textbf{Model} & \textbf{Fold 1} & \textbf{Fold 2} & \textbf{Fold 3} & \textbf{Fold 4} & \textbf{Fold 5} & \textbf{Mean $\pm$ Std (Top-1 / MRR)} & $\mathbf{p_{\mathrm{holm}}}$ \textbf{(vs.\ LTR)} \\",
         r"\midrule",
     ]
     cv_models = [
         ("Hybrid SPW + LTR", "Hybrid SPW + LTR (Proposed)", True),
+        ("Hybrid SPW + LTR + Recency", "Hybrid SPW + LTR + Recency", False),
         ("WSM-SPW", "WSM-SPW", False),
         ("WSM-Uniform", "WSM-Uniform", False),
         ("Popularity", "Most-Frequent-Developer", False),
@@ -582,8 +601,8 @@ def write_tab_temporal_cv(data: dict, tab_dir: Path) -> None:
         cv = ds_map[ds_name]["temporal_cv_5fold"]
         pf = cv["per_fold"]
         summ = cv["summary"]
-        sig = cv["pooled_cv_significance"]["comparisons"]
-        pooled_n = cv["pooled_cv_significance"]["total_N"]
+        sig = cv["fold_stratified_cv_significance"]["comparisons"]
+        pooled_n = cv["fold_stratified_cv_significance"]["total_N"]
         n_models = len(cv_models) + (1 if "DistilRoBERTa (Cand Space)" in summ else 0)
         models_here = list(cv_models)
         if "DistilRoBERTa (Cand Space)" in summ:
@@ -598,8 +617,9 @@ def write_tab_temporal_cv(data: dict, tab_dir: Path) -> None:
             if is_prop:
                 p_str = "---"
             else:
-                pv_c = sig[mkey]["delta_mrr"]["p_value_two_tailed"]
-                dv_c = sig[mkey]["delta_mrr"]["observed_diff"]
+                dm = sig[mkey]["delta_mrr"]
+                pv_c = dm.get("p_value_holm_two_tailed", dm["p_value_two_tailed"])
+                dv_c = dm["observed_diff"]
                 arr_c = r"\uparrow" if dv_c > 0 else r"\downarrow"
                 if pv_c < 0.0001:
                     p_str = rf"$<0.0001\;{arr_c}$"
@@ -616,6 +636,52 @@ def write_tab_temporal_cv(data: dict, tab_dir: Path) -> None:
     lines[-1] = r"\bottomrule"
     lines.extend([r"\end{tabular}%", r"}", r"\end{table*}"])
     (tab_dir / "tab_temporal_cv.tex").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def write_tab_latency(data: dict, tab_dir: Path) -> None:
+    ds_map = data["datasets"]
+    stages = [
+        ("SBERT Bug Encoding", "sbert_encode"),
+        ("TF-IDF Vectorization", "tfidf_transform"),
+        ("Dense Index Search", "dense_search"),
+        ("Sparse Index Search + Top-$K$", "sparse_search"),
+        ("SPW Prototype Scoring", "spw_prototype_scoring"),
+        ("Candidate \\& Feature Construction", "candidate_feature_construction"),
+        ("XGBRanker Prediction", "xgb_predict"),
+    ]
+    lines = [
+        r"\begin{table*}[t]",
+        r"\centering",
+        r"\caption{Per-stage single-query CPU inference latency breakdown at $K=20$ (\texttt{batch\_size=1}, Intel Core Ultra 5 125U, CPU-only), reported as Mean / p95 (ms).}",
+        r"\label{tab:latency_breakdown}",
+        r"\renewcommand{\arraystretch}{1.12}",
+        r"\resizebox{\textwidth}{!}{%",
+        r"\begin{tabular}{@{}l cccc@{}}",
+        r"\toprule",
+        r"\textbf{Pipeline Stage / Model} & \textbf{Eclipse IDE} & \textbf{Mozilla Firefox} & \textbf{Mozilla Core} & \textbf{Thunderbird} \\",
+        r"\midrule",
+    ]
+    for label, skey in stages:
+        cells = []
+        for ds in DS_ORDER:
+            st = ds_map[ds]["latency_benchmark"]["ltr_by_k"]["20"]["stage_breakdown"][skey]
+            cells.append(f"{st['mean_ms']:.2f} / {st['p95_ms']:.2f}")
+        lines.append(f"{label} & " + " & ".join(cells) + r" \\")
+    lines.append(r"\midrule")
+    tot_cells = [
+        f"\\textbf{{{ds_map[ds]['latency_benchmark']['ltr_by_k']['20']['total_e2e']['mean_ms']:.2f} / "
+        f"{ds_map[ds]['latency_benchmark']['ltr_by_k']['20']['total_e2e']['p95_ms']:.2f}}}"
+        for ds in DS_ORDER
+    ]
+    lines.append(r"\textbf{Total End-to-End (Hybrid SPW + LTR)} & " + " & ".join(tot_cells) + r" \\")
+    rec_cells = [
+        f"{ds_map[ds]['latency_benchmark']['ltr_recency_k20']['mean_ms']:.2f} / "
+        f"{ds_map[ds]['latency_benchmark']['ltr_recency_k20']['p95_ms']:.2f}"
+        for ds in DS_ORDER
+    ]
+    lines.append(r"Hybrid SPW + LTR + Recency ($K=20$) & " + " & ".join(rec_cells) + r" \\")
+    lines.extend([r"\bottomrule", r"\end{tabular}%", r"}", r"\end{table*}"])
+    (tab_dir / "tab_latency.tex").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 def main() -> None:
@@ -637,8 +703,9 @@ def main() -> None:
     write_tab_shap(data, tab_dir)
     write_tab_sensitivity(data, tab_dir)
     write_tab_temporal_cv(data, tab_dir)
+    write_tab_latency(data, tab_dir)
 
-    print("[DONE] All 5 PDF figures and 6 LaTeX tables generated strictly from results/canonical_results.json.", flush=True)
+    print("[DONE] All 5 PDF figures and 7 LaTeX tables generated strictly from results/canonical_results.json.", flush=True)
 
 
 if __name__ == "__main__":

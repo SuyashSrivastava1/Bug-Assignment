@@ -423,6 +423,43 @@ class BugAssigner:
 
         return valid_indices, exp, ft, ds, comp_match
 
+    def _get_recency_features(
+        self,
+        dev_id: int,
+        bug: Bug,
+        bug_idx: int | None,
+    ) -> tuple[float, float, float]:
+        """
+        Compute strictly-prior (t(h) < t(B_new)) developer recency and
+        recent-window activity features matching AlkhaziLTRBaseline:
+        (recent_activity_30d, recent_activity_90d, recency_days).
+        """
+        idx_arr = self._dev_idx_arr.get(dev_id)
+        if idx_arr is None or len(idx_arr) == 0:
+            return 0.0, 0.0, 3650.0
+
+        query_ts = getattr(bug, "created_at", 0.0)
+        if bug_idx is None and query_ts <= 0.0:
+            query_ts = float("inf")
+
+        if bug_idx is not None:
+            cut = int(np.searchsorted(idx_arr, bug_idx, side="left"))
+        elif query_ts < float("inf"):
+            cut = int(np.searchsorted(self._dev_created_arr[dev_id], query_ts, side="left"))
+        else:
+            cut = len(idx_arr)
+
+        if cut <= 0:
+            return 0.0, 0.0, 3650.0
+
+        created_valid = self._dev_created_arr[dev_id][:cut]
+        if query_ts < float("inf"):
+            c30 = cut - int(np.searchsorted(created_valid, query_ts - 30.0 * 86400.0, side="left"))
+            c90 = cut - int(np.searchsorted(created_valid, query_ts - 90.0 * 86400.0, side="left"))
+            recency_days = max(0.0, (query_ts - float(created_valid[-1])) / 86400.0)
+            return float(c30), float(c90), float(recency_days)
+        return float(cut), float(cut), 0.0
+
     def _build_candidate_features_from_retrieval(
         self,
         bug: Bug,
@@ -430,8 +467,9 @@ class BugAssigner:
         new_dense: np.ndarray,
         similarities: np.ndarray,
         available: list[Developer],
+        include_recency: bool = False,
     ) -> tuple[list[tuple[Developer, list[float]]], np.ndarray]:
-        """Build 19-dim LTR feature vectors from precomputed retrieval state."""
+        """Build 19-dim (or 22-dim with recency) LTR feature vectors from precomputed retrieval state."""
         raw_sims = cosine_similarity(new_dense, self._prototype_vectors)[0]
         prototype_scores = list((raw_sims + 1.0) / 2.0)
 
@@ -469,6 +507,8 @@ class BugAssigner:
                 # Category D: Prototype scores (6)
                 *prototype_scores,
             ]
+            if include_recency:
+                features.extend(self._get_recency_features(dev.id, bug, bug_idx))
             result.append((dev, features))
 
         return result, raw_sims

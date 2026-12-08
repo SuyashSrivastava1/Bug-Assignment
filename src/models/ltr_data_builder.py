@@ -50,6 +50,7 @@ class LTRDataBuilder:
         alpha: float | None = None,
         return_embeddings: bool = False,
         batch_size: int = 512,
+        include_recency: bool = False,
     ) -> tuple:
         """
         Replay the pipeline for each bug and collect feature rows using fast
@@ -65,11 +66,13 @@ class LTRDataBuilder:
 
         n_train = len(train_bugs)
         if n_train == 0:
-            X = np.empty((0, 19), dtype=float)
+            n_cols = 22 if include_recency else 19
+            X = np.empty((0, n_cols), dtype=float)
             y = np.empty(0, dtype=float)
+            fnames = self._get_feature_names(include_recency=include_recency)
             if return_embeddings:
-                return X, y, groups, self._get_feature_names(), np.empty((0, 384), dtype=float)
-            return X, y, groups, self._get_feature_names()
+                return X, y, groups, fnames, np.empty((0, 384), dtype=float)
+            return X, y, groups, fnames
 
         H_dense = self.assigner._historical_dense.astype(np.float32, copy=False)
         H_dense_norm = H_dense / np.maximum(np.linalg.norm(H_dense, axis=1, keepdims=True), 1e-9)
@@ -144,6 +147,8 @@ class LTRDataBuilder:
                         sev_crit, sev_norm, sev_min,
                         *proto_scores,
                     ]
+                    if include_recency:
+                        feat.extend(self.assigner._get_recency_features(dev.id, bug, bug_idx))
                     bug_features.append(feat)
                     bug_labels.append(1.0 if dev.id == actual_dev_id else 0.0)
 
@@ -159,15 +164,15 @@ class LTRDataBuilder:
 
         X = np.array(all_features, dtype=float)
         y = np.array(all_labels, dtype=float)
-        feature_names = self._get_feature_names()
+        feature_names = self._get_feature_names(include_recency=include_recency)
 
         if return_embeddings:
             return X, y, groups, feature_names, np.array(all_embs, dtype=float)
         return X, y, groups, feature_names
 
-    def _get_feature_names(self) -> list[str]:
-        """Return the ordered feature column names matching the 19-dim feature vector."""
-        return [
+    def _get_feature_names(self, include_recency: bool = False) -> list[str]:
+        """Return the ordered feature column names matching the 19-dim (or 22-dim) feature vector."""
+        names = [
             # Category A: Developer static attributes (6)
             "experience",
             "fix_time",
@@ -192,3 +197,6 @@ class LTRDataBuilder:
             "proto_domain_skill",
             "proto_knn_affinity",
         ]
+        if include_recency:
+            names.extend(["recent_activity_30d", "recent_activity_90d", "recency_days"])
+        return names

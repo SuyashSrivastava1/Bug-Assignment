@@ -1,48 +1,52 @@
 \begin{table*}[t]
 \centering
-\caption{5-fold expanding-window temporal CV ablation study across all four repositories (all variants retrained from scratch). $\Delta\mathrm{MRR}$ and two-tailed $p$-values compare Full LTR minus each ablated variant via paired bootstrap ($n=10{,}000$).}
+\caption{5-fold expanding-window temporal CV ablation study across all four repositories (9 variants, all retrained from scratch). $\Delta\mathrm{MRR}$ and two-tailed $p_{\mathrm{strat}}\,/\,p_{\mathrm{holm}}$ compare Full LTR minus each ablated variant via fold-stratified paired bootstrap ($n=10{,}000$) with Holm--Bonferroni correction across the 8 comparisons per repository.}
 \label{tab:ablation}
 \renewcommand{\arraystretch}{1.12}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}ll ccc c@{}}
 \toprule
-\textbf{Repository} & \textbf{Variant} & \textbf{Top-1 (Mean $\pm$ Std)} & \textbf{MRR (Mean $\pm$ Std)} & $\mathbf{\Delta\mathrm{MRR}}$ \textbf{[95\% CI]} & $\mathbf{p}$\textbf{-value} \\
+\textbf{Repository} & \textbf{Variant} & \textbf{Top-1 (Mean $\pm$ Std)} & \textbf{MRR (Mean $\pm$ Std)} & $\mathbf{\Delta\mathrm{MRR}}$ \textbf{[95\% CI]} & $\mathbf{p_{\mathrm{strat}}\,/\,p_{\mathrm{holm}}}$ \\
 \midrule
-\multirow{8}{*}{Eclipse IDE} & \textbf{Full LTR (19-dim)} & \textbf{37.78$\pm$8.13\%} & \textbf{0.4821$\pm$0.0729} & --- & --- \\
- & w/o SPW / Cat.\ D (13-dim) & 37.49$\pm$8.35\% & 0.4804$\pm$0.0727 & +0.0017 [-0.0028, +0.0061] & 0.4586 \\
- & LTR + PCA-6 Control (19-dim) & 37.95$\pm$8.09\% & 0.4827$\pm$0.0736 & -0.0007 [-0.0051, +0.0036] & 0.7552 \\
- & LTR + RandProj-6 Control (19-dim) & 36.86$\pm$8.38\% & 0.4778$\pm$0.0736 & +0.0043 [-0.0001, +0.0086] & 0.0539 \\
- & w/o Interaction / Cat.\ B (15-dim) & 30.88$\pm$5.23\% & 0.4236$\pm$0.0508 & +0.0585 [+0.0486, +0.0684] & $<0.0001$ \\
- & w/o Severity / Cat.\ C (16-dim) & 37.99$\pm$7.61\% & 0.4856$\pm$0.0698 & -0.0036 [-0.0080, +0.0009] & 0.1223 \\
- & WSM-SPW & 16.74$\pm$9.93\% & 0.3051$\pm$0.0912 & +0.1770 [+0.1634, +0.1901] & $<0.0001$ \\
- & WSM-Uniform ($W_j=1/6$) & 16.65$\pm$10.03\% & 0.3057$\pm$0.0908 & +0.1763 [+0.1628, +0.1892] & $<0.0001$ \\
+\multirow{9}{*}{Eclipse IDE} & \textbf{Full LTR (Raw $R_1$--$R_6$, 19-dim)} & \textbf{37.78$\pm$8.13\%} & \textbf{0.4821$\pm$0.0729} & --- & --- \\
+ & LTR w/ Weighted SPW ($W_1$--$W_6$, 19-dim) & 36.44$\pm$8.04\% & 0.4751$\pm$0.0710 & +0.0069 [+0.0025, +0.0114] & 0.0020 / 0.0100 \\
+ & w/o SPW / Cat.\ D (13-dim) & 37.49$\pm$8.35\% & 0.4804$\pm$0.0727 & +0.0017 [-0.0028, +0.0062] & 0.4627 / 0.9254 \\
+ & LTR + PCA-6 Control (19-dim) & 37.95$\pm$8.09\% & 0.4827$\pm$0.0736 & -0.0007 [-0.0050, +0.0036] & 0.7511 / 0.9254 \\
+ & LTR + RandProj-6 Control (19-dim) & 36.86$\pm$8.38\% & 0.4778$\pm$0.0736 & +0.0043 [-0.0000, +0.0086] & 0.0535 / 0.2140 \\
+ & w/o Interaction / Cat.\ B (15-dim) & 30.88$\pm$5.23\% & 0.4236$\pm$0.0508 & +0.0585 [+0.0486, +0.0683] & $<0.0001$ / $<0.0001$ \\
+ & w/o Severity / Cat.\ C (16-dim) & 37.99$\pm$7.61\% & 0.4856$\pm$0.0698 & -0.0036 [-0.0081, +0.0008] & 0.1176 / 0.3528 \\
+ & WSM-SPW & 16.74$\pm$9.93\% & 0.3051$\pm$0.0912 & +0.1770 [+0.1644, +0.1900] & $<0.0001$ / $<0.0001$ \\
+ & WSM-Uniform ($W_j=1/6$) & 16.65$\pm$10.03\% & 0.3057$\pm$0.0908 & +0.1763 [+0.1638, +0.1891] & $<0.0001$ / $<0.0001$ \\
 \midrule
-\multirow{8}{*}{Mozilla Firefox} & \textbf{Full LTR (19-dim)} & \textbf{17.58$\pm$6.57\%} & \textbf{0.2514$\pm$0.0865} & --- & --- \\
- & w/o SPW / Cat.\ D (13-dim) & 18.16$\pm$6.48\% & 0.2568$\pm$0.0843 & -0.0054 [-0.0093, -0.0015] & 0.0076 \\
- & LTR + PCA-6 Control (19-dim) & 18.12$\pm$6.88\% & 0.2569$\pm$0.0884 & -0.0055 [-0.0093, -0.0019] & 0.0036 \\
- & LTR + RandProj-6 Control (19-dim) & 18.16$\pm$7.09\% & 0.2562$\pm$0.0886 & -0.0049 [-0.0087, -0.0009] & 0.0148 \\
- & w/o Interaction / Cat.\ B (15-dim) & 15.37$\pm$6.39\% & 0.2326$\pm$0.0811 & +0.0188 [+0.0108, +0.0268] & $<0.0001$ \\
- & w/o Severity / Cat.\ C (16-dim) & 18.37$\pm$7.15\% & 0.2566$\pm$0.0886 & -0.0052 [-0.0087, -0.0016] & 0.0043 \\
- & WSM-SPW & 9.94$\pm$4.23\% & 0.1898$\pm$0.0547 & +0.0616 [+0.0500, +0.0734] & $<0.0001$ \\
- & WSM-Uniform ($W_j=1/6$) & 9.52$\pm$3.71\% & 0.1877$\pm$0.0502 & +0.0637 [+0.0522, +0.0756] & $<0.0001$ \\
+\multirow{9}{*}{Mozilla Firefox} & \textbf{Full LTR (Raw $R_1$--$R_6$, 19-dim)} & \textbf{17.58$\pm$6.57\%} & \textbf{0.2514$\pm$0.0865} & --- & --- \\
+ & LTR w/ Weighted SPW ($W_1$--$W_6$, 19-dim) & 18.04$\pm$7.02\% & 0.2555$\pm$0.0880 & -0.0041 [-0.0080, -0.0002] & 0.0385 / 0.0385 \\
+ & w/o SPW / Cat.\ D (13-dim) & 18.16$\pm$6.48\% & 0.2568$\pm$0.0843 & -0.0054 [-0.0095, -0.0014] & 0.0092 / 0.0276 \\
+ & LTR + PCA-6 Control (19-dim) & 18.12$\pm$6.88\% & 0.2569$\pm$0.0884 & -0.0055 [-0.0093, -0.0018] & 0.0043 / 0.0215 \\
+ & LTR + RandProj-6 Control (19-dim) & 18.16$\pm$7.09\% & 0.2562$\pm$0.0886 & -0.0049 [-0.0087, -0.0011] & 0.0133 / 0.0276 \\
+ & w/o Interaction / Cat.\ B (15-dim) & 15.37$\pm$6.39\% & 0.2326$\pm$0.0811 & +0.0188 [+0.0105, +0.0267] & $<0.0001$ / $<0.0001$ \\
+ & w/o Severity / Cat.\ C (16-dim) & 18.37$\pm$7.15\% & 0.2566$\pm$0.0886 & -0.0052 [-0.0089, -0.0017] & 0.0044 / 0.0215 \\
+ & WSM-SPW & 9.94$\pm$4.23\% & 0.1898$\pm$0.0547 & +0.0616 [+0.0502, +0.0727] & $<0.0001$ / $<0.0001$ \\
+ & WSM-Uniform ($W_j=1/6$) & 9.52$\pm$3.71\% & 0.1877$\pm$0.0502 & +0.0637 [+0.0522, +0.0747] & $<0.0001$ / $<0.0001$ \\
 \midrule
-\multirow{8}{*}{Mozilla Core} & \textbf{Full LTR (19-dim)} & \textbf{21.76$\pm$4.42\%} & \textbf{0.3083$\pm$0.0393} & --- & --- \\
- & w/o SPW / Cat.\ D (13-dim) & 21.12$\pm$4.08\% & 0.3042$\pm$0.0381 & +0.0040 [+0.0010, +0.0072] & 0.0113 \\
- & LTR + PCA-6 Control (19-dim) & 20.88$\pm$4.29\% & 0.3032$\pm$0.0399 & +0.0050 [+0.0018, +0.0084] & 0.0030 \\
- & LTR + RandProj-6 Control (19-dim) & 21.40$\pm$4.35\% & 0.3052$\pm$0.0396 & +0.0031 [+0.0002, +0.0060] & 0.0384 \\
- & w/o Interaction / Cat.\ B (15-dim) & 17.36$\pm$3.17\% & 0.2674$\pm$0.0308 & +0.0409 [+0.0320, +0.0498] & $<0.0001$ \\
- & w/o Severity / Cat.\ C (16-dim) & 21.12$\pm$4.59\% & 0.3042$\pm$0.0403 & +0.0040 [+0.0011, +0.0070] & 0.0072 \\
- & WSM-SPW & 13.08$\pm$1.73\% & 0.2267$\pm$0.0233 & +0.0816 [+0.0705, +0.0929] & $<0.0001$ \\
- & WSM-Uniform ($W_j=1/6$) & 12.84$\pm$2.23\% & 0.2235$\pm$0.0220 & +0.0848 [+0.0735, +0.0961] & $<0.0001$ \\
+\multirow{9}{*}{Mozilla Core} & \textbf{Full LTR (Raw $R_1$--$R_6$, 19-dim)} & \textbf{21.76$\pm$4.42\%} & \textbf{0.3083$\pm$0.0393} & --- & --- \\
+ & LTR w/ Weighted SPW ($W_1$--$W_6$, 19-dim) & 21.44$\pm$4.25\% & 0.3060$\pm$0.0386 & +0.0023 [-0.0004, +0.0051] & 0.0970 / 0.0970 \\
+ & w/o SPW / Cat.\ D (13-dim) & 21.12$\pm$4.08\% & 0.3042$\pm$0.0381 & +0.0040 [+0.0010, +0.0073] & 0.0124 / 0.0372 \\
+ & LTR + PCA-6 Control (19-dim) & 20.88$\pm$4.29\% & 0.3032$\pm$0.0399 & +0.0050 [+0.0018, +0.0084] & 0.0039 / 0.0195 \\
+ & LTR + RandProj-6 Control (19-dim) & 21.40$\pm$4.35\% & 0.3052$\pm$0.0396 & +0.0031 [+0.0001, +0.0060] & 0.0424 / 0.0848 \\
+ & w/o Interaction / Cat.\ B (15-dim) & 17.36$\pm$3.17\% & 0.2674$\pm$0.0308 & +0.0409 [+0.0320, +0.0498] & $<0.0001$ / $<0.0001$ \\
+ & w/o Severity / Cat.\ C (16-dim) & 21.12$\pm$4.59\% & 0.3042$\pm$0.0403 & +0.0040 [+0.0011, +0.0071] & 0.0081 / 0.0324 \\
+ & WSM-SPW & 13.08$\pm$1.73\% & 0.2267$\pm$0.0233 & +0.0816 [+0.0703, +0.0929] & $<0.0001$ / $<0.0001$ \\
+ & WSM-Uniform ($W_j=1/6$) & 12.84$\pm$2.23\% & 0.2235$\pm$0.0220 & +0.0848 [+0.0733, +0.0961] & $<0.0001$ / $<0.0001$ \\
 \midrule
-\multirow{8}{*}{Thunderbird} & \textbf{Full LTR (19-dim)} & \textbf{24.14$\pm$8.50\%} & \textbf{0.3386$\pm$0.0807} & --- & --- \\
- & w/o SPW / Cat.\ D (13-dim) & 25.24$\pm$7.18\% & 0.3438$\pm$0.0720 & -0.0052 [-0.0138, +0.0032] & 0.2246 \\
- & LTR + PCA-6 Control (19-dim) & 24.69$\pm$7.65\% & 0.3435$\pm$0.0745 & -0.0049 [-0.0133, +0.0036] & 0.2517 \\
- & LTR + RandProj-6 Control (19-dim) & 24.00$\pm$8.85\% & 0.3379$\pm$0.0794 & +0.0007 [-0.0076, +0.0089] & 0.8773 \\
- & w/o Interaction / Cat.\ B (15-dim) & 24.55$\pm$7.69\% & 0.3381$\pm$0.0787 & +0.0005 [-0.0109, +0.0121] & 0.9334 \\
- & w/o Severity / Cat.\ C (16-dim) & 25.24$\pm$7.63\% & 0.3429$\pm$0.0779 & -0.0043 [-0.0107, +0.0019] & 0.1711 \\
- & WSM-SPW & 17.79$\pm$8.26\% & 0.2839$\pm$0.0815 & +0.0547 [+0.0347, +0.0749] & $<0.0001$ \\
- & WSM-Uniform ($W_j=1/6$) & 17.52$\pm$8.23\% & 0.2822$\pm$0.0797 & +0.0565 [+0.0365, +0.0769] & $<0.0001$ \\
+\multirow{9}{*}{Thunderbird} & \textbf{Full LTR (Raw $R_1$--$R_6$, 19-dim)} & \textbf{24.14$\pm$8.50\%} & \textbf{0.3386$\pm$0.0807} & --- & --- \\
+ & LTR w/ Weighted SPW ($W_1$--$W_6$, 19-dim) & 24.83$\pm$7.02\% & 0.3412$\pm$0.0749 & -0.0025 [-0.0101, +0.0048] & 0.5100 / 1.0000 \\
+ & w/o SPW / Cat.\ D (13-dim) & 25.24$\pm$7.18\% & 0.3438$\pm$0.0720 & -0.0052 [-0.0142, +0.0031] & 0.2295 / 1.0000 \\
+ & LTR + PCA-6 Control (19-dim) & 24.69$\pm$7.65\% & 0.3435$\pm$0.0745 & -0.0049 [-0.0135, +0.0035] & 0.2535 / 1.0000 \\
+ & LTR + RandProj-6 Control (19-dim) & 24.00$\pm$8.85\% & 0.3379$\pm$0.0794 & +0.0007 [-0.0075, +0.0088] & 0.8726 / 1.0000 \\
+ & w/o Interaction / Cat.\ B (15-dim) & 24.55$\pm$7.69\% & 0.3381$\pm$0.0787 & +0.0005 [-0.0111, +0.0122] & 0.9290 / 1.0000 \\
+ & w/o Severity / Cat.\ C (16-dim) & 25.24$\pm$7.63\% & 0.3429$\pm$0.0779 & -0.0043 [-0.0109, +0.0018] & 0.1794 / 1.0000 \\
+ & WSM-SPW & 17.79$\pm$8.26\% & 0.2839$\pm$0.0815 & +0.0547 [+0.0348, +0.0749] & $<0.0001$ / $<0.0001$ \\
+ & WSM-Uniform ($W_j=1/6$) & 17.52$\pm$8.23\% & 0.2822$\pm$0.0797 & +0.0565 [+0.0367, +0.0767] & $<0.0001$ / $<0.0001$ \\
 \bottomrule
 \end{tabular}%
 }

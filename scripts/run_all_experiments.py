@@ -34,7 +34,10 @@ from src.evaluation.dataset_utils import (
     DATASETS,
     load_canonical_split,
     compute_ranking_metrics,
+    compute_conditional_ranking_metrics,
     paired_bootstrap_top1_and_mrr,
+    fold_stratified_paired_bootstrap_top1_and_mrr,
+    apply_holm_bonferroni,
     mcnemar_test,
 )
 from src.loaders.base import build_developers_for_subset
@@ -65,6 +68,7 @@ from scripts.run_stage1_diagnostics import (
 from scripts.run_latency_benchmark import (
     get_hardware_specs,
     benchmark_ltr_across_k,
+    benchmark_ltr_recency_k20,
     benchmark_transformer,
     benchmark_wsm_and_alkhazi,
 )
@@ -100,7 +104,46 @@ def _strip_eval_lists(m: dict) -> dict:
 def _metrics_with_lists(rankings_per_bug: list[list[int]], eval_bugs: list, resolutions: dict) -> dict:
     m = compute_ranking_metrics(rankings_per_bug, eval_bugs, resolutions)
     m["top1_hits"] = [1 if rr >= 1.0 - 1e-9 else 0 for rr in m["rr_list"]]
+    m["rankings_per_bug"] = rankings_per_bug
     return m
+
+
+def _replace_cat_d_with_w(X: np.ndarray, smoothing: float = 0.05) -> np.ndarray:
+    """
+    Replace Category D (cols 13..19, raw R_1..R_6) with severity-adjusted,
+    smoothed weights W_1..W_6 from Eq. (4) using severity one-hot flags (cols 10..13).
+    """
+    X_out = X.copy()
+    raw_r = X_out[:, 13:19]
+    sev_s = np.where(X_out[:, 10] > 0.5, 1.0, np.where(X_out[:, 11] > 0.5, 0.5, 0.0))
+    boost = np.ones((len(X_out), 6), dtype=float)
+    boost[:, 1] = 1.0 + 0.5 * sev_s
+    boost[:, 2] = 1.0 + 0.3 * sev_s
+    boost[:, 3] = 1.0 + 0.4 * (1.0 - sev_s)
+    floored = raw_r * boost + smoothing
+    X_out[:, 13:19] = floored / floored.sum(axis=1, keepdims=True)
+    return X_out
+
+
+def _annotate_holm(sig_map: dict[str, dict], family_keys: list[str] | None = None) -> list[str]:
+    """
+    Apply Holm-Bonferroni correction across `family_keys` (or all keys in sig_map)
+    for both `delta_mrr` and `delta_top1_pp`, mutating entries in-place.
+    """
+    keys = [k for k in (family_keys if family_keys is not None else list(sig_map.keys())) if k in sig_map]
+    if not keys:
+        return []
+    p_mrr = {k: sig_map[k]["paired_bootstrap"]["delta_mrr"]["p_value_two_tailed"] if "paired_bootstrap" in sig_map[k] else sig_map[k]["delta_mrr"]["p_value_two_tailed"] for k in keys}
+    p_t1 = {k: sig_map[k]["paired_bootstrap"]["delta_top1_pp"]["p_value_two_tailed"] if "paired_bootstrap" in sig_map[k] else sig_map[k]["delta_top1_pp"]["p_value_two_tailed"] for k in keys}
+    adj_mrr = apply_holm_bonferroni(p_mrr)
+    adj_t1 = apply_holm_bonferroni(p_t1)
+    for k in keys:
+        target = sig_map[k]["paired_bootstrap"] if "paired_bootstrap" in sig_map[k] else sig_map[k]
+        target["delta_mrr"]["p_value_holm_two_tailed"] = adj_mrr[k]
+        target["delta_mrr"]["significant_holm_at_0.05"] = bool(adj_mrr[k] < 0.05)
+        target["delta_top1_pp"]["p_value_holm_two_tailed"] = adj_t1[k]
+        target["delta_top1_pp"]["significant_holm_at_0.05"] = bool(adj_t1[k] < 0.05)
+    return keys
 
 
 # ---------------------------------------------------------------------------
@@ -121,6 +164,7 @@ def evaluate_assigner_exact(
     exact_match: float = 1.10,
     ltr_model_override=None,
     feature_transform=None,
+    include_recency: bool = False,
 ) -> tuple[dict, dict, list[list[int]], list[list[tuple[int, float]]]]:
     """
     Single deterministic evaluation path using precomputed `eval_dense` and
@@ -178,7 +222,7 @@ def evaluate_assigner_exact(
 
         if use_ltr and model is not None:
             cand_data, _ = assigner._build_candidate_features_from_retrieval(
-                bug, None, eval_dense[i:i+1], s, available
+                bug, None, eval_dense[i:i+1], s, available, include_recency=include_recency
             )
             X = np.array([f for _, f in cand_data], dtype=float)
             if feature_transform is not None:
@@ -253,6 +297,7 @@ def run_split_suite(
     data_hash: str,
     assigner: BugAssigner,
     ltr_model,
+    ltr_recency_model,
     val_bugs_for_ir: list,
     train_sub_for_ir: list,
     assigner_sub: BugAssigner | None,
@@ -265,10 +310,15 @@ def run_split_suite(
     eval_dense = assigner._dense_model.encode(eval_texts, batch_size=32, show_progress_bar=False)
     eval_sparse = assigner._sparse_model.transform(eval_texts)
 
-    # 1. Proposed LTR, WSM-SPW, WSM-Uniform
+    # 1. Proposed LTR, LTR + Recency, WSM-SPW, WSM-Uniform
     m_ltr, s1_rec, cand_pools, ret_res = evaluate_assigner_exact(
         assigner, eval_bugs, eval_dense, eval_sparse, resolutions,
         k=20, alpha=0.5, use_ltr=True, ltr_model_override=ltr_model,
+    )
+    m_ltr_rec, _, _, _ = evaluate_assigner_exact(
+        assigner, eval_bugs, eval_dense, eval_sparse, resolutions,
+        k=20, alpha=0.5, use_ltr=True, ltr_model_override=ltr_recency_model,
+        include_recency=True,
     )
     m_wsm_spw, _, _, _ = evaluate_assigner_exact(
         assigner, eval_bugs, eval_dense, eval_sparse, resolutions,
@@ -363,6 +413,7 @@ def run_split_suite(
 
     raw_lists = {
         "Hybrid SPW + LTR (Proposed)": m_ltr,
+        "Hybrid SPW + LTR + Recency": m_ltr_rec,
         "WSM-SPW": m_wsm_spw,
         "WSM-Uniform": m_wsm_uni,
         "Most-Frequent-Developer": m_pop,
@@ -415,6 +466,7 @@ def run_split_suite(
     summary["WSM-Uniform"] = _strip_eval_lists(m_wsm_uni)
     summary["WSM-SPW"] = _strip_eval_lists(m_wsm_spw)
     summary["Hybrid SPW + LTR (Proposed)"] = _strip_eval_lists(m_ltr)
+    summary["Hybrid SPW + LTR + Recency"] = _strip_eval_lists(m_ltr_rec)
 
     return summary, raw_lists, eval_dense, eval_sparse, cand_pools
 
@@ -528,6 +580,17 @@ def run_dataset_canonical(key: str, args) -> dict:
         trainer_full.save_model(str(ltr_path))
     assigner_full.load_ltr_model(str(ltr_path))
 
+    ltr_rec_path = Path("models") / f"canonical_ltr_recency_{key}_{data_hash}.json"
+    trainer_rec = LTRTrainer()
+    if ltr_rec_path.exists():
+        trainer_rec.load_model(str(ltr_rec_path))
+    else:
+        X_tr_rec, y_tr_rec, g_tr_rec, _ = builder_full.build_training_data(
+            train_bugs, resolutions, k=20, include_recency=True
+        )
+        trainer_rec.train(X_tr_rec, y_tr_rec, g_tr_rec)
+        trainer_rec.save_model(str(ltr_rec_path))
+
     assigner_sub = BugAssigner(alpha=0.5)
     assigner_sub.fit(train_sub_bugs, train_sub_devs, resolutions)
     val_ltr_path = Path("models") / f"canonical_val_ltr_{key}_{val_data_hash}.json"
@@ -540,6 +603,17 @@ def run_dataset_canonical(key: str, args) -> dict:
         trainer_val.save_model(str(val_ltr_path))
     assigner_sub.load_ltr_model(str(val_ltr_path))
 
+    val_ltr_rec_path = Path("models") / f"canonical_val_ltr_recency_{key}_{val_data_hash}.json"
+    trainer_val_rec = LTRTrainer()
+    if val_ltr_rec_path.exists():
+        trainer_val_rec.load_model(str(val_ltr_rec_path))
+    else:
+        X_vr, y_vr, g_vr, _ = LTRDataBuilder(assigner_sub).build_training_data(
+            train_sub_bugs, resolutions, k=20, include_recency=True
+        )
+        trainer_val_rec.train(X_vr, y_vr, g_vr)
+        trainer_val_rec.save_model(str(val_ltr_rec_path))
+
     # Transformer epoch schedule for CPU tractability
     tr_ep_test = 5 if key == "eclipse" else (2 if key == "core" else 3)
     tr_ep_val = 1 if key == "core" else 3
@@ -549,14 +623,14 @@ def run_dataset_canonical(key: str, args) -> dict:
     # 3. Single Split Test & Adjacent Validation Split + Significance
     # -----------------------------------------------------------------------
     print("  [2/7] Running Single Split Test & Adjacent Validation Split...", flush=True)
-    test_summary, test_raw_lists, test_dense, test_sparse, _ = run_split_suite(
+    test_summary, test_raw_lists, test_dense, test_sparse, test_cand_pools = run_split_suite(
         key, "test", train_bugs, test_bugs, train_devs, resolutions, data_hash,
-        assigner_full, trainer_full.model, val_bugs, train_sub_bugs, assigner_sub,
+        assigner_full, trainer_full.model, trainer_rec.model, val_bugs, train_sub_bugs, assigner_sub,
         tr_ep_test, tr_bs, args.skip_transformer,
     )
     val_summary, _, _, _, _ = run_split_suite(
         key, "val", train_sub_bugs, val_bugs, train_sub_devs, resolutions, val_data_hash,
-        assigner_sub, trainer_val.model, [], [], None,
+        assigner_sub, trainer_val.model, trainer_val_rec.model, [], [], None,
         tr_ep_val, tr_bs, args.skip_transformer,
     )
 
@@ -571,6 +645,32 @@ def run_dataset_canonical(key: str, args) -> dict:
             ),
             "mcnemar": mcnemar_test(braw["top1_hits"], prop_raw["top1_hits"]),
         }
+    single_holm_keys = _annotate_holm(
+        single_sig,
+        [k for k in single_sig.keys() if k != "Hybrid SPW + LTR + Recency"],
+    )
+
+    rec_raw = test_raw_lists["Hybrid SPW + LTR + Recency"]
+    single_sig_recency = {}
+    for ref_name in [
+        "Hybrid SPW + LTR (Proposed)",
+        "Alkhazi et al. (2020) [TF-IDF Pool]",
+        "Alkhazi et al. (2020) [Hybrid Pool]",
+    ]:
+        rraw = test_raw_lists[ref_name]
+        single_sig_recency[ref_name] = {
+            "paired_bootstrap": paired_bootstrap_top1_and_mrr(
+                rraw["top1_hits"], rec_raw["top1_hits"], rraw["rr_list"], rec_raw["rr_list"]
+            ),
+            "mcnemar": mcnemar_test(rraw["top1_hits"], rec_raw["top1_hits"]),
+        }
+
+    single_cond_stage2 = {}
+    for mname, mraw in test_raw_lists.items():
+        if "rankings_per_bug" in mraw:
+            single_cond_stage2[mname] = compute_conditional_ranking_metrics(
+                mraw["rankings_per_bug"], test_cand_pools, test_bugs, resolutions
+            )
 
     # -----------------------------------------------------------------------
     # 4. 5-Fold Expanding-Window Temporal CV + Ablation Study
@@ -580,22 +680,25 @@ def run_dataset_canonical(key: str, args) -> dict:
         "Stage-1 Recall@20", "Most-Frequent-Developer", "kNN Majority Voting",
         "SVM (Candidate Space)", "SVM (Full Pool)",
         "Alkhazi et al. (2020) [TF-IDF Pool]", "Alkhazi et al. (2020) [Hybrid Pool]",
-        "WSM-Uniform", "WSM-SPW", "Hybrid SPW + LTR (Proposed)",
+        "WSM-Uniform", "WSM-SPW", "Hybrid SPW + LTR (Proposed)", "Hybrid SPW + LTR + Recency",
     ]
     if not args.skip_transformer and key == "thunderbird":
         cv_models.extend(["DistilRoBERTa (Full Pool)", "DistilRoBERTa (Cand Space)"])
 
     ablation_variants = [
-        "Full LTR (19-dim)", "LTR w/o SPW / Cat. D (13-dim)",
+        "Full LTR (19-dim)", "LTR w/ Weighted SPW (W_1..W_6)",
+        "LTR w/o SPW / Cat. D (13-dim)",
         "LTR + PCA-6 Control", "LTR + RandProj-6 Control",
         "LTR w/o Interaction / Cat. B (15-dim)", "LTR w/o Severity / Cat. C (16-dim)",
         "WSM-SPW", "WSM-Uniform",
     ]
 
     cv_per_fold = {m: [] for m in cv_models}
-    cv_pooled = {m: {"top1_hits": [], "rr_list": []} for m in cv_models if m != "Stage-1 Recall@20"}
+    cv_pooled = {m: {"top1_hits": [], "rr_list": [], "fold_top1": [], "fold_rr": []} for m in cv_models if m != "Stage-1 Recall@20"}
+    cv_cond_per_fold = {m: [] for m in cv_models if m != "Stage-1 Recall@20"}
+    cv_cond_pooled = {m: {"rankings": [], "pools": [], "bugs": []} for m in cv_models if m != "Stage-1 Recall@20"}
     abl_cv_per_fold = {v: [] for v in ablation_variants}
-    abl_cv_pooled = {v: {"top1_hits": [], "rr_list": []} for v in ablation_variants}
+    abl_cv_pooled = {v: {"top1_hits": [], "rr_list": [], "fold_top1": [], "fold_rr": []} for v in ablation_variants}
 
     for f_meta in cv_folds_meta:
         f_num = f_meta["fold"]
@@ -617,11 +720,21 @@ def run_dataset_canonical(key: str, args) -> dict:
         f_assigner._ltr_model = tr_f.model
         f_assigner._use_ltr = True
 
+        X_f_rec, y_f_rec, g_f_rec, _ = LTRDataBuilder(f_assigner).build_training_data(
+            f_train, resolutions, k=20, include_recency=True
+        )
+        tr_f_rec = LTRTrainer()
+        tr_f_rec.train(X_f_rec, y_f_rec, g_f_rec)
+
         f_dense = f_assigner._dense_model.encode([b.description for b in f_test], batch_size=32, show_progress_bar=False)
         f_sparse = f_assigner._sparse_model.transform([b.description for b in f_test])
 
         m_f_ltr, f_s1, f_pools, f_ret = evaluate_assigner_exact(
             f_assigner, f_test, f_dense, f_sparse, resolutions, k=20, alpha=0.5, use_ltr=True,
+        )
+        m_f_ltr_rec, _, _, _ = evaluate_assigner_exact(
+            f_assigner, f_test, f_dense, f_sparse, resolutions, k=20, alpha=0.5, use_ltr=True,
+            ltr_model_override=tr_f_rec.model, include_recency=True,
         )
         m_f_wsm_spw, _, _, _ = evaluate_assigner_exact(
             f_assigner, f_test, f_dense, f_sparse, resolutions, k=20, alpha=0.5, use_ltr=False, uniform_wsm=False,
@@ -690,6 +803,7 @@ def run_dataset_canonical(key: str, args) -> dict:
             "WSM-Uniform": m_f_wsm_uni,
             "WSM-SPW": m_f_wsm_spw,
             "Hybrid SPW + LTR (Proposed)": m_f_ltr,
+            "Hybrid SPW + LTR + Recency": m_f_ltr_rec,
         }
 
         if not args.skip_transformer and key == "thunderbird":
@@ -704,6 +818,13 @@ def run_dataset_canonical(key: str, args) -> dict:
             cv_per_fold[mname].append({"fold": f_num, **_strip_eval_lists(mm)})
             cv_pooled[mname]["top1_hits"].extend(mm["top1_hits"])
             cv_pooled[mname]["rr_list"].extend(mm["rr_list"])
+            cv_pooled[mname]["fold_top1"].append(mm["top1_hits"])
+            cv_pooled[mname]["fold_rr"].append(mm["rr_list"])
+            cm_f_s2 = compute_conditional_ranking_metrics(mm["rankings_per_bug"], f_pools, f_test, resolutions)
+            cv_cond_per_fold[mname].append({"fold": f_num, **cm_f_s2})
+            cv_cond_pooled[mname]["rankings"].extend(mm["rankings_per_bug"])
+            cv_cond_pooled[mname]["pools"].extend(f_pools)
+            cv_cond_pooled[mname]["bugs"].extend(f_test)
 
         # CV Ablations (retrained from scratch on this fold!)
         pca_f = PCA(n_components=6, random_state=GLOBAL_SEED).fit(f_assigner._historical_dense)
@@ -711,6 +832,7 @@ def run_dataset_canonical(key: str, args) -> dict:
         proj_f = rng_f.normal(0.0, 1.0, size=(E_f.shape[1], 6))
         proj_f /= np.maximum(np.linalg.norm(proj_f, axis=0, keepdims=True), 1e-9)
 
+        tr_w_spw = LTRTrainer(); tr_w_spw.train(_replace_cat_d_with_w(X_f), y_f, g_f)
         tr_no_d = LTRTrainer(); tr_no_d.train(X_f[:, CAT_A + CAT_B + CAT_C], y_f, g_f)
         tr_pca = LTRTrainer(); tr_pca.train(np.hstack([X_f[:, :13], pca_f.transform(E_f)]), y_f, g_f)
         tr_rp = LTRTrainer(); tr_rp.train(np.hstack([X_f[:, :13], E_f @ proj_f]), y_f, g_f)
@@ -719,6 +841,10 @@ def run_dataset_canonical(key: str, args) -> dict:
 
         abl_fold_map = {
             "Full LTR (19-dim)": m_f_ltr,
+            "LTR w/ Weighted SPW (W_1..W_6)": evaluate_assigner_exact(
+                f_assigner, f_test, f_dense, f_sparse, resolutions, k=20, use_ltr=True,
+                ltr_model_override=tr_w_spw.model, feature_transform=lambda X, emb: _replace_cat_d_with_w(X),
+            )[0],
             "LTR w/o SPW / Cat. D (13-dim)": evaluate_assigner_exact(
                 f_assigner, f_test, f_dense, f_sparse, resolutions, k=20, use_ltr=True,
                 ltr_model_override=tr_no_d.model, feature_transform=lambda X, emb: X[:, CAT_A + CAT_B + CAT_C],
@@ -748,6 +874,8 @@ def run_dataset_canonical(key: str, args) -> dict:
             abl_cv_per_fold[vname].append({"fold": f_num, **_strip_eval_lists(vm)})
             abl_cv_pooled[vname]["top1_hits"].extend(vm["top1_hits"])
             abl_cv_pooled[vname]["rr_list"].extend(vm["rr_list"])
+            abl_cv_pooled[vname]["fold_top1"].append(vm["top1_hits"])
+            abl_cv_pooled[vname]["fold_rr"].append(vm["rr_list"])
 
     def _agg_folds(folds_list: list[dict], recall_mode: bool = False) -> dict:
         if recall_mode:
@@ -769,17 +897,73 @@ def run_dataset_canonical(key: str, args) -> dict:
         for m in cv_models
     }
     prop_cv_pool = cv_pooled["Hybrid SPW + LTR (Proposed)"]
+    cv_comp_keys = [m for m in cv_pooled if m != "Hybrid SPW + LTR (Proposed)"]
+    cv_holm_keys = [
+        "WSM-SPW", "WSM-Uniform", "Most-Frequent-Developer", "kNN Majority Voting",
+        "SVM (Candidate Space)", "Alkhazi et al. (2020) [TF-IDF Pool]",
+    ]
+    if "DistilRoBERTa (Cand Space)" in cv_pooled:
+        cv_holm_keys.append("DistilRoBERTa (Cand Space)")
+
+    cv_sig_comps = {
+        m: paired_bootstrap_top1_and_mrr(
+            cv_pooled[m]["top1_hits"], prop_cv_pool["top1_hits"],
+            cv_pooled[m]["rr_list"], prop_cv_pool["rr_list"],
+        )
+        for m in cv_comp_keys
+    }
+    _annotate_holm(cv_sig_comps, cv_holm_keys)
     cv_sig = {
         "resampling_unit": "individual_test_bugs_pooled_across_5_cv_folds",
         "total_N": len(prop_cv_pool["rr_list"]),
-        "comparisons": {
-            m: paired_bootstrap_top1_and_mrr(
-                cv_pooled[m]["top1_hits"], prop_cv_pool["top1_hits"],
-                cv_pooled[m]["rr_list"], prop_cv_pool["rr_list"],
-            )
-            for m in cv_pooled if m != "Hybrid SPW + LTR (Proposed)"
-        },
+        "holm_family_keys": cv_holm_keys,
+        "comparisons": cv_sig_comps,
     }
+
+    cv_strat_comps = {
+        m: fold_stratified_paired_bootstrap_top1_and_mrr(
+            cv_pooled[m]["fold_top1"], prop_cv_pool["fold_top1"],
+            cv_pooled[m]["fold_rr"], prop_cv_pool["fold_rr"],
+        )
+        for m in cv_comp_keys
+    }
+    _annotate_holm(cv_strat_comps, cv_holm_keys)
+    cv_strat_sig = {
+        "resampling_unit": "fold_stratified_individual_test_bugs_within_each_of_5_folds",
+        "total_N": len(prop_cv_pool["rr_list"]),
+        "holm_family_keys": cv_holm_keys,
+        "comparisons": cv_strat_comps,
+    }
+
+    rec_cv_pool = cv_pooled["Hybrid SPW + LTR + Recency"]
+    rec_cv_h2h_pooled = {}
+    rec_cv_h2h_strat = {}
+    for ref_m in [
+        "Hybrid SPW + LTR (Proposed)",
+        "Alkhazi et al. (2020) [TF-IDF Pool]",
+        "Alkhazi et al. (2020) [Hybrid Pool]",
+    ]:
+        rec_cv_h2h_pooled[ref_m] = paired_bootstrap_top1_and_mrr(
+            cv_pooled[ref_m]["top1_hits"], rec_cv_pool["top1_hits"],
+            cv_pooled[ref_m]["rr_list"], rec_cv_pool["rr_list"],
+        )
+        rec_cv_h2h_strat[ref_m] = fold_stratified_paired_bootstrap_top1_and_mrr(
+            cv_pooled[ref_m]["fold_top1"], rec_cv_pool["fold_top1"],
+            cv_pooled[ref_m]["fold_rr"], rec_cv_pool["fold_rr"],
+        )
+    rec_cv_h2h = {
+        "pooled": rec_cv_h2h_pooled,
+        "fold_stratified": rec_cv_h2h_strat,
+    }
+
+    cv_cond_stage2 = {}
+    for mname, cp in cv_cond_pooled.items():
+        cv_cond_stage2[mname] = {
+            "per_fold": cv_cond_per_fold[mname],
+            "pooled": compute_conditional_ranking_metrics(
+                cp["rankings"], cp["pools"], cp["bugs"], resolutions
+            ),
+        }
 
     # -----------------------------------------------------------------------
     # 5. Single-Split Ablation Study (retrained from scratch)
@@ -790,6 +974,7 @@ def run_dataset_canonical(key: str, args) -> dict:
     proj_s = rng_s.normal(0.0, 1.0, size=(E_tr.shape[1], 6))
     proj_s /= np.maximum(np.linalg.norm(proj_s, axis=0, keepdims=True), 1e-9)
 
+    s_w_spw = LTRTrainer(); s_w_spw.train(_replace_cat_d_with_w(X_tr_19), y_tr, groups_tr)
     s_no_d = LTRTrainer(); s_no_d.train(X_tr_19[:, CAT_A + CAT_B + CAT_C], y_tr, groups_tr)
     s_pca = LTRTrainer(); s_pca.train(np.hstack([X_tr_19[:, :13], pca_s.transform(E_tr)]), y_tr, groups_tr)
     s_rp = LTRTrainer(); s_rp.train(np.hstack([X_tr_19[:, :13], E_tr @ proj_s]), y_tr, groups_tr)
@@ -798,6 +983,10 @@ def run_dataset_canonical(key: str, args) -> dict:
 
     abl_single_raw = {
         "Full LTR (19-dim)": test_raw_lists["Hybrid SPW + LTR (Proposed)"],
+        "LTR w/ Weighted SPW (W_1..W_6)": evaluate_assigner_exact(
+            assigner_full, test_bugs, test_dense, test_sparse, resolutions, k=20, use_ltr=True,
+            ltr_model_override=s_w_spw.model, feature_transform=lambda X, emb: _replace_cat_d_with_w(X),
+        )[0],
         "LTR w/o SPW / Cat. D (13-dim)": evaluate_assigner_exact(
             assigner_full, test_bugs, test_dense, test_sparse, resolutions, k=20, use_ltr=True,
             ltr_model_override=s_no_d.model, feature_transform=lambda X, emb: X[:, CAT_A + CAT_B + CAT_C],
@@ -841,14 +1030,47 @@ def run_dataset_canonical(key: str, args) -> dict:
         )
         for v in abl_cv_pooled if v != "Full LTR (19-dim)"
     }
+    _annotate_holm(abl_cv_sig)
+
+    abl_cv_strat_sig = {
+        v: fold_stratified_paired_bootstrap_top1_and_mrr(
+            abl_cv_pooled[v]["fold_top1"], abl_cv_pooled["Full LTR (19-dim)"]["fold_top1"],
+            abl_cv_pooled[v]["fold_rr"], abl_cv_pooled["Full LTR (19-dim)"]["fold_rr"],
+        )
+        for v in abl_cv_pooled if v != "Full LTR (19-dim)"
+    }
+    _annotate_holm(abl_cv_strat_sig)
+
+    w_spw_key = "LTR w/ Weighted SPW (W_1..W_6)"
+    no_d_key = "LTR w/o SPW / Cat. D (13-dim)"
+    w_vs_nod_single = {
+        "paired_bootstrap": paired_bootstrap_top1_and_mrr(
+            abl_single_raw[no_d_key]["top1_hits"], abl_single_raw[w_spw_key]["top1_hits"],
+            abl_single_raw[no_d_key]["rr_list"], abl_single_raw[w_spw_key]["rr_list"],
+        ),
+        "mcnemar": mcnemar_test(abl_single_raw[no_d_key]["top1_hits"], abl_single_raw[w_spw_key]["top1_hits"]),
+    }
+    w_vs_nod_cv = {
+        "pooled": paired_bootstrap_top1_and_mrr(
+            abl_cv_pooled[no_d_key]["top1_hits"], abl_cv_pooled[w_spw_key]["top1_hits"],
+            abl_cv_pooled[no_d_key]["rr_list"], abl_cv_pooled[w_spw_key]["rr_list"],
+        ),
+        "fold_stratified": fold_stratified_paired_bootstrap_top1_and_mrr(
+            abl_cv_pooled[no_d_key]["fold_top1"], abl_cv_pooled[w_spw_key]["fold_top1"],
+            abl_cv_pooled[no_d_key]["fold_rr"], abl_cv_pooled[w_spw_key]["fold_rr"],
+        ),
+    }
 
     ablation_section = {
         "single_split": {v: _strip_eval_lists(m) for v, m in abl_single_raw.items()},
         "single_split_significance_vs_full": abl_single_sig,
+        "single_split_weighted_spw_vs_no_spw": w_vs_nod_single,
         "temporal_cv_5fold": {
             "per_fold": abl_cv_per_fold,
             "summary": {v: _agg_folds(abl_cv_per_fold[v]) for v in ablation_variants},
             "pooled_significance_vs_full": abl_cv_sig,
+            "fold_stratified_significance_vs_full": abl_cv_strat_sig,
+            "weighted_spw_vs_no_spw": w_vs_nod_cv,
         },
     }
 
@@ -992,9 +1214,25 @@ def run_dataset_canonical(key: str, args) -> dict:
         )
         em_sweep[f"{em:.2f}"] = {"wsm_spw": _strip_eval_lists(m_em_wsm), "ltr": _strip_eval_lists(m_em_ltr)}
 
-    # Validation-split alpha sweep (never touches test_bugs)
+    # Validation-split K and alpha sweeps (never touches test_bugs)
     val_dense_s1 = assigner_sub._dense_model.encode([b.description for b in val_bugs], batch_size=32, show_progress_bar=False)
     val_sparse_s1 = assigner_sub._sparse_model.transform([b.description for b in val_bugs])
+
+    k_val_sweep = {}
+    for kv in K_VALUES:
+        mv_k_ltr, sv_k_rec, _, _ = evaluate_assigner_exact(
+            assigner_sub, val_bugs, val_dense_s1, val_sparse_s1, resolutions,
+            k=kv, alpha=0.5, use_ltr=True, ltr_model_override=trainer_val.model,
+        )
+        mv_k_wsm, _, _, _ = evaluate_assigner_exact(
+            assigner_sub, val_bugs, val_dense_s1, val_sparse_s1, resolutions,
+            k=kv, alpha=0.5, use_ltr=False, uniform_wsm=False,
+        )
+        k_val_sweep[str(kv)] = {
+            "val_stage1_recall": sv_k_rec,
+            "val_ltr": _strip_eval_lists(mv_k_ltr),
+            "val_wsm_spw": _strip_eval_lists(mv_k_wsm),
+        }
     alpha_val_sweep = {}
     for a in ALPHAS:
         if abs(a - 0.5) < 1e-9:
@@ -1019,6 +1257,7 @@ def run_dataset_canonical(key: str, args) -> dict:
 
     hyper_section = {
         "k": k_sweep,
+        "k_validation_sweep": k_val_sweep,
         "smoothing": smooth_sweep,
         "exact_match": em_sweep,
         "alpha_validation_sweep": alpha_val_sweep,
@@ -1058,35 +1297,46 @@ def run_dataset_canonical(key: str, args) -> dict:
         }
 
     # -----------------------------------------------------------------------
-    # 8. Hardware-Verified CPU Latency Benchmark
+    # 8. Hardware-Verified CPU Latency Benchmark (Fresh 7-Stage Measurement)
     # -----------------------------------------------------------------------
-    print("  [7/7] Collecting Hardware-Verified CPU Latency Benchmark...", flush=True)
-    lat_file = Path("results/latency_benchmark.json")
-    lat_entry = None
-    if lat_file.exists():
-        with open(lat_file, "r", encoding="utf-8") as lf:
-            lat_json = json.load(lf)
-        lat_entry = lat_json.get("datasets", {}).get(split["name"])
+    print("  [7/7] Running Hardware-Verified 7-Stage CPU Latency Benchmark...", flush=True)
+    ltr_k_lat = benchmark_ltr_across_k(assigner_full, test_bugs, K_VALUES)
+    ltr_rec_lat = benchmark_ltr_recency_k20(assigner_full, trainer_rec.model, test_bugs)
+    alk_lat_model = AlkhaziLTRBaseline(k=20)
+    alk_lat_model.fit(train_bugs, resolutions)
+    alk_lat_model.train(model_path=Path("models") / f"alkhazi_ltr_{key}_{data_hash}.json")
+    other_lat = benchmark_wsm_and_alkhazi(assigner_full, alk_lat_model, test_bugs)
+    tr_lat = benchmark_transformer(Path("models") / f"transformer_clf_{key}", test_bugs)
+    lat_entry = {
+        "ltr_by_k": ltr_k_lat,
+        "ltr_recency_k20": ltr_rec_lat,
+        "distilroberta_cpu": tr_lat,
+        **other_lat,
+    }
 
-    if lat_entry is None:
-        ltr_k_lat = benchmark_ltr_across_k(assigner_full, test_bugs, K_VALUES)
-        alk_lat_model = AlkhaziLTRBaseline(k=20)
-        alk_lat_model.fit(train_bugs, resolutions)
-        alk_lat_model.train(model_path=Path("models") / f"alkhazi_ltr_{key}_{data_hash}.json")
-        other_lat = benchmark_wsm_and_alkhazi(assigner_full, alk_lat_model, test_bugs)
-        tr_lat = benchmark_transformer(Path("models") / f"transformer_clf_{key}", test_bugs)
-        lat_entry = {"ltr_by_k": ltr_k_lat, "distilroberta_cpu": tr_lat, **other_lat}
+    dataset_chars["dev_fix_counts_sorted"] = sorted(dev_fix_counts.values(), reverse=True)
+    recall_by_ret = {
+        "Dense-only (alpha=1.0)": compute_recall_at_k(assigner_full, test_bugs, resolutions, K_VALUES, alpha=1.0),
+        "Sparse-only (alpha=0.0)": compute_recall_at_k(assigner_full, test_bugs, resolutions, K_VALUES, alpha=0.0),
+        "Hybrid (alpha=0.50)": compute_recall_at_k(assigner_full, test_bugs, resolutions, K_VALUES, alpha=0.50),
+    }
 
     return {
         "dataset_characteristics": dataset_chars,
         "single_split_test": test_summary,
         "adjacent_validation_split": val_summary,
+        "single_split_conditional_stage2": single_cond_stage2,
         "single_split_significance": single_sig,
+        "single_split_holm_family_keys": single_holm_keys,
+        "single_split_significance_recency": single_sig_recency,
         "temporal_cv_5fold": {
             "windowing_scheme": "expanding_window",
             "per_fold": cv_per_fold,
             "summary": cv_summary,
             "pooled_cv_significance": cv_sig,
+            "fold_stratified_cv_significance": cv_strat_sig,
+            "recency_head_to_head_significance": rec_cv_h2h,
+            "conditional_stage2": cv_cond_stage2,
             "distilroberta_cv_scope": "All 5 folds on Thunderbird; single-split + validation-split on Eclipse/Firefox/Core due to CPU fine-tuning budget.",
         },
         "ablation_study": ablation_section,
@@ -1094,6 +1344,7 @@ def run_dataset_canonical(key: str, args) -> dict:
         "hyperparameter_sensitivity": hyper_section,
         "prototype_sensitivity": proto_sens,
         "latency_benchmark": lat_entry,
+        "stage1_recall_by_retriever": recall_by_ret,
     }
 
 
@@ -1145,6 +1396,16 @@ def verify_canonical_consistency(canonical: dict) -> dict:
 
         rec_tgt = ds["hyperparameter_sensitivity"]["k"]["20"]["stage1_recall"]["recall_pct"]
         assert rec_tgt == rec_ref, f"[{ds_name}] Stage-1 Recall@20 mismatch: {rec_tgt} != {rec_ref}"
+
+        val_ltr_ref = ds["adjacent_validation_split"]["Hybrid SPW + LTR (Proposed)"]
+        val_k20_ltr = ds["hyperparameter_sensitivity"]["k_validation_sweep"]["20"]["val_ltr"]
+        for metric in ("top1", "top3", "top5", "mrr"):
+            assert val_k20_ltr[metric] == val_ltr_ref[metric], (
+                f"[{ds_name}] Val K=20 LTR {metric} mismatch: {val_k20_ltr[metric]} != {val_ltr_ref[metric]}"
+            )
+
+        assert "Hybrid SPW + LTR + Recency" in ds["single_split_test"]
+        assert "LTR w/ Weighted SPW (W_1..W_6)" in ds["ablation_study"]["temporal_cv_5fold"]["summary"]
 
         report[ds_name] = {
             "status": "PASS",

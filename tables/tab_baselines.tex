@@ -1,6 +1,6 @@
 \begin{table*}[t]
 \centering
-\caption{Comprehensive baseline comparison on identical 200-bug chronological test splits across all four repositories. Two-tailed paired bootstrap MRR significance markers ($^{*}p<0.05$, $^{\dagger}p<0.01$) compare Hybrid SPW + LTR vs.\ each baseline: $\uparrow$ denotes Hybrid SPW + LTR significantly outperforms the baseline; $\downarrow$ denotes the baseline significantly outperforms Hybrid SPW + LTR.}
+\caption{Comprehensive baseline comparison on identical 200-bug chronological test splits across all four repositories. Holm--Bonferroni-adjusted two-tailed paired bootstrap MRR significance markers ($^{*}p_{\mathrm{adj}}<0.05$, $^{\dagger}p_{\mathrm{adj}}<0.01$) compare Hybrid SPW + LTR vs.\ each baseline: $\uparrow$ denotes Hybrid SPW + LTR significantly outperforms the baseline; $\downarrow$ denotes the baseline significantly outperforms Hybrid SPW + LTR. Bottom rows report Stage-2 Conditional Ranking metrics ($d^* \in C_i$).}
 \label{tab:baselines}
 \renewcommand{\arraystretch}{1.12}
 \resizebox{\textwidth}{!}{%
@@ -18,15 +18,19 @@ TF-IDF + Cosine (Val-Selected) & 18.00 & 27.50 & 35.00 & 0.2663 & 22.00 & 40.00 
 BM25 Sparse Retrieval (Val-Selected) & 16.00 & 29.50 & 33.50 & 0.2551 & 24.00 & 38.00 & 46.00 & 0.3475 \\
 SBERT + Cosine (Val-Selected) & 14.50 & 24.50 & 34.00 & 0.2351 & 25.50 & 44.00 & 52.00 & 0.3769 \\
 kNN Majority Voting & 18.50 & 31.50 & 40.00 & 0.2661$^{\dagger\uparrow}$ & 24.50 & 44.50 & 53.50 & 0.3648$^{\dagger\uparrow}$ \\
-SVM (Candidate Space) & 21.00 & 33.00 & 40.00 & 0.2848$^{\dagger\uparrow}$ & 23.50 & 44.00 & 54.50 & 0.3562$^{\dagger\uparrow}$ \\
-SVM (Full Pool) & 21.00 & 32.00 & 37.50 & 0.2883$^{*\uparrow}$ & 22.00 & 39.50 & 49.00 & 0.3295$^{\dagger\uparrow}$ \\
-Alkhazi et al. (2020) [TF-IDF Pool] & 30.50 & 46.00 & 49.00 & 0.3811$^{*\downarrow}$ & 36.00 & 50.00 & 56.50 & 0.4355 \\
-Alkhazi et al. (2020) [Hybrid Pool] & 29.00 & 43.00 & 46.00 & 0.3658$^{*\downarrow}$ & 35.50 & 55.50 & 62.00 & 0.4558 \\
+SVM (Candidate Space) & 21.00 & 33.00 & 40.00 & 0.2848$^{*\uparrow}$ & 23.50 & 44.00 & 54.50 & 0.3562$^{\dagger\uparrow}$ \\
+SVM (Full Pool) & 21.00 & 32.00 & 37.50 & 0.2883 & 22.00 & 39.50 & 49.00 & 0.3295$^{\dagger\uparrow}$ \\
+Alkhazi et al. (2020) [TF-IDF Pool] & 30.50 & 46.00 & 49.00 & 0.3811 & 36.00 & 50.00 & 56.50 & 0.4355 \\
+Alkhazi et al. (2020) [Hybrid Pool] & 29.00 & 43.00 & 46.00 & 0.3658 & 35.50 & 55.50 & 62.00 & 0.4558 \\
 DistilRoBERTa (Dipongkor 2023, Full Pool) & 16.00 & 26.50 & 36.00 & 0.2617$^{\dagger\uparrow}$ & 28.00 & 35.00 & 36.00 & 0.3536$^{*\uparrow}$ \\
 DistilRoBERTa (Dipongkor 2023, Cand. Space) & 17.50 & 32.50 & 43.50 & 0.2705$^{\dagger\uparrow}$ & 26.50 & 38.50 & 51.00 & 0.3610$^{\dagger\uparrow}$ \\
 WSM-Uniform ($W_j=1/6$) & 4.00 & 28.50 & 40.00 & 0.1815$^{\dagger\uparrow}$ & 18.00 & 33.00 & 44.00 & 0.2933$^{\dagger\uparrow}$ \\
 WSM-SPW & 5.00 & 26.50 & 40.00 & 0.1846$^{\dagger\uparrow}$ & 18.00 & 34.00 & 45.00 & 0.2971$^{\dagger\uparrow}$ \\
 \textbf{Hybrid SPW + LTR (Proposed)} & \textbf{24.00} & \textbf{41.50} & \textbf{46.00} & \textbf{0.3362} & \textbf{31.50} & \textbf{51.50} & \textbf{58.00} & \textbf{0.4261} \\
+Hybrid SPW + LTR + Recency (22-dim) & 25.00 & 43.50 & 47.00 & 0.3441 & 36.00 & 56.00 & 61.00 & 0.4627 \\
+\midrule
+Stage-2 Cond.\ (Hybrid SPW + LTR, $d^*\!\in C_i$) & 48.98 & 84.69 & 93.88 & 0.6860 & 50.00 & 81.75 & 92.06 & 0.6763 \\
+Stage-2 Cond.\ (+ Recency, $d^*\!\in C_i$) & 51.02 & 88.78 & 95.92 & 0.7023 & 57.14 & 88.89 & 96.83 & 0.7345 \\
 \midrule
 & \multicolumn{4}{c}{\textbf{Mozilla Core}} & \multicolumn{4}{c}{\textbf{Thunderbird}} \\
 \cmidrule(lr){2-5} \cmidrule(lr){6-9}
@@ -39,16 +43,20 @@ Most-Frequent-Developer (Popularity) & 5.00 & 6.00 & 6.00 & 0.0739$^{\dagger\upa
 TF-IDF + Cosine (Val-Selected) & 22.50 & 39.00 & 44.00 & 0.3257 & 22.00 & 41.50 & 51.00 & 0.3521 \\
 BM25 Sparse Retrieval (Val-Selected) & 24.00 & 37.00 & 43.50 & 0.3330 & 23.00 & 41.00 & 53.00 & 0.3587 \\
 SBERT + Cosine (Val-Selected) & 22.50 & 39.00 & 44.50 & 0.3345 & 24.00 & 45.50 & 53.00 & 0.3717 \\
-kNN Majority Voting & 23.00 & 42.50 & 47.00 & 0.3365$^{*\uparrow}$ & 25.00 & 42.00 & 53.50 & 0.3594$^{\dagger\uparrow}$ \\
+kNN Majority Voting & 23.00 & 42.50 & 47.00 & 0.3365 & 25.00 & 42.00 & 53.50 & 0.3594$^{\dagger\uparrow}$ \\
 SVM (Candidate Space) & 26.50 & 40.00 & 43.50 & 0.3430 & 23.50 & 38.50 & 46.50 & 0.3375$^{\dagger\uparrow}$ \\
 SVM (Full Pool) & 26.00 & 36.50 & 41.00 & 0.3249 & 22.50 & 36.50 & 42.00 & 0.3205$^{\dagger\uparrow}$ \\
-Alkhazi et al. (2020) [TF-IDF Pool] & 36.50 & 45.50 & 49.00 & 0.4162$^{\dagger\downarrow}$ & 31.50 & 54.50 & 58.50 & 0.4295 \\
+Alkhazi et al. (2020) [TF-IDF Pool] & 36.50 & 45.50 & 49.00 & 0.4162$^{*\downarrow}$ & 31.50 & 54.50 & 58.50 & 0.4295 \\
 Alkhazi et al. (2020) [Hybrid Pool] & 37.50 & 49.00 & 52.50 & 0.4400$^{\dagger\downarrow}$ & 32.00 & 55.50 & 62.00 & 0.4487 \\
-DistilRoBERTa (Dipongkor 2023, Full Pool) & 17.00 & 32.00 & 37.00 & 0.2768$^{\dagger\uparrow}$ & 24.00 & 44.50 & 53.00 & 0.3801$^{\dagger\uparrow}$ \\
-DistilRoBERTa (Dipongkor 2023, Cand. Space) & 21.00 & 36.00 & 41.50 & 0.3044$^{\dagger\uparrow}$ & 27.50 & 46.00 & 51.00 & 0.3873$^{\dagger\uparrow}$ \\
+DistilRoBERTa (Dipongkor 2023, Full Pool) & 17.00 & 32.00 & 37.00 & 0.2768$^{*\uparrow}$ & 24.00 & 44.50 & 53.00 & 0.3801$^{\dagger\uparrow}$ \\
+DistilRoBERTa (Dipongkor 2023, Cand. Space) & 21.00 & 36.00 & 41.50 & 0.3044$^{*\uparrow}$ & 27.50 & 46.00 & 51.00 & 0.3873$^{\dagger\uparrow}$ \\
 WSM-Uniform ($W_j=1/6$) & 16.00 & 34.50 & 44.50 & 0.2754$^{\dagger\uparrow}$ & 22.00 & 48.50 & 55.50 & 0.3636$^{\dagger\uparrow}$ \\
 WSM-SPW & 16.00 & 37.50 & 45.00 & 0.2831$^{\dagger\uparrow}$ & 24.50 & 49.00 & 55.50 & 0.3788$^{\dagger\uparrow}$ \\
 \textbf{Hybrid SPW + LTR (Proposed)} & \textbf{28.00} & \textbf{43.00} & \textbf{48.50} & \textbf{0.3630} & \textbf{37.00} & \textbf{51.00} & \textbf{57.50} & \textbf{0.4607} \\
+Hybrid SPW + LTR + Recency (22-dim) & 34.00 & 48.00 & 52.00 & 0.4130 & 34.00 & 55.00 & 61.50 & 0.4513 \\
+\midrule
+Stage-2 Cond.\ (Hybrid SPW + LTR, $d^*\!\in C_i$) & 52.34 & 80.37 & 90.65 & 0.6786 & 58.27 & 80.31 & 90.55 & 0.7255 \\
+Stage-2 Cond.\ (+ Recency, $d^*\!\in C_i$) & 63.55 & 89.72 & 97.20 & 0.7719 & 53.54 & 86.61 & 96.85 & 0.7106 \\
 \bottomrule
 \end{tabular}%
 }

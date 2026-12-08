@@ -72,7 +72,7 @@ def main() -> None:
         # Standalone GitHub clone mode: verify canonical JSON, tables, and figures
         for tname in [
             "tab_main_results.tex", "tab_baselines.tex", "tab_temporal_cv.tex",
-            "tab_ablation.tex", "tab_sensitivity.tex", "tab_shap.tex",
+            "tab_ablation.tex", "tab_sensitivity.tex", "tab_shap.tex", "tab_latency.tex",
         ]:
             tp = BASE / "tables" / tname
             check(tp.exists() and tp.stat().st_size > 0, f"tables/{tname} exists and is non-empty")
@@ -84,7 +84,7 @@ def main() -> None:
             check(fp.exists() and fp.stat().st_size > 0, f"figures/{fname} exists and is non-empty")
         tb_tex = (BASE / "tables" / "tab_baselines.tex").read_text(encoding="utf-8")
         tcv_tex = (BASE / "tables" / "tab_temporal_cv.tex").read_text(encoding="utf-8")
-        check(tb_tex.count(r"\uparrow") >= 25 and tb_tex.count(r"\downarrow") >= 4, "tab_baselines.tex has uparrow & downarrow")
+        check(tb_tex.count(r"\uparrow") >= 20 and tb_tex.count(r"\downarrow") >= 2, "tab_baselines.tex has uparrow & downarrow")
         check(tcv_tex.count(r"\uparrow") >= 21 and tcv_tex.count(r"\downarrow") >= 2, "tab_temporal_cv.tex has uparrow & downarrow")
         print("\n" + "=" * 72)
         print(f"AUDIT SUMMARY (standalone): {len(failures)} failures")
@@ -124,12 +124,24 @@ def main() -> None:
     # 3. Canonical metric checks across Tables 5, 7, 9, 10, 11, 12, 13 & Response Letter
     for repo in ["Eclipse IDE", "Mozilla Firefox", "Mozilla Core", "Thunderbird"]:
         ltr = DS[repo]["single_split_test"]["Hybrid SPW + LTR (Proposed)"]
+        ltr_rec = DS[repo]["single_split_test"]["Hybrid SPW + LTR + Recency"]
         wsm = DS[repo]["single_split_test"]["WSM-SPW"]
         alk = DS[repo]["single_split_test"]["Alkhazi et al. (2020) [TF-IDF Pool]"]
         cv_ltr = DS[repo]["temporal_cv_5fold"]["summary"]["Hybrid SPW + LTR (Proposed)"]
+        cv_rec = DS[repo]["temporal_cv_5fold"]["summary"]["Hybrid SPW + LTR + Recency"]
+        cv_wspw = DS[repo]["ablation_study"]["temporal_cv_5fold"]["summary"]["LTR w/ Weighted SPW (W_1..W_6)"]
+        cond_ltr = DS[repo]["single_split_conditional_stage2"]["Hybrid SPW + LTR (Proposed)"]
+        val_k20 = DS[repo]["hyperparameter_sensitivity"]["k_validation_sweep"]["20"]["val_stage1_recall"]["recall_pct"]
+        lat20 = DS[repo]["latency_benchmark"]["ltr_by_k"]["20"]["total_e2e"]["mean_ms"]
         shap_max = f"{DS[repo]['treeshap_analysis']['spw_to_candidate_interactions']['max_abs']:.5f}"
 
-        for val_str in [f"{ltr['top1']:.2f}", f"{ltr['mrr']:.4f}", f"{wsm['top1']:.2f}", f"{alk['top1']:.2f}", f"{cv_ltr['top1_mean']:.2f}", shap_max]:
+        for val_str in [
+            f"{ltr['top1']:.2f}", f"{ltr['mrr']:.4f}", f"{ltr_rec['mrr']:.4f}",
+            f"{wsm['top1']:.2f}", f"{alk['top1']:.2f}", f"{cv_ltr['top1_mean']:.2f}",
+            f"{cv_rec['mrr_mean']:.4f}", f"{cv_wspw['mrr_mean']:.4f}",
+            f"{cond_ltr['cond_top1']:.2f}", f"{cond_ltr['cond_mrr']:.4f}",
+            f"{val_k20:.2f}", f"{lat20:.2f}", shap_max,
+        ]:
             check(val_str in main_pdf_txt, f"Main_Manuscript.pdf contains {repo} metric {val_str}")
             check(val_str in hl_pdf_txt, f"Highlighted_Manuscript.pdf contains {repo} metric {val_str}")
 
@@ -173,7 +185,7 @@ def main() -> None:
     ]
     tb_tex = (FR / "tables" / "tab_baselines.tex").read_text(encoding="utf-8")
     tcv_tex = (FR / "tables" / "tab_temporal_cv.tex").read_text(encoding="utf-8")
-    check(tb_tex.count(r"\uparrow") >= 25 and tb_tex.count(r"\downarrow") >= 4, "tab_baselines.tex has uparrow & downarrow")
+    check(tb_tex.count(r"\uparrow") >= 20 and tb_tex.count(r"\downarrow") >= 2, "tab_baselines.tex has uparrow & downarrow")
     check(tcv_tex.count(r"\uparrow") >= 21 and tcv_tex.count(r"\downarrow") >= 2, "tab_temporal_cv.tex has uparrow & downarrow")
     for name, content in [("Main_Manuscript.pdf", main_pdf_txt), ("Highlighted_Manuscript.pdf", hl_pdf_txt)]:
         check("↑" in content and "↓" in content, f"{name} visibly renders ↑ and ↓ glyphs")

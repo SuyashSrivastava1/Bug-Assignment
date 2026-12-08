@@ -268,3 +268,149 @@ def mcnemar_test(top1_a: list[int], top1_b: list[int]) -> dict:
         "chi2_continuity_corrected": round(chi2_cc, 4),
         "significant_at_0.05": bool(p_exact < 0.05),
     }
+
+
+def compute_conditional_ranking_metrics(
+    rankings_per_bug: list[list[int]],
+    cand_pools: list[list[int]],
+    eval_bugs: list,
+    resolutions: dict,
+) -> dict:
+    """
+    Compute Stage-2 Conditional Ranking Metrics restricted strictly to queries
+    where the true resolver is captured in the Stage-1 candidate pool (d* in C_i).
+    """
+    n_total = len(eval_bugs)
+    captured_rankings: list[list[int]] = []
+    captured_bugs: list = []
+
+    for i, bug in enumerate(eval_bugs):
+        actual = resolutions[bug.id]
+        if actual in set(cand_pools[i]):
+            captured_rankings.append(rankings_per_bug[i])
+            captured_bugs.append(bug)
+
+    n_captured = len(captured_bugs)
+    stage1_recall_pct = round(n_captured / n_total * 100.0, 2) if n_total else 0.0
+    if n_captured == 0:
+        return {
+            "n_captured": 0,
+            "n_total": n_total,
+            "stage1_recall_pct": stage1_recall_pct,
+            "cond_top1": 0.0,
+            "cond_top3": 0.0,
+            "cond_top5": 0.0,
+            "cond_mrr": 0.0,
+            "cond_top1_miss_rate": 100.0,
+        }
+
+    m = compute_ranking_metrics(captured_rankings, captured_bugs, resolutions)
+    return {
+        "n_captured": n_captured,
+        "n_total": n_total,
+        "stage1_recall_pct": stage1_recall_pct,
+        "cond_top1": m["top1"],
+        "cond_top3": m["top3"],
+        "cond_top5": m["top5"],
+        "cond_mrr": m["mrr"],
+        "cond_top1_miss_rate": round(100.0 - m["top1"], 2),
+    }
+
+
+def fold_stratified_paired_bootstrap_top1_and_mrr(
+    fold_top1_a: list[list[int]],
+    fold_top1_b: list[list[int]],
+    fold_rr_a: list[list[float]],
+    fold_rr_b: list[list[float]],
+    n_resamples: int = 10_000,
+    seed: int = 42,
+) -> dict:
+    """
+    Fold-stratified paired bootstrap test comparing method B against baseline A
+    (diff = B - A). Resamples n_f queries with replacement strictly within each
+    fold f before aggregating across all N = sum(n_f) queries.
+    """
+    rng = np.random.RandomState(seed)
+    n_folds = len(fold_rr_a)
+    fold_t1_diffs = []
+    fold_rr_diffs = []
+    total_n = 0
+
+    for f in range(n_folds):
+        nf = min(len(fold_top1_a[f]), len(fold_top1_b[f]), len(fold_rr_a[f]), len(fold_rr_b[f]))
+        t1_d = (np.asarray(fold_top1_b[f][:nf], dtype=float) - np.asarray(fold_top1_a[f][:nf], dtype=float)) * 100.0
+        rr_d = np.asarray(fold_rr_b[f][:nf], dtype=float) - np.asarray(fold_rr_a[f][:nf], dtype=float)
+        fold_t1_diffs.append(t1_d)
+        fold_rr_diffs.append(rr_d)
+        total_n += nf
+
+    all_t1 = np.concatenate(fold_t1_diffs)
+    all_rr = np.concatenate(fold_rr_diffs)
+    obs_t1 = float(all_t1.mean())
+    obs_rr = float(all_rr.mean())
+
+    t1_centred = [d - obs_t1 for d in fold_t1_diffs]
+    rr_centred = [d - obs_rr for d in fold_rr_diffs]
+
+    boot_t1 = np.empty(n_resamples, dtype=float)
+    boot_rr = np.empty(n_resamples, dtype=float)
+    null_t1 = np.empty(n_resamples, dtype=float)
+    null_rr = np.empty(n_resamples, dtype=float)
+
+    chunk = 1000
+    for start in range(0, n_resamples, chunk):
+        m = min(chunk, n_resamples - start)
+        sum_bt1 = np.zeros(m, dtype=float)
+        sum_brr = np.zeros(m, dtype=float)
+        sum_nt1 = np.zeros(m, dtype=float)
+        sum_nrr = np.zeros(m, dtype=float)
+        for f in range(n_folds):
+            nf = len(fold_t1_diffs[f])
+            idx = rng.randint(0, nf, size=(m, nf))
+            sum_bt1 += fold_t1_diffs[f][idx].sum(axis=1)
+            sum_brr += fold_rr_diffs[f][idx].sum(axis=1)
+            sum_nt1 += t1_centred[f][idx].sum(axis=1)
+            sum_nrr += rr_centred[f][idx].sum(axis=1)
+        boot_t1[start:start + m] = sum_bt1 / total_n
+        boot_rr[start:start + m] = sum_brr / total_n
+        null_t1[start:start + m] = sum_nt1 / total_n
+        null_rr[start:start + m] = sum_nrr / total_n
+
+    def _summarize(obs: float, boot: np.ndarray, null: np.ndarray, decimals: int) -> dict:
+        ci_low, ci_high = np.percentile(boot, [2.5, 97.5])
+        p_one = float(np.mean(null >= obs)) if obs >= 0 else float(np.mean(null <= obs))
+        p_two = float(np.mean(np.abs(null) >= abs(obs)))
+        return {
+            "observed_diff": round(obs, decimals),
+            "ci_95_low": round(float(ci_low), decimals),
+            "ci_95_high": round(float(ci_high), decimals),
+            "p_value_one_tailed": round(p_one, 4),
+            "p_value_two_tailed": round(p_two, 4),
+            "significant_at_0.05": bool(p_two < 0.05),
+        }
+
+    return {
+        "n_bugs": total_n,
+        "n_folds": n_folds,
+        "n_resamples": n_resamples,
+        "delta_top1_pp": _summarize(obs_t1, boot_t1, null_t1, 2),
+        "delta_mrr": _summarize(obs_rr, boot_rr, null_rr, 4),
+    }
+
+
+def apply_holm_bonferroni(p_map: dict[str, float]) -> dict[str, float]:
+    """
+    Step-down Holm-Bonferroni multiple-comparison adjustment.
+    Returns {key: p_adj} rounded to 4 decimal places.
+    """
+    m = len(p_map)
+    if m == 0:
+        return {}
+    ordered = sorted(p_map.items(), key=lambda kv: kv[1])
+    adj: dict[str, float] = {}
+    running_max = 0.0
+    for k, (key, p_val) in enumerate(ordered):
+        raw_adj = min(1.0, (m - k) * float(p_val))
+        running_max = max(running_max, raw_adj)
+        adj[key] = round(running_max, 4)
+    return adj
