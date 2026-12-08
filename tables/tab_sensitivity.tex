@@ -1,0 +1,32 @@
+\begin{table*}[t]
+\centering
+\caption{Hyperparameter sensitivity analysis across all four repositories: (Panel~A) Stage-1 retrieval pool size $K$ showing Recall@$K$, LTR Top-1, and LTR MRR; (Panel~B) Validation-split hybrid weight $\alpha$ sweep. Default configuration ($K=20$, $\alpha=0.50$) is bolded.}
+\label{tab:hyperparam_k}
+\renewcommand{\arraystretch}{1.14}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}c ccc ccc ccc ccc@{}}
+\toprule
+& \multicolumn{3}{c}{\textbf{Eclipse IDE}} & \multicolumn{3}{c}{\textbf{Mozilla Firefox}} & \multicolumn{3}{c}{\textbf{Mozilla Core}} & \multicolumn{3}{c}{\textbf{Thunderbird}} \\
+\cmidrule(lr){2-4} \cmidrule(lr){5-7} \cmidrule(lr){8-10} \cmidrule(lr){11-13}
+$\mathbf{K}$ & \textbf{R@$K$} & \textbf{Top-1} & \textbf{MRR} & \textbf{R@$K$} & \textbf{Top-1} & \textbf{MRR} & \textbf{R@$K$} & \textbf{Top-1} & \textbf{MRR} & \textbf{R@$K$} & \textbf{Top-1} & \textbf{MRR} \\
+\midrule
+5 & 32.00 & 22.00 & 0.2637 & 47.00 & 31.50 & 0.3817 & 41.50 & 27.50 & 0.3339 & 42.50 & 30.50 & 0.3572 \\
+10 & 39.50 & 23.00 & 0.2995 & 53.50 & 31.00 & 0.3997 & 48.00 & 28.50 & 0.3603 & 52.00 & 33.00 & 0.4043 \\
+15 & 44.50 & 24.00 & 0.3207 & 59.50 & 31.00 & 0.4167 & 51.50 & 28.00 & 0.3606 & 58.50 & 35.50 & 0.4370 \\
+\textbf{20} & \textbf{49.00} & \textbf{24.00} & \textbf{0.3362} & \textbf{63.00} & \textbf{31.50} & \textbf{0.4261} & \textbf{53.50} & \textbf{28.00} & \textbf{0.3630} & \textbf{63.50} & \textbf{37.00} & \textbf{0.4607} \\
+25 & 51.50 & 24.50 & 0.3453 & 65.50 & 31.50 & 0.4307 & 57.50 & 28.00 & 0.3683 & 65.00 & 38.00 & 0.4707 \\
+30 & 55.50 & 25.00 & 0.3565 & 68.00 & 32.00 & 0.4404 & 58.50 & 28.00 & 0.3687 & 67.50 & 38.00 & 0.4775 \\
+\midrule
+\multicolumn{13}{@{}l}{\textbf{Panel B: Temporal Validation-Split Hybrid Weight $\alpha$ Sweep ($\alpha=1.0$: Dense-Only; $\alpha=0.0$: Sparse-Only)}} \\
+\midrule
+$\alpha$ & \textbf{R@20} & \textbf{Top-1} & \textbf{MRR} & \textbf{R@20} & \textbf{Top-1} & \textbf{MRR} & \textbf{R@20} & \textbf{Top-1} & \textbf{MRR} & \textbf{R@20} & \textbf{Top-1} & \textbf{MRR} \\
+\midrule
+0.00 & 58.00 & 22.00 & 0.3749 & 50.50 & 23.00 & 0.3305 & 48.50 & 23.50 & 0.3160 & 49.00 & 25.00 & 0.3313 \\
+0.25 & 58.50 & 26.50 & 0.3888 & 53.00 & 27.00 & 0.3639 & 51.50 & 26.00 & 0.3394 & 51.00 & 26.50 & 0.3512 \\
+\textbf{0.50} & \textbf{56.50} & \textbf{22.00} & \textbf{0.3617} & \textbf{54.50} & \textbf{28.50} & \textbf{0.3767} & \textbf{52.50} & \textbf{29.00} & \textbf{0.3624} & \textbf{52.50} & \textbf{28.50} & \textbf{0.3615} \\
+0.75 & 56.00 & 24.00 & 0.3634 & 55.00 & 31.50 & 0.4008 & 54.00 & 27.50 & 0.3593 & 51.00 & 25.00 & 0.3427 \\
+1.00 & 55.00 & 22.00 & 0.3541 & 55.00 & 32.00 & 0.4018 & 53.50 & 25.00 & 0.3305 & 49.50 & 26.50 & 0.3381 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}

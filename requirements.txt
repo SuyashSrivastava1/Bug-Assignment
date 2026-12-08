@@ -1,2 +1,24 @@
-numpy
-scikit-learn
+# Core Scientific & ML
+numpy>=1.26
+pandas>=2.0
+scipy>=1.11
+scikit-learn>=1.5
+xgboost==2.1.4
+
+# NLP & Transformers (CPU-compatible)
+torch>=2.1
+transformers>=4.40
+sentence-transformers>=2.7,<3.0
+rank-bm25>=0.2.2
+
+# Explainability & Visualization
+shap>=0.45
+matplotlib>=3.8
+
+# Web Demo
+flask>=3.0
+flask-cors>=4.0
+
+# Document Verification
+python-docx>=1.1
+pdfplumber>=0.11

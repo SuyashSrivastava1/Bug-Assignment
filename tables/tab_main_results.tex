@@ -1,0 +1,31 @@
+\begin{table*}[t]
+\centering
+\caption{Main performance comparison of WSM-Uniform, WSM-SPW, and Hybrid SPW + LTR across all four cleaned repositories (200-bug chronological test split, plus adjacent 200-bug validation split Top-1 / MRR).}
+\label{tab:multi_project_results}
+\renewcommand{\arraystretch}{1.15}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}ll cccc cc@{}}
+\toprule
+& & \multicolumn{4}{c}{\textbf{Held-Out Test Split (200 Bugs)}} & \multicolumn{2}{c}{\textbf{Adjacent Val.\ Split (200 Bugs)}} \\
+\cmidrule(lr){3-6} \cmidrule(lr){7-8}
+\textbf{Repository} & \textbf{Model} & \textbf{Top-1 (\%)} & \textbf{Top-3 (\%)} & \textbf{Top-5 (\%)} & \textbf{MRR} & \textbf{Top-1 (\%)} & \textbf{MRR} \\
+\midrule
+\multirow{3}{*}{Eclipse IDE} & WSM-Uniform ($W_j=1/6$) & 4.00 & 28.50 & 40.00 & 0.1815 & 9.50 & 0.2160 \\
+ & WSM-SPW (Dynamic Weights) & 5.00 & 26.50 & 40.00 & 0.1846 & 8.00 & 0.2053 \\
+ & \textbf{Hybrid SPW + LTR (Proposed)} & \textbf{24.00} & \textbf{41.50} & \textbf{46.00} & \textbf{0.3362} & \textbf{22.00} & \textbf{0.3617} \\
+\midrule
+\multirow{3}{*}{Mozilla Firefox} & WSM-Uniform ($W_j=1/6$) & 18.00 & 33.00 & 44.00 & 0.2933 & 18.00 & 0.2857 \\
+ & WSM-SPW (Dynamic Weights) & 18.00 & 34.00 & 45.00 & 0.2971 & 19.00 & 0.2910 \\
+ & \textbf{Hybrid SPW + LTR (Proposed)} & \textbf{31.50} & \textbf{51.50} & \textbf{58.00} & \textbf{0.4261} & \textbf{28.50} & \textbf{0.3767} \\
+\midrule
+\multirow{3}{*}{Mozilla Core} & WSM-Uniform ($W_j=1/6$) & 16.00 & 34.50 & 44.50 & 0.2754 & 13.00 & 0.2372 \\
+ & WSM-SPW (Dynamic Weights) & 16.00 & 37.50 & 45.00 & 0.2831 & 13.50 & 0.2423 \\
+ & \textbf{Hybrid SPW + LTR (Proposed)} & \textbf{28.00} & \textbf{43.00} & \textbf{48.50} & \textbf{0.3630} & \textbf{29.00} & \textbf{0.3624} \\
+\midrule
+\multirow{3}{*}{Thunderbird} & WSM-Uniform ($W_j=1/6$) & 22.00 & 48.50 & 55.50 & 0.3636 & 14.00 & 0.2637 \\
+ & WSM-SPW (Dynamic Weights) & 24.50 & 49.00 & 55.50 & 0.3788 & 14.50 & 0.2686 \\
+ & \textbf{Hybrid SPW + LTR (Proposed)} & \textbf{37.00} & \textbf{51.00} & \textbf{57.50} & \textbf{0.4607} & \textbf{28.50} & \textbf{0.3615} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}

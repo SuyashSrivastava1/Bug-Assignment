@@ -1,21 +1,65 @@
+# Python
 __pycache__/
-*.pyc
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+.pytest_cache/
+*.egg-info/
+dist/
+build/
+.eggs/
 
-# Legacy archive folder (replaced by data/)
+# Virtual Environments
+.env
+.venv/
+venv/
+ENV/
+env/
+
+# IDE / OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+
+# Logs & Temp
+*.tmp
+*.bak
+*.log
+
+# Archives
+*.zip
+
+# Large Binary Caches, Models & Uncleaned Raw Corpora
+models/
+*.pkl
+*.npy
+*.npz
+data/bugzilla/
+/bughub-master/
+/msr2013-bug_dataset-master/
+/bugzilla/
+
+# LaTeX Build Intermediates
+*.aux
+*.bbl
+*.blg
+*.out
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+
+# Local Submission Working Folders & Review Letters
+final_resubmission/
+IEEE_submission_files/
+IEEE/
+latex_project/
+latex_project_short/
+acm_10page_latex_project/
+documentation/
+docs/
 archive/
-archive.zip
-
-# Bugzilla dataset downloaded at root level (user extracted here)
-bugzilla/
-bugzilla.zip
-
-# Local data files — too large for git
-# Download these manually and place at the paths below:
-#
-#   data/eclipse/final dataset for work ecllipse.csv
-#       Source: kaggle.com/datasets/ehsanb/eclipse-bug-reports
-#
-#   data/bugzilla/corpus (fixsev).txt
-#       Source: kaggle.com/datasets/qicongliu/bugzilla-bug-reports
-#
-data/
+response_letter.*
+Response_to_Reviewers.*

@@ -1,0 +1,645 @@
+"""
+scripts/generate_latex_artifacts.py
+
+Programmatically generates ALL publication-quality PDF figures (in `figures/`)
+and ALL LaTeX tables (in `tables/`) strictly from `results/canonical_results.json`.
+Zero CSV reads, zero model loads, zero hardcoded metric literals.
+
+Run from project root:
+    python scripts/generate_latex_artifacts.py
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import numpy as np
+
+
+# ---------------------------------------------------------------------------
+# Global matplotlib & LaTeX formatting configuration
+# ---------------------------------------------------------------------------
+
+plt.rcParams.update({
+    "pdf.fonttype": 42,
+    "ps.fonttype": 42,
+    "font.family": "serif",
+    "font.size": 9.5,
+    "axes.titlesize": 10.5,
+    "axes.labelsize": 9.5,
+    "xtick.labelsize": 8.5,
+    "ytick.labelsize": 8.5,
+    "legend.fontsize": 8.2,
+    "axes.grid": True,
+    "grid.alpha": 0.25,
+    "grid.linestyle": "--",
+    "axes.spines.top": False,
+    "axes.spines.right": False,
+})
+
+DS_ORDER = ["Eclipse IDE", "Mozilla Firefox", "Mozilla Core", "Thunderbird"]
+DS_SHORT = {
+    "Eclipse IDE": "Eclipse",
+    "Mozilla Firefox": "Firefox",
+    "Mozilla Core": "Core",
+    "Thunderbird": "Thunderbird",
+}
+
+PROTO_LATEX_MAP = {
+    "proto_experience": r"$R_{\mathrm{exp}}$",
+    "proto_fix_time": r"$R_{\mathrm{fix}}$",
+    "proto_success_rate": r"$R_{\mathrm{succ}}$",
+    "proto_workload": r"$R_{\mathrm{workload}}$",
+    "proto_domain_skill": r"$R_{\mathrm{domain}}$",
+    "proto_knn_affinity": r"$R_{\mathrm{knn}}$",
+    "experience": r"$R_{\mathrm{exp}}$",
+    "fix_time": r"$R_{\mathrm{fix}}$",
+    "success_rate": r"$R_{\mathrm{succ}}$",
+    "workload": r"$R_{\mathrm{workload}}$",
+    "domain_skill": r"$R_{\mathrm{domain}}$",
+    "knn_affinity": r"$R_{\mathrm{knn}}$",
+}
+
+FEATURE_LATEX_MAP = {
+    "experience": r"Experience ($\mathit{Exp}_d$)",
+    "fix_time": r"Fix Time ($FT_d$)",
+    "success_rate": r"Success Rate ($SR_d$)",
+    "workload": r"Workload ($WL_d$)",
+    "domain_skill": r"Domain Skill ($DS_d$)",
+    "knn_affinity": r"KNN Affinity ($A_d$)",
+    "component_match": r"Component Match ($CM_d$)",
+    "num_past_bugs_fixed": r"Past Fixes ($N_d$)",
+    "cosine_sim_max": r"Max Cosine Sim.\ ($S_{\max}$)",
+    "cosine_sim_mean": r"Mean Cosine Sim.\ ($S_{\mathrm{mean}}$)",
+    "severity_is_critical": r"Severity: Critical ($c_{\mathrm{crit}}$)",
+    "severity_is_normal": r"Severity: Normal ($c_{\mathrm{norm}}$)",
+    "severity_is_minor": r"Severity: Minor ($c_{\mathrm{min}}$)",
+}
+
+
+def fmt_p(p: float) -> str:
+    return r"$<0.0001$" if p < 0.0001 else f"{p:.4f}"
+
+
+def sig_marker(p: float) -> str:
+    if p < 0.01:
+        return r"$^{\dagger}$"
+    if p < 0.05:
+        return r"$^{*}$"
+    return ""
+
+
+# ---------------------------------------------------------------------------
+# Figures
+# ---------------------------------------------------------------------------
+
+def generate_figures(data: dict, fig_dir: Path) -> None:
+    fig_dir.mkdir(parents=True, exist_ok=True)
+    datasets = data["datasets"]
+
+    # 1. figures/perf_grouped_bar.pdf (Figure 2)
+    labels = [DS_SHORT[d] for d in DS_ORDER]
+    uni_vals = [datasets[d]["single_split_test"]["WSM-Uniform"]["top1"] for d in DS_ORDER]
+    spw_vals = [datasets[d]["single_split_test"]["WSM-SPW"]["top1"] for d in DS_ORDER]
+    ltr_vals = [datasets[d]["single_split_test"]["Hybrid SPW + LTR (Proposed)"]["top1"] for d in DS_ORDER]
+
+    x = np.arange(len(labels))
+    w = 0.26
+    fig, ax = plt.subplots(figsize=(7.2, 3.8))
+    b1 = ax.bar(x - w, uni_vals, w, label="WSM-Uniform ($W_j=1/6$)", color="#9e9e9e", edgecolor="black", linewidth=0.5)
+    b2 = ax.bar(x, spw_vals, w, label="WSM-SPW", color="#e66101", edgecolor="black", linewidth=0.5)
+    b3 = ax.bar(x + w, ltr_vals, w, label="Hybrid SPW + LTR (Proposed)", color="#1f78b4", edgecolor="black", linewidth=0.5)
+
+    for bars in (b1, b2, b3):
+        for bar in bars:
+            h = bar.get_height()
+            ax.text(bar.get_x() + bar.get_width() / 2.0, h + 0.6, f"{h:.2f}%", ha="center", va="bottom", fontsize=7.5)
+
+    ax.set_ylabel("Top-1 Accuracy (%)")
+    ax.set_title("Single-Split Chronological Top-1 Accuracy Across Repositories")
+    ax.set_xticks(x)
+    ax.set_xticklabels(labels)
+    ax.set_ylim(0, max(ltr_vals) + 7.5)
+    ax.legend(frameon=True, facecolor="white", framealpha=0.9)
+    fig.tight_layout()
+    fig.savefig(fig_dir / "perf_grouped_bar.pdf", bbox_inches="tight")
+    plt.close(fig)
+
+    # 2. figures/dataset_characteristics.pdf
+    fig, axes = plt.subplots(1, 3, figsize=(12.2, 3.7))
+    bugs = [datasets[d]["dataset_characteristics"]["clean_total_bugs"] for d in DS_ORDER]
+    devs = [datasets[d]["dataset_characteristics"]["unique_developers"] for d in DS_ORDER]
+    comps = [datasets[d]["dataset_characteristics"]["unique_components"] for d in DS_ORDER]
+    sing = [datasets[d]["dataset_characteristics"]["singleton_dev_pct"] for d in DS_ORDER]
+    top10 = [datasets[d]["dataset_characteristics"]["top10_concentration_pct"] for d in DS_ORDER]
+    top1 = [datasets[d]["dataset_characteristics"]["top1_resolver"]["share_pct"] for d in DS_ORDER]
+    in_tr = [datasets[d]["dataset_characteristics"]["single_split"]["in_train_upper_bound_pct"] for d in DS_ORDER]
+
+    # Panel (a)
+    ax = axes[0]
+    w2 = 0.36
+    ba = ax.bar(x - w2/2, bugs, w2, label="Clean FIXED Bugs", color="#1f78b4", edgecolor="black", linewidth=0.5)
+    bb = ax.bar(x + w2/2, devs, w2, label="Human Developers", color="#33a02c", edgecolor="black", linewidth=0.5)
+    ax.set_yscale("log")
+    ax.set_ylim(100, 140000)
+    ax.set_xticks(x)
+    ax.set_xticklabels(labels)
+    ax.set_ylabel("Count (Log Scale)")
+    ax.set_title("(a) Repository Scale (Post-Scrubbing)")
+    for bar in list(ba) + list(bb):
+        h = bar.get_height()
+        ax.text(bar.get_x() + bar.get_width()/2, h * 1.12, f"{int(h):,}", ha="center", va="bottom", fontsize=7.0)
+    ax.legend(loc="upper left", frameon=True, facecolor="white")
+
+    # Panel (b)
+    ax = axes[1]
+    w3 = 0.25
+    b_s = ax.bar(x - w3, sing, w3, label="Singleton Devs (%)", color="#fdbf6f", edgecolor="black", linewidth=0.5)
+    b_t10 = ax.bar(x, top10, w3, label="Top-10 Share (%)", color="#ff7f00", edgecolor="black", linewidth=0.5)
+    b_t1 = ax.bar(x + w3, top1, w3, label="Top-1 Share (%)", color="#e31a1c", edgecolor="black", linewidth=0.5)
+    ax.set_xticks(x)
+    ax.set_xticklabels(labels)
+    ax.set_ylabel("Percentage (%)")
+    ax.set_ylim(0, 82)
+    ax.set_title("(b) Long-Tail Sparsity & Concentration")
+    for bars in (b_s, b_t10, b_t1):
+        for bar in bars:
+            h = bar.get_height()
+            ax.text(bar.get_x() + bar.get_width()/2, h + 1.0, f"{h:.1f}", ha="center", va="bottom", fontsize=6.8)
+    ax.legend(loc="upper right", frameon=True, facecolor="white", fontsize=7.3)
+
+    # Panel (c)
+    ax = axes[2]
+    ax2 = ax.twinx()
+    ax2.spines["top"].set_visible(False)
+    bc = ax.bar(x - 0.18, comps, 0.35, label="Components", color="#6a3d9a", edgecolor="black", linewidth=0.5)
+    bi = ax2.bar(x + 0.18, in_tr, 0.35, label="In-Train Upper Bound (%)", color="#a6cee3", edgecolor="black", linewidth=0.5)
+    ax.set_xticks(x)
+    ax.set_xticklabels(labels)
+    ax.set_ylabel("Unique Components")
+    ax2.set_ylabel("In-Train Upper Bound (%)")
+    ax.set_ylim(0, 215)
+    ax2.set_ylim(0, 105)
+    ax.set_title("(c) Components & Train Coverage")
+    for bar in bc:
+        h = bar.get_height()
+        ax.text(bar.get_x() + bar.get_width()/2, h + 3, f"{int(h)}", ha="center", va="bottom", fontsize=7.2)
+    for bar in bi:
+        h = bar.get_height()
+        ax2.text(bar.get_x() + bar.get_width()/2, h + 1.5, f"{h:.1f}%", ha="center", va="bottom", fontsize=7.0)
+    h1, l1 = ax.get_legend_handles_labels()
+    h2, l2 = ax2.get_legend_handles_labels()
+    ax.legend(h1 + h2, l1 + l2, loc="upper left", frameon=True, facecolor="white", fontsize=7.3)
+
+    fig.tight_layout()
+    fig.savefig(fig_dir / "dataset_characteristics.pdf", bbox_inches="tight")
+    plt.close(fig)
+
+    # 3. figures/dev_long_tail.pdf
+    fig, axes = plt.subplots(2, 2, figsize=(10.2, 6.4))
+    for ax, ds_name in zip(axes.flatten(), DS_ORDER):
+        dc = datasets[ds_name]["dataset_characteristics"]
+        counts = dc["dev_fix_counts_sorted"]
+        ranks = np.arange(1, len(counts) + 1)
+        ax.plot(ranks, counts, color="#1f78b4", linewidth=1.8)
+        ax.fill_between(ranks, counts, alpha=0.2, color="#1f78b4")
+        ax.set_yscale("log")
+        ax.set_title(f"{ds_name} (N={dc['clean_total_bugs']:,}, Devs={dc['unique_developers']:,})")
+        ax.set_xlabel("Developer Rank")
+        ax.set_ylabel("Resolved FIXED Bugs (Log)")
+        info = (
+            f"Top-1: {dc['top1_resolver']['share_pct']:.2f}%\n"
+            f"Top-10: {dc['top10_concentration_pct']:.2f}%\n"
+            f"Singletons: {dc['singleton_dev_pct']:.1f}%"
+        )
+        ax.text(0.96, 0.94, info, transform=ax.transAxes, ha="right", va="top",
+                fontsize=8.0, bbox=dict(boxstyle="round,pad=0.3", facecolor="white", alpha=0.85, edgecolor="#cccccc"))
+    fig.tight_layout()
+    fig.savefig(fig_dir / "dev_long_tail.pdf", bbox_inches="tight")
+    plt.close(fig)
+
+    # 4. figures/stage1_recall_curve.pdf
+    fig, axes = plt.subplots(2, 2, figsize=(10.2, 6.4))
+    ks = [5, 10, 15, 20, 25, 30]
+    styles = [
+        ("Dense-only (alpha=1.0)", "Dense-only (SBERT)", "#33a02c", "--", "s"),
+        ("Sparse-only (alpha=0.0)", "Sparse-only (TF-IDF)", "#ff7f00", "-.", "^"),
+        ("Hybrid (alpha=0.50)", r"Hybrid ($\alpha=0.50$)", "#1f78b4", "-", "o"),
+    ]
+    for ax, ds_name in zip(axes.flatten(), DS_ORDER):
+        s1 = datasets[ds_name]["stage1_recall_by_retriever"]
+        in_tr_ub = datasets[ds_name]["dataset_characteristics"]["single_split"]["in_train_upper_bound_pct"]
+        for rkey, rlabel, col, ls, mk in styles:
+            ys = [s1[rkey]["by_k"][str(k)]["recall_pct"] for k in ks]
+            ax.plot(ks, ys, label=rlabel, color=col, linestyle=ls, marker=mk, markersize=5, linewidth=1.8)
+        ax.axhline(in_tr_ub, color="#e31a1c", linestyle=":", linewidth=1.3, label=f"In-Train Upper Bound ({in_tr_ub:.1f}%)")
+        ax.axvline(20, color="#666666", linestyle=":", linewidth=1.0, alpha=0.7)
+        ax.set_title(ds_name)
+        ax.set_xlabel("Candidate Pool Size ($K$)")
+        ax.set_ylabel("Stage-1 Recall@K (%)")
+        ax.set_xticks(ks)
+        ax.set_ylim(20, 92)
+        ax.legend(loc="lower right", frameon=True, facecolor="white", fontsize=7.6)
+    fig.tight_layout()
+    fig.savefig(fig_dir / "stage1_recall_curve.pdf", bbox_inches="tight")
+    plt.close(fig)
+
+    # 5. figures/proto_similarity_heatmap.pdf
+    ortho = data["prototype_orthogonality"]["verbatim_code_prototypes"]
+    mat = np.array(ortho["matrix"], dtype=float)
+    p_labels = [PROTO_LATEX_MAP[n] for n in ortho["prototype_names"]]
+    fig, ax = plt.subplots(figsize=(5.6, 4.6))
+    im = ax.imshow(mat, cmap="YlGnBu", vmin=0.0, vmax=1.0)
+    cbar = fig.colorbar(im, ax=ax, fraction=0.046, pad=0.04)
+    cbar.set_label("Cosine Similarity")
+    ax.set_xticks(np.arange(6))
+    ax.set_yticks(np.arange(6))
+    ax.set_xticklabels(p_labels)
+    ax.set_yticklabels(p_labels)
+    for i in range(6):
+        for j in range(6):
+            val = mat[i, j]
+            txt_col = "white" if val > 0.60 else "black"
+            ax.text(j, i, f"{val:.4f}", ha="center", va="center", color=txt_col, fontsize=8.0)
+    ax.set_title(f"Prototype Cosine Similarity (Off-diag mean: {ortho['off_diagonal_mean']:.4f})")
+    fig.tight_layout()
+    fig.savefig(fig_dir / "proto_similarity_heatmap.pdf", bbox_inches="tight")
+    plt.close(fig)
+
+
+# ---------------------------------------------------------------------------
+# LaTeX Tables
+# ---------------------------------------------------------------------------
+
+def write_tab_main_results(data: dict, tab_dir: Path) -> None:
+    ds_map = data["datasets"]
+    rows = [
+        ("WSM-Uniform ($W_j=1/6$)", "WSM-Uniform", False),
+        ("WSM-SPW (Dynamic Weights)", "WSM-SPW", False),
+        (r"\textbf{Hybrid SPW + LTR (Proposed)}", "Hybrid SPW + LTR (Proposed)", True),
+    ]
+    lines = [
+        r"\begin{table*}[t]",
+        r"\centering",
+        r"\caption{Main performance comparison of WSM-Uniform, WSM-SPW, and Hybrid SPW + LTR across all four cleaned repositories (200-bug chronological test split, plus adjacent 200-bug validation split Top-1 / MRR).}",
+        r"\label{tab:multi_project_results}",
+        r"\renewcommand{\arraystretch}{1.15}",
+        r"\resizebox{\textwidth}{!}{%",
+        r"\begin{tabular}{@{}ll cccc cc@{}}",
+        r"\toprule",
+        r"& & \multicolumn{4}{c}{\textbf{Held-Out Test Split (200 Bugs)}} & \multicolumn{2}{c}{\textbf{Adjacent Val.\ Split (200 Bugs)}} \\",
+        r"\cmidrule(lr){3-6} \cmidrule(lr){7-8}",
+        r"\textbf{Repository} & \textbf{Model} & \textbf{Top-1 (\%)} & \textbf{Top-3 (\%)} & \textbf{Top-5 (\%)} & \textbf{MRR} & \textbf{Top-1 (\%)} & \textbf{MRR} \\",
+        r"\midrule",
+    ]
+    for ds_name in DS_ORDER:
+        ts = ds_map[ds_name]["single_split_test"]
+        vs = ds_map[ds_name]["adjacent_validation_split"]
+        for idx, (label, key, is_bold) in enumerate(rows):
+            t = ts[key]
+            v = vs[key]
+            ds_col = rf"\multirow{{3}}{{*}}{{{ds_name}}}" if idx == 0 else ""
+            if is_bold:
+                lines.append(
+                    f"{ds_col} & {label} & \\textbf{{{t['top1']:.2f}}} & \\textbf{{{t['top3']:.2f}}} & "
+                    f"\\textbf{{{t['top5']:.2f}}} & \\textbf{{{t['mrr']:.4f}}} & "
+                    f"\\textbf{{{v['top1']:.2f}}} & \\textbf{{{v['mrr']:.4f}}} \\\\"
+                )
+            else:
+                lines.append(
+                    f"{ds_col} & {label} & {t['top1']:.2f} & {t['top3']:.2f} & "
+                    f"{t['top5']:.2f} & {t['mrr']:.4f} & {v['top1']:.2f} & {v['mrr']:.4f} \\\\"
+                )
+        lines.append(r"\midrule")
+    lines[-1] = r"\bottomrule"
+    lines.extend([r"\end{tabular}%", r"}", r"\end{table*}"])
+    (tab_dir / "tab_main_results.tex").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def write_tab_baselines(data: dict, tab_dir: Path) -> None:
+    ds_map = data["datasets"]
+    models = [
+        ("Most-Frequent-Developer (Popularity)", "Most-Frequent-Developer"),
+        ("TF-IDF + Cosine (Val-Selected)", "TF-IDF + Cosine"),
+        ("BM25 Sparse Retrieval (Val-Selected)", "BM25"),
+        ("SBERT + Cosine (Val-Selected)", "SBERT + Cosine"),
+        ("kNN Majority Voting", "kNN Majority Voting"),
+        ("SVM (Candidate Space)", "SVM (Candidate Space)"),
+        ("SVM (Full Pool)", "SVM (Full Pool)"),
+        ("Alkhazi et al. (2020) [TF-IDF Pool]", "Alkhazi et al. (2020) [TF-IDF Pool]"),
+        ("Alkhazi et al. (2020) [Hybrid Pool]", "Alkhazi et al. (2020) [Hybrid Pool]"),
+        ("DistilRoBERTa (Dipongkor 2023, Full Pool)", "DistilRoBERTa (Dipongkor 2023, Full Pool)"),
+        ("DistilRoBERTa (Dipongkor 2023, Cand. Space)", "DistilRoBERTa (Dipongkor 2023, Cand Space)"),
+        ("WSM-Uniform ($W_j=1/6$)", "WSM-Uniform"),
+        ("WSM-SPW", "WSM-SPW"),
+        (r"\textbf{Hybrid SPW + LTR (Proposed)}", "Hybrid SPW + LTR (Proposed)"),
+    ]
+
+    lines = [
+        r"\begin{table*}[t]",
+        r"\centering",
+        r"\caption{Comprehensive baseline comparison on identical 200-bug chronological test splits across all four repositories. Two-tailed paired bootstrap MRR significance markers ($^{*}p<0.05$, $^{\dagger}p<0.01$) compare Hybrid SPW + LTR vs.\ each baseline: $\uparrow$ denotes Hybrid SPW + LTR significantly outperforms the baseline; $\downarrow$ denotes the baseline significantly outperforms Hybrid SPW + LTR.}",
+        r"\label{tab:baselines}",
+        r"\renewcommand{\arraystretch}{1.12}",
+        r"\resizebox{\textwidth}{!}{%",
+        r"\begin{tabular}{@{}l cccc cccc@{}}",
+        r"\toprule",
+    ]
+
+    for panel_idx, (ds1, ds2) in enumerate([("Eclipse IDE", "Mozilla Firefox"), ("Mozilla Core", "Thunderbird")]):
+        if panel_idx > 0:
+            lines.append(r"\midrule")
+        lines.append(f"& \\multicolumn{{4}}{{c}}{{\\textbf{{{ds1}}}}} & \\multicolumn{{4}}{{c}}{{\\textbf{{{ds2}}}}} \\\\")
+        lines.append(r"\cmidrule(lr){2-5} \cmidrule(lr){6-9}")
+        lines.append(r"\textbf{Method} & \textbf{Top-1} & \textbf{Top-3} & \textbf{Top-5} & \textbf{MRR} & \textbf{Top-1} & \textbf{Top-3} & \textbf{Top-5} & \textbf{MRR} \\")
+        lines.append(r"\midrule")
+
+        # Upper bounds
+        ub1 = ds_map[ds1]["dataset_characteristics"]["single_split"]["in_train_upper_bound_pct"]
+        ub2 = ds_map[ds2]["dataset_characteristics"]["single_split"]["in_train_upper_bound_pct"]
+        r1 = ds_map[ds1]["single_split_test"]["Stage-1 Recall@20 (Upper Bound)"]["recall_pct"]
+        r2 = ds_map[ds2]["single_split_test"]["Stage-1 Recall@20 (Upper Bound)"]["recall_pct"]
+        lines.append(f"In-Train Resolver Upper Bound (\\%) & \\multicolumn{{4}}{{c}}{{{ub1:.2f}\\%}} & \\multicolumn{{4}}{{c}}{{{ub2:.2f}\\%}} \\\\")
+        lines.append(f"Stage-1 Recall@20 Upper Bound (\\%) & \\multicolumn{{4}}{{c}}{{{r1:.2f}\\%}} & \\multicolumn{{4}}{{c}}{{{r2:.2f}\\%}} \\\\")
+        lines.append(r"\midrule")
+
+        for label, mkey in models:
+            is_prop = mkey == "Hybrid SPW + LTR (Proposed)"
+            cells = []
+            for ds in (ds1, ds2):
+                m = ds_map[ds]["single_split_test"][mkey]
+                sig = ds_map[ds]["single_split_significance"].get(mkey, {})
+                mark = ""
+                if not is_prop and sig:
+                    pv_b = sig["paired_bootstrap"]["delta_mrr"]["p_value_two_tailed"]
+                    dv_b = sig["paired_bootstrap"]["delta_mrr"]["observed_diff"]
+                    arr_b = r"\uparrow" if dv_b > 0 else r"\downarrow"
+                    if pv_b < 0.01:
+                        mark = rf"$^{{\dagger{arr_b}}}$"
+                    elif pv_b < 0.05:
+                        mark = rf"$^{{*{arr_b}}}$"
+                    else:
+                        mark = ""
+                if is_prop:
+                    cells.append(f"\\textbf{{{m['top1']:.2f}}} & \\textbf{{{m['top3']:.2f}}} & \\textbf{{{m['top5']:.2f}}} & \\textbf{{{m['mrr']:.4f}}}")
+                else:
+                    cells.append(f"{m['top1']:.2f} & {m['top3']:.2f} & {m['top5']:.2f} & {m['mrr']:.4f}{mark}")
+            lines.append(f"{label} & {cells[0]} & {cells[1]} \\\\")
+
+    lines.extend([
+        r"\bottomrule",
+        r"\end{tabular}%",
+        r"}",
+        r"\end{table*}",
+    ])
+    (tab_dir / "tab_baselines.tex").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def write_tab_ablation(data: dict, tab_dir: Path) -> None:
+    ds_map = data["datasets"]
+    variants = [
+        (r"\textbf{Full LTR (19-dim)}", "Full LTR (19-dim)", True),
+        (r"w/o SPW / Cat.\ D (13-dim)", "LTR w/o SPW / Cat. D (13-dim)", False),
+        (r"LTR + PCA-6 Control (19-dim)", "LTR + PCA-6 Control", False),
+        (r"LTR + RandProj-6 Control (19-dim)", "LTR + RandProj-6 Control", False),
+        (r"w/o Interaction / Cat.\ B (15-dim)", "LTR w/o Interaction / Cat. B (15-dim)", False),
+        (r"w/o Severity / Cat.\ C (16-dim)", "LTR w/o Severity / Cat. C (16-dim)", False),
+        (r"WSM-SPW", "WSM-SPW", False),
+        (r"WSM-Uniform ($W_j=1/6$)", "WSM-Uniform", False),
+    ]
+    lines = [
+        r"\begin{table*}[t]",
+        r"\centering",
+        r"\caption{5-fold expanding-window temporal CV ablation study across all four repositories (all variants retrained from scratch). $\Delta\mathrm{MRR}$ and two-tailed $p$-values compare Full LTR minus each ablated variant via paired bootstrap ($n=10{,}000$).}",
+        r"\label{tab:ablation}",
+        r"\renewcommand{\arraystretch}{1.12}",
+        r"\resizebox{\textwidth}{!}{%",
+        r"\begin{tabular}{@{}ll ccc c@{}}",
+        r"\toprule",
+        r"\textbf{Repository} & \textbf{Variant} & \textbf{Top-1 (Mean $\pm$ Std)} & \textbf{MRR (Mean $\pm$ Std)} & $\mathbf{\Delta\mathrm{MRR}}$ \textbf{[95\% CI]} & $\mathbf{p}$\textbf{-value} \\",
+        r"\midrule",
+    ]
+    for ds_name in DS_ORDER:
+        abl = ds_map[ds_name]["ablation_study"]["temporal_cv_5fold"]
+        summ = abl["summary"]
+        sig = abl["pooled_significance_vs_full"]
+        for idx, (label, vkey, is_full) in enumerate(variants):
+            s = summ[vkey]
+            ds_col = rf"\multirow{{8}}{{*}}{{{ds_name}}}" if idx == 0 else ""
+            t1_str = f"{s['top1_mean']:.2f}$\\pm${s['top1_std']:.2f}\\%"
+            mrr_str = f"{s['mrr_mean']:.4f}$\\pm${s['mrr_std']:.4f}"
+            if is_full:
+                lines.append(f"{ds_col} & {label} & \\textbf{{{t1_str}}} & \\textbf{{{mrr_str}}} & --- & --- \\\\")
+            else:
+                dm = sig[vkey]["delta_mrr"]
+                d_str = f"{dm['observed_diff']:+.4f} [{dm['ci_95_low']:+.4f}, {dm['ci_95_high']:+.4f}]"
+                p_str = fmt_p(dm["p_value_two_tailed"])
+                lines.append(f"{ds_col} & {label} & {t1_str} & {mrr_str} & {d_str} & {p_str} \\\\")
+        lines.append(r"\midrule")
+    lines[-1] = r"\bottomrule"
+    lines.extend([r"\end{tabular}%", r"}", r"\end{table*}"])
+    (tab_dir / "tab_ablation.tex").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def write_tab_shap(data: dict, tab_dir: Path) -> None:
+    ds_map = data["datasets"]
+    lines = [
+        r"\begin{table*}[t]",
+        r"\centering",
+        r"\caption{Contextualized TreeSHAP interaction analysis across all four repositories: (Panel~A) top-5 SPW-to-candidate interaction strengths $\Phi_{j,k}$, and (Panel~B) scale comparison against main effects, candidate--candidate interactions, and a query-group-shuffled $R_1$--$R_6$ null baseline.}",
+        r"\label{tab:shap_interactions}",
+        r"\renewcommand{\arraystretch}{1.14}",
+        r"\resizebox{\textwidth}{!}{%",
+        r"\begin{tabular}{@{}lllc cccc@{}}",
+        r"\toprule",
+        r"\multicolumn{8}{@{}l}{\textbf{Panel A: Top-5 SPW-to-Candidate Interaction Pairs ($\Phi_{j,k}$)}} \\",
+        r"\midrule",
+        r"\textbf{Repository} & \textbf{SPW Prototype ($j$)} & \textbf{Candidate Feature ($k$)} & $\mathbf{\Phi_{j,k}}$ & \textbf{Null Max} & \textbf{Real/Null} & \textbf{Cand--Cand Max} & \textbf{Cat.\ D / Cat.\ B Main} \\",
+        r"\midrule",
+    ]
+    for ds_name in DS_ORDER:
+        ts = ds_map[ds_name]["treeshap_analysis"]
+        top5 = ts["spw_to_candidate_interactions"]["top_15"][:5]
+        null_max = ts["null_shuffled_spw_baseline"]["max_abs"]
+        ratio_max = ts["null_shuffled_spw_baseline"]["real_vs_null_ratio"]["max_ratio"]
+        cc_max = ts["candidate_to_candidate_interactions"]["max_abs"]
+        cats = ts["feature_main_effects"]["category_totals"]
+        cat_str = f"{cats['Cat_D_spw_protos']:.4f} / {cats['Cat_B_interactions']:.4f}"
+        for idx, item in enumerate(top5):
+            ds_col = rf"\multirow{{5}}{{*}}{{{ds_name}}}" if idx == 0 else ""
+            p_tex = PROTO_LATEX_MAP[item["proto"]]
+            c_tex = FEATURE_LATEX_MAP[item["candidate_attr"]]
+            val_str = f"\\textbf{{{item['interaction']:.5f}}}" if idx == 0 else f"{item['interaction']:.5f}"
+            ctx_cols = f"{null_max:.5f} & {ratio_max:.2f}$\\times$ & {cc_max:.5f} & {cat_str}" if idx == 0 else "& & &"
+            lines.append(f"{ds_col} & {p_tex} & {c_tex} & {val_str} & {ctx_cols} \\\\")
+        lines.append(r"\midrule")
+
+    lines.extend([
+        r"\multicolumn{8}{@{}l}{\textbf{Panel B: Null Shuffled-SPW Baseline \& Category Main-Effect Summary}} \\",
+        r"\midrule",
+        r"\textbf{Repository} & \textbf{Real Top-5 Mean} & \textbf{Null Top-5 Mean} & \textbf{Top-5 Ratio} & \textbf{Null Test MRR} & \textbf{Cat.\ A Main} & \textbf{Cat.\ B Main} & \textbf{Cat.\ C / Cat.\ D Main} \\",
+        r"\midrule",
+    ])
+    for ds_name in DS_ORDER:
+        ts = ds_map[ds_name]["treeshap_analysis"]
+        r_t5 = ts["spw_to_candidate_interactions"]["top5_mean_abs"]
+        n_t5 = ts["null_shuffled_spw_baseline"]["top5_mean_abs"]
+        rat_t5 = ts["null_shuffled_spw_baseline"]["real_vs_null_ratio"]["top5_mean_ratio"]
+        n_mrr = ts["null_shuffled_spw_baseline"]["test_set_metrics"]["mrr"]
+        cats = ts["feature_main_effects"]["category_totals"]
+        lines.append(
+            f"{ds_name} & {r_t5:.5f} & {n_t5:.5f} & {rat_t5:.2f}$\\times$ & {n_mrr:.4f} & "
+            f"{cats['Cat_A_dev_attrs']:.4f} & {cats['Cat_B_interactions']:.4f} & "
+            f"{cats['Cat_C_severity']:.4f} / {cats['Cat_D_spw_protos']:.4f} \\\\"
+        )
+    lines.extend([r"\bottomrule", r"\end{tabular}%", r"}", r"\end{table*}"])
+    (tab_dir / "tab_shap.tex").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def write_tab_sensitivity(data: dict, tab_dir: Path) -> None:
+    ds_map = data["datasets"]
+    lines = [
+        r"\begin{table*}[t]",
+        r"\centering",
+        r"\caption{Hyperparameter sensitivity analysis across all four repositories: (Panel~A) Stage-1 retrieval pool size $K$ showing Recall@$K$, LTR Top-1, and LTR MRR; (Panel~B) Validation-split hybrid weight $\alpha$ sweep. Default configuration ($K=20$, $\alpha=0.50$) is bolded.}",
+        r"\label{tab:hyperparam_k}",
+        r"\renewcommand{\arraystretch}{1.14}",
+        r"\resizebox{\textwidth}{!}{%",
+        r"\begin{tabular}{@{}c ccc ccc ccc ccc@{}}",
+        r"\toprule",
+        r"& \multicolumn{3}{c}{\textbf{Eclipse IDE}} & \multicolumn{3}{c}{\textbf{Mozilla Firefox}} & \multicolumn{3}{c}{\textbf{Mozilla Core}} & \multicolumn{3}{c}{\textbf{Thunderbird}} \\",
+        r"\cmidrule(lr){2-4} \cmidrule(lr){5-7} \cmidrule(lr){8-10} \cmidrule(lr){11-13}",
+        r"$\mathbf{K}$ & \textbf{R@$K$} & \textbf{Top-1} & \textbf{MRR} & \textbf{R@$K$} & \textbf{Top-1} & \textbf{MRR} & \textbf{R@$K$} & \textbf{Top-1} & \textbf{MRR} & \textbf{R@$K$} & \textbf{Top-1} & \textbf{MRR} \\",
+        r"\midrule",
+    ]
+    for k in [5, 10, 15, 20, 25, 30]:
+        cells = []
+        for ds in DS_ORDER:
+            entry = ds_map[ds]["hyperparameter_sensitivity"]["k"][str(k)]
+            r_pct = entry["stage1_recall"]["recall_pct"]
+            t1 = entry["ltr"]["top1"]
+            mrr = entry["ltr"]["mrr"]
+            if k == 20:
+                cells.append(f"\\textbf{{{r_pct:.2f}}} & \\textbf{{{t1:.2f}}} & \\textbf{{{mrr:.4f}}}")
+            else:
+                cells.append(f"{r_pct:.2f} & {t1:.2f} & {mrr:.4f}")
+        k_str = r"\textbf{20}" if k == 20 else str(k)
+        lines.append(f"{k_str} & " + " & ".join(cells) + r" \\")
+
+    lines.extend([
+        r"\midrule",
+        r"\multicolumn{13}{@{}l}{\textbf{Panel B: Temporal Validation-Split Hybrid Weight $\alpha$ Sweep ($\alpha=1.0$: Dense-Only; $\alpha=0.0$: Sparse-Only)}} \\",
+        r"\midrule",
+        r"$\alpha$ & \textbf{R@20} & \textbf{Top-1} & \textbf{MRR} & \textbf{R@20} & \textbf{Top-1} & \textbf{MRR} & \textbf{R@20} & \textbf{Top-1} & \textbf{MRR} & \textbf{R@20} & \textbf{Top-1} & \textbf{MRR} \\",
+        r"\midrule",
+    ])
+    for a in ["0.00", "0.25", "0.50", "0.75", "1.00"]:
+        cells = []
+        for ds in DS_ORDER:
+            entry = ds_map[ds]["hyperparameter_sensitivity"]["alpha_validation_sweep"][a]
+            r_pct = entry["val_recall_at_20"]["recall_pct"]
+            t1 = entry["val_ltr"]["top1"]
+            mrr = entry["val_ltr"]["mrr"]
+            if a == "0.50":
+                cells.append(f"\\textbf{{{r_pct:.2f}}} & \\textbf{{{t1:.2f}}} & \\textbf{{{mrr:.4f}}}")
+            else:
+                cells.append(f"{r_pct:.2f} & {t1:.2f} & {mrr:.4f}")
+        a_str = r"\textbf{0.50}" if a == "0.50" else a
+        lines.append(f"{a_str} & " + " & ".join(cells) + r" \\")
+
+    lines.extend([r"\bottomrule", r"\end{tabular}%", r"}", r"\end{table*}"])
+    (tab_dir / "tab_sensitivity.tex").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def write_tab_temporal_cv(data: dict, tab_dir: Path) -> None:
+    ds_map = data["datasets"]
+    lines = [
+        r"\begin{table*}[t]",
+        r"\centering",
+        r"\caption{5-fold expanding-window temporal cross-validation results across all four repositories: raw per-fold Top-1 (\%) / MRR, Mean $\pm$ Std, and two-tailed pooled paired bootstrap ($n=10{,}000$) MRR $p$-values vs.\ Hybrid SPW + LTR ($\uparrow$: Hybrid SPW + LTR significantly outperforms the baseline; $\downarrow$: the baseline significantly outperforms Hybrid SPW + LTR).}",
+        r"\label{tab:temporal_cv}",
+        r"\renewcommand{\arraystretch}{1.12}",
+        r"\resizebox{\textwidth}{!}{%",
+        r"\begin{tabular}{@{}ll ccccc cc@{}}",
+        r"\toprule",
+        r"\textbf{Repository} & \textbf{Model} & \textbf{Fold 1} & \textbf{Fold 2} & \textbf{Fold 3} & \textbf{Fold 4} & \textbf{Fold 5} & \textbf{Mean $\pm$ Std (Top-1 / MRR)} & $\mathbf{p}$\textbf{-value (vs.\ LTR)} \\",
+        r"\midrule",
+    ]
+    cv_models = [
+        ("Hybrid SPW + LTR", "Hybrid SPW + LTR (Proposed)", True),
+        ("WSM-SPW", "WSM-SPW", False),
+        ("WSM-Uniform", "WSM-Uniform", False),
+        ("Popularity", "Most-Frequent-Developer", False),
+        ("kNN Voting", "kNN Majority Voting", False),
+        ("SVM (Cand.)", "SVM (Candidate Space)", False),
+        ("Alkhazi (2020)", "Alkhazi et al. (2020) [TF-IDF Pool]", False),
+    ]
+    for ds_name in DS_ORDER:
+        cv = ds_map[ds_name]["temporal_cv_5fold"]
+        pf = cv["per_fold"]
+        summ = cv["summary"]
+        sig = cv["pooled_cv_significance"]["comparisons"]
+        pooled_n = cv["pooled_cv_significance"]["total_N"]
+        n_models = len(cv_models) + (1 if "DistilRoBERTa (Cand Space)" in summ else 0)
+        models_here = list(cv_models)
+        if "DistilRoBERTa (Cand Space)" in summ:
+            models_here.append(("DistilRoBERTa", "DistilRoBERTa (Cand Space)", False))
+
+        for idx, (label, mkey, is_prop) in enumerate(models_here):
+            n_fmt = f"{pooled_n:,}".replace(",", "{,}")
+            ds_col = rf"\multirow{{{n_models}}}{{*}}{{\shortstack[l]{{{ds_name}\\($N={n_fmt}$)}}}}" if idx == 0 else ""
+            fcells = [f"{pf[mkey][fi]['top1']:.1f} / {pf[mkey][fi]['mrr']:.3f}" for fi in range(5)]
+            s = summ[mkey]
+            ms = f"{s['top1_mean']:.2f}$\\pm${s['top1_std']:.2f} / {s['mrr_mean']:.4f}$\\pm${s['mrr_std']:.4f}"
+            if is_prop:
+                p_str = "---"
+            else:
+                pv_c = sig[mkey]["delta_mrr"]["p_value_two_tailed"]
+                dv_c = sig[mkey]["delta_mrr"]["observed_diff"]
+                arr_c = r"\uparrow" if dv_c > 0 else r"\downarrow"
+                if pv_c < 0.0001:
+                    p_str = rf"$<0.0001\;{arr_c}$"
+                elif pv_c < 0.05:
+                    p_str = rf"${pv_c:.4f}\;{arr_c}$"
+                else:
+                    p_str = f"{pv_c:.4f}"
+            if is_prop:
+                lines.append(f"{ds_col} & \\textbf{{{label}}} & " + " & ".join(f"\\textbf{{{c}}}" for c in fcells) + f" & \\textbf{{{ms}}} & {p_str} \\\\")
+            else:
+                lines.append(f"{ds_col} & {label} & " + " & ".join(fcells) + f" & {ms} & {p_str} \\\\")
+        lines.append(r"\midrule")
+
+    lines[-1] = r"\bottomrule"
+    lines.extend([r"\end{tabular}%", r"}", r"\end{table*}"])
+    (tab_dir / "tab_temporal_cv.tex").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def main() -> None:
+    canon_path = Path("results") / "canonical_results.json"
+    with open(canon_path, "r", encoding="utf-8") as f:
+        data = json.load(f)
+
+    fig_dir = Path("figures")
+    tab_dir = Path("tables")
+    tab_dir.mkdir(parents=True, exist_ok=True)
+
+    print("Generating publication-quality PDF figures in figures/ ...", flush=True)
+    generate_figures(data, fig_dir)
+
+    print("Generating LaTeX tables in tables/ ...", flush=True)
+    write_tab_main_results(data, tab_dir)
+    write_tab_baselines(data, tab_dir)
+    write_tab_ablation(data, tab_dir)
+    write_tab_shap(data, tab_dir)
+    write_tab_sensitivity(data, tab_dir)
+    write_tab_temporal_cv(data, tab_dir)
+
+    print("[DONE] All 5 PDF figures and 6 LaTeX tables generated strictly from results/canonical_results.json.", flush=True)
+
+
+if __name__ == "__main__":
+    main()

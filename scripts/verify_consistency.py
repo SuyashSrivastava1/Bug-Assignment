@@ -1,0 +1,210 @@
+"""
+Automated Consistency & Quality Audit for IEEE Access Manuscript Access-2026-58588.
+Verifies canonical_results.json against main.tex, Main_Manuscript.pdf,
+Highlighted_Manuscript.pdf, Response_to_Reviewers.docx, and Response_to_Reviewers.pdf.
+"""
+from __future__ import annotations
+
+import json
+import pathlib
+import re
+import sys
+import docx
+import pdfplumber
+
+BASE = pathlib.Path(__file__).resolve().parent.parent
+FR = BASE / "final_resubmission"
+CANON = json.loads((BASE / "results" / "canonical_results.json").read_text(encoding="utf-8"))
+DS = CANON["datasets"]
+
+FORBIDDEN = [
+    "0.3221",
+    "VOLUME 11, 2023",
+    "O(1)",
+    "language-agnostic",
+    "generalises across repositories without retraining",
+    "bottlenecking the sprint",
+    "rigorous mathematical and empirical proof",
+    "Fallonek",
+    "dynamicallyatdibute",
+    "Ram()",
+    "Hipikat",
+]
+
+EXPECTED_KW = "automated bug assignment, developer recommendation, learning-to-rank, semantic prototype weighting, software maintenance"
+
+failures: list[str] = []
+
+
+def check(cond: bool, msg: str) -> None:
+    if not cond:
+        failures.append(msg)
+        print(f"[FAIL] {msg}")
+    else:
+        print(f"[PASS] {msg}")
+
+
+def extract_pdf(path: pathlib.Path, two_col: bool = False) -> tuple[str, list[str]]:
+    with pdfplumber.open(str(path)) as pdf:
+        pages = []
+        for idx, p in enumerate(pdf.pages):
+            if two_col and idx > 0:
+                w, h = p.width, p.height
+                left = p.crop((0, 0, w / 2, h)).extract_text(x_tolerance=1.5) or ""
+                right = p.crop((w / 2, 0, w, h)).extract_text(x_tolerance=1.5) or ""
+                pages.append(left + "\n" + right)
+            else:
+                pages.append(p.extract_text(x_tolerance=1.5) or "")
+    return "\n".join(pages), pages
+
+
+def extract_docx(path: pathlib.Path) -> str:
+    d = docx.Document(str(path))
+    parts = [p.text for p in d.paragraphs]
+    for tbl in d.tables:
+        for row in tbl.rows:
+            parts.append(" | ".join(c.text.strip() for c in row.cells))
+    return "\n".join(parts)
+
+
+def main() -> None:
+    if not FR.exists():
+        # Standalone GitHub clone mode: verify canonical JSON, tables, and figures
+        for tname in [
+            "tab_main_results.tex", "tab_baselines.tex", "tab_temporal_cv.tex",
+            "tab_ablation.tex", "tab_sensitivity.tex", "tab_shap.tex",
+        ]:
+            tp = BASE / "tables" / tname
+            check(tp.exists() and tp.stat().st_size > 0, f"tables/{tname} exists and is non-empty")
+        for fname in [
+            "dataset_characteristics.pdf", "dev_long_tail.pdf", "perf_grouped_bar.pdf",
+            "proto_similarity_heatmap.pdf", "stage1_recall_curve.pdf",
+        ]:
+            fp = BASE / "figures" / fname
+            check(fp.exists() and fp.stat().st_size > 0, f"figures/{fname} exists and is non-empty")
+        tb_tex = (BASE / "tables" / "tab_baselines.tex").read_text(encoding="utf-8")
+        tcv_tex = (BASE / "tables" / "tab_temporal_cv.tex").read_text(encoding="utf-8")
+        check(tb_tex.count(r"\uparrow") >= 25 and tb_tex.count(r"\downarrow") >= 4, "tab_baselines.tex has uparrow & downarrow")
+        check(tcv_tex.count(r"\uparrow") >= 21 and tcv_tex.count(r"\downarrow") >= 2, "tab_temporal_cv.tex has uparrow & downarrow")
+        print("\n" + "=" * 72)
+        print(f"AUDIT SUMMARY (standalone): {len(failures)} failures")
+        print("=" * 72)
+        if failures:
+            sys.exit(1)
+        return
+
+    main_tex = (FR / "main.tex").read_text(encoding="utf-8")
+    main_pdf_txt, main_pages = extract_pdf(FR / "Main_Manuscript.pdf", two_col=True)
+    hl_pdf_txt, hl_pages = extract_pdf(FR / "Highlighted_Manuscript.pdf", two_col=True)
+    resp_docx_txt = extract_docx(FR / "Response_to_Reviewers.docx")
+    resp_pdf_txt, _ = extract_pdf(FR / "Response_to_Reviewers.pdf")
+    bbl_txt = (FR / "main.bbl").read_text(encoding="utf-8")
+
+    # 1. Forbidden strings across all deliverables
+    for name, content in [
+        ("main.tex", main_tex),
+        ("Main_Manuscript.pdf", main_pdf_txt),
+        ("Highlighted_Manuscript.pdf", hl_pdf_txt),
+        ("Response_to_Reviewers.docx", resp_docx_txt),
+        ("Response_to_Reviewers.pdf", resp_pdf_txt),
+    ]:
+        for bad in FORBIDDEN:
+            check(bad.lower() not in content.lower(), f"No forbidden '{bad}' in {name}")
+
+    # 2. LaTeX logs: 0 errors, 0 undefined refs/cites, 0 '??' in PDFs
+    for log_name in ["main.log", "Highlighted_Manuscript.log"]:
+        log = (FR / log_name).read_text(encoding="utf-8", errors="replace").splitlines()
+        errs = [ln for ln in log if ln.startswith("! ")]
+        undef = [ln for ln in log if "undefined" in ln.lower() and ("reference" in ln.lower() or "citation" in ln.lower())]
+        check(len(errs) == 0, f"{log_name}: 0 LaTeX errors (found {len(errs)})")
+        check(len(undef) == 0, f"{log_name}: 0 undefined refs/cites (found {len(undef)})")
+    check("??" not in main_pdf_txt, "Main_Manuscript.pdf: 0 '??' unresolved refs")
+    check("??" not in hl_pdf_txt, "Highlighted_Manuscript.pdf: 0 '??' unresolved refs")
+
+    # 3. Canonical metric checks across Tables 5, 7, 9, 10, 11, 12, 13 & Response Letter
+    for repo in ["Eclipse IDE", "Mozilla Firefox", "Mozilla Core", "Thunderbird"]:
+        ltr = DS[repo]["single_split_test"]["Hybrid SPW + LTR (Proposed)"]
+        wsm = DS[repo]["single_split_test"]["WSM-SPW"]
+        alk = DS[repo]["single_split_test"]["Alkhazi et al. (2020) [TF-IDF Pool]"]
+        cv_ltr = DS[repo]["temporal_cv_5fold"]["summary"]["Hybrid SPW + LTR (Proposed)"]
+        shap_max = f"{DS[repo]['treeshap_analysis']['spw_to_candidate_interactions']['max_abs']:.5f}"
+
+        for val_str in [f"{ltr['top1']:.2f}", f"{ltr['mrr']:.4f}", f"{wsm['top1']:.2f}", f"{alk['top1']:.2f}", f"{cv_ltr['top1_mean']:.2f}", shap_max]:
+            check(val_str in main_pdf_txt, f"Main_Manuscript.pdf contains {repo} metric {val_str}")
+            check(val_str in hl_pdf_txt, f"Highlighted_Manuscript.pdf contains {repo} metric {val_str}")
+
+        for val_str in [f"{ltr['top1']:.2f}", f"{ltr['mrr']:.4f}", f"{wsm['top1']:.2f}", f"{alk['top1']:.2f}", f"{cv_ltr['top1_mean']:.2f}"]:
+            check(val_str in resp_docx_txt, f"Response_to_Reviewers.docx contains {repo} metric {val_str}")
+            check(val_str in resp_pdf_txt, f"Response_to_Reviewers.pdf contains {repo} metric {val_str}")
+
+    # 4. DOI check in main.bbl and Main_Manuscript.pdf References
+    bibitems = bbl_txt.split(r"\bibitem")[1:]
+    check(len(bibitems) == 53, f"main.bbl has 53 bibitems (found {len(bibitems)})")
+    for idx, it in enumerate(bibitems, 1):
+        has_id = ("10." in it)
+        check(has_id, f"main.bbl [{idx}] contains DOI / 10. identifier")
+    pdf_ref_txt = "\n".join(main_pages[16:])
+    pdf_dois = re.findall(r"10\.\d{4,9}/[^\s,;]+", pdf_ref_txt)
+    check(len(pdf_dois) >= 52, f"Main_Manuscript.pdf References contain >=52 DOIs (found {len(pdf_dois)})")
+
+    # 5. Exact keyword match across Main_Manuscript.pdf, Highlighted_Manuscript.pdf, Response_to_Reviewers.docx
+    def norm_kw(txt: str) -> str:
+        # pdfplumber may extract without spaces in some IEEE Access fonts, so compare space-stripped alnum
+        compact = re.sub(r"[^a-z0-9]", "", txt.lower())
+        expected_compact = re.sub(r"[^a-z0-9]", "", EXPECTED_KW.lower())
+        return EXPECTED_KW if expected_compact in compact else ""
+
+    kw_main = norm_kw(main_pages[0])
+    kw_hl = norm_kw(hl_pages[0])
+    check(kw_main == EXPECTED_KW, f"Main_Manuscript.pdf INDEX TERMS exact match: '{kw_main}'")
+    check(kw_hl == EXPECTED_KW, f"Highlighted_Manuscript.pdf INDEX TERMS exact match: '{kw_hl}'")
+    check(EXPECTED_KW in resp_docx_txt.lower(), "Response_to_Reviewers.docx contains exact standardized keywords")
+
+    # 6. Final polish checks: live URL, typos, clipping, biography order, no stale response_letter
+    check(len(list(BASE.rglob("response_letter*"))) == 0, "Zero stale response_letter* files in workspace")
+
+    extra_forbidden = [
+        "sharethe", "Weupdated", "Wepackaged", "begin{keywords}",
+        "Distil RoBERTa", "Distil ROBERTa", "XG Boost", "SVM (Cand).",
+        "eduaccounts", "*. bugs", "virtual. bugs", r"R_{\mathrm{work}", r"R_{\mathrm{wor",
+        "HRleave", "LTR PCA-6",
+        "anonymous_review_artifact.zip", "https://github.com/ Assignment",
+        "PASTE_YOUR", "ANONYMOUS_REPO_URL",
+    ]
+    tb_tex = (FR / "tables" / "tab_baselines.tex").read_text(encoding="utf-8")
+    tcv_tex = (FR / "tables" / "tab_temporal_cv.tex").read_text(encoding="utf-8")
+    check(tb_tex.count(r"\uparrow") >= 25 and tb_tex.count(r"\downarrow") >= 4, "tab_baselines.tex has uparrow & downarrow")
+    check(tcv_tex.count(r"\uparrow") >= 21 and tcv_tex.count(r"\downarrow") >= 2, "tab_temporal_cv.tex has uparrow & downarrow")
+    for name, content in [("Main_Manuscript.pdf", main_pdf_txt), ("Highlighted_Manuscript.pdf", hl_pdf_txt)]:
+        check("↑" in content and "↓" in content, f"{name} visibly renders ↑ and ↓ glyphs")
+    for name, content in [
+        ("Main_Manuscript.pdf", main_pdf_txt),
+        ("Highlighted_Manuscript.pdf", hl_pdf_txt),
+        ("Response_to_Reviewers.docx", resp_docx_txt),
+        ("Response_to_Reviewers.pdf", resp_pdf_txt),
+    ]:
+        for bad in extra_forbidden:
+            check(bad not in content, f"No '{bad}' in {name}")
+        check("https://github.com/SuyashSrivastava1/Bug-Assignment" in re.sub(r"\s+", "", content), f"Has live GitHub URL in {name}")
+
+    for name, content in [("Response_to_Reviewers.docx", resp_docx_txt), ("Response_to_Reviewers.pdf", resp_pdf_txt)]:
+        check("Figure 6" in content, f"Has 'Figure 6' in {name}")
+        check("Figures 4 and 5" in content, f"Has 'Figures 4 and 5' in {name}")
+
+    for name, content in [("Main_Manuscript.pdf", main_pdf_txt), ("Highlighted_Manuscript.pdf", hl_pdf_txt)]:
+        check("Tbird-" not in content, f"No 'Tbird-' in {name}")
+        check("run_al\n" not in content, f"No 'run_al' clipping in {name}")
+        p19 = (main_pages[-1] if name == "Main_Manuscript.pdf" else hl_pages[-1]).upper()
+        i_suy = p19.find("SUYASH")
+        i_mut = p19.find("MUTHUKUMARAN")
+        check(i_suy != -1 and i_mut != -1 and i_suy < i_mut, f"{name} Page 19 bio order: Suyash ({i_suy}) before Muthukumaran ({i_mut})")
+
+    print("\n" + "=" * 72)
+    print(f"AUDIT SUMMARY: {len(failures)} failures")
+    print("=" * 72)
+    if failures:
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

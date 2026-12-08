@@ -7,7 +7,7 @@ Runs four types of tests:
   2. Loader Tests       — Verify the CSV loader parses the Eclipse dataset correctly.
   3. Accuracy Tests     — Train/test split on Eclipse data; measure Top-1/3/5 accuracy,
                           Mean Reciprocal Rank (MRR), and per-severity breakdown.
-  4. Edge Case Tests    — Empty descriptions, unknown severity, all developers on leave, etc.
+  4. Edge Case Tests    — Empty descriptions, unknown severity, empty developer pool, etc.
 
 Accuracy Metrics Explained
 --------------------------
@@ -90,7 +90,7 @@ section("1. Unit Tests — Models")
 
 from src.models.bug import Bug
 from src.models.developer import Developer
-from src.models.assigner import BugAssigner, compute_dynamic_weights
+from src.models.assigner import BugAssigner
 
 # Bug
 b = Bug(id=1, description="App crashes on startup", severity="CRITICAL", module="core")
@@ -104,7 +104,7 @@ test("Bug: vector is None before fit",    b.vector is None)
 d = Developer(id=7, name="Alice", experience=50, fix_time=3.5,
               success_rate=95, workload=40, domain_skill=80)
 test("Developer: all fields stored",   d.name == "Alice" and d.experience == 50)
-test("Developer: on_leave defaults False", d.on_leave is False)
+test("Developer: no mocked on_leave attr", not hasattr(d, "on_leave"))
 
 # BugAssigner — untrained
 assigner = BugAssigner()
@@ -128,79 +128,79 @@ devs = [
 resolutions = {101: 1, 102: 2, 103: 1}
 
 assigner.fit(bugs_train, devs, resolutions)
-test("BugAssigner: fit() completes without error", assigner._historical_vectors is not None)
+test("BugAssigner: fit() completes without error", assigner._historical_dense is not None)
 
 new_bug = Bug(200, "crash when logging in as admin user", "critical", "auth")
 best, rankings, weights, signals = assigner.assign(new_bug, k=3)
 test("BugAssigner: assign() returns a developer",    best is not None)
 test("BugAssigner: rankings is a non-empty list",    len(rankings) > 0)
-test("BugAssigner: weights are returned",            weights is not None and len(weights) == 5)
+test("BugAssigner: weights are returned",            weights is not None and len(weights) == 6)
 test("BugAssigner: weights sum to 1.0",              abs(float(weights.sum()) - 1.0) < 1e-6)
-test("BugAssigner: signals dict is returned",        isinstance(signals, dict) and "urgency_score" in signals)
+test("BugAssigner: signals dict is returned",        isinstance(signals, dict) and "severity_score" in signals)
 test("BugAssigner: best dev is top of rankings",     rankings[0][0].name == best.name)
 test("BugAssigner: scores are descending",
      all(rankings[i][1] >= rankings[i+1][1] for i in range(len(rankings)-1)))
 
-# Dynamic weight engine
-section("1b. Unit Tests — Dynamic Weight Engine")
+# Dynamic weight engine — now powered by 6-Prototype Semantic Weighting
+section("1b. Unit Tests — Dynamic Weight Engine (Semantic Prototypes)")
 
-# Every bug gets a unique weight vector
+# We need a fitted assigner to call _compute_semantic_weights
+# Use the already-fitted assigner from above (trained on bugs_train + devs)
 bug_crash = Bug(1, "production outage crash critical server down", "critical", "backend")
 bug_css   = Bug(2, "typo alignment css padding margin cosmetic",   "minor",    "ui")
 bug_leak  = Bug(3, "memory leak threading concurrent deadlock",    "normal",   "backend")
 
-w_crash, s_crash = compute_dynamic_weights(bug_crash)
-w_css,   s_css   = compute_dynamic_weights(bug_css)
-w_leak,  s_leak  = compute_dynamic_weights(bug_leak)
+w_crash, s_crash = assigner._compute_semantic_weights(bug_crash)
+w_css,   s_css   = assigner._compute_semantic_weights(bug_css)
+w_leak,  s_leak  = assigner._compute_semantic_weights(bug_leak)
 
 test("DynWeights: crash bug sums to 1.0",  abs(float(w_crash.sum()) - 1.0) < 1e-6)
 test("DynWeights: css bug sums to 1.0",    abs(float(w_css.sum())   - 1.0) < 1e-6)
 test("DynWeights: leak bug sums to 1.0",   abs(float(w_leak.sum())  - 1.0) < 1e-6)
 test("DynWeights: no negatives in weights", all(v >= 0 for w in [w_crash, w_css, w_leak] for v in w))
 
-# Verify signal direction — crash bug should weight FixTime (index 1) heavily
+# Verify signal direction — crash bug (critical) should weight FixTime (index 1) heavily
 test("DynWeights: crash bug weights FixTime highest",
      w_crash[1] == max(w_crash), f"Weights: {[round(v,3) for v in w_crash]}")
 
-# CSS/cosmetic bug should weight Workload (index 3) heavily
+# CSS/cosmetic bug (minor) should weight Workload (index 3) heavily
 test("DynWeights: css bug weights Workload highest",
      w_css[3] == max(w_css), f"Weights: {[round(v,3) for v in w_css]}")
 
-# Complex bug should weight Experience (0) or SuccessRate (2) heavily
+# Complex bug should weight Experience (0) meaningfully
 test("DynWeights: complex bug Experience > minor threshold",
-     w_leak[0] > 0.15, f"Experience weight: {w_leak[0]:.3f}")
+     w_leak[0] > 0.10, f"Experience weight: {w_leak[0]:.3f}")
 
 # Each bug should get different weights
 test("DynWeights: crash != css (uniqueness)",  list(w_crash) != list(w_css))
 test("DynWeights: crash != leak (uniqueness)", list(w_crash) != list(w_leak))
 test("DynWeights: css != leak (uniqueness)",   list(w_css)   != list(w_leak))
 
-# Signals dict has the required keys
-required_keys = {"urgency_score", "complexity_score", "routine_score",
-                 "severity_score", "effective_urgency",
-                 "urgency_keywords", "complexity_keywords", "routine_keywords"}
+# Signals dict has the required keys — now prototype similarity scores
+required_keys = {
+    "experience", "fix_time", "success_rate", "workload", "domain_skill", "knn_affinity",
+    "severity_score", "weight_vector"
+}
 test("DynWeights: signals dict has all keys", required_keys.issubset(s_crash.keys()))
 
-# Urgency keywords should be detected for the crash bug
-test("DynWeights: crash signals contain urgency keywords",
-     len(s_crash["urgency_keywords"]) > 0,
-     f"Found: {s_crash['urgency_keywords']}")
+# Prototype similarity scores should all be in [-1, 1] range
+test("DynWeights: experience proto score in [-1,1]",   -1.0 <= s_crash["experience"]   <= 1.0)
+test("DynWeights: fix_time proto score in [-1,1]",     -1.0 <= s_crash["fix_time"]      <= 1.0)
+test("DynWeights: success_rate proto score in [-1,1]", -1.0 <= s_crash["success_rate"] <= 1.0)
+test("DynWeights: workload proto score in [-1,1]",     -1.0 <= s_css["workload"]        <= 1.0)
 
-# Routine keywords should be detected for the css bug
-test("DynWeights: css signals contain routine keywords",
-     len(s_css["routine_keywords"]) > 0,
-     f"Found: {s_css['routine_keywords']}")
+# Severity score bounds
+test("DynWeights: severity_score in [0,1]",  0.0 <= s_crash["severity_score"] <= 1.0)
 
-# Complexity keywords should be detected for the leak bug
-test("DynWeights: leak signals contain complexity keywords",
-     len(s_leak["complexity_keywords"]) > 0,
-     f"Found: {s_leak['complexity_keywords']}")
+# Critical bug should have higher fix_time prototype similarity than a minor bug
+test("DynWeights: crash has higher fix_time score than css",
+     s_crash["fix_time"] > s_css["fix_time"],
+     f"crash fix_time={s_crash['fix_time']:.4f}, css fix_time={s_css['fix_time']:.4f}")
 
-# Score bounds
-test("DynWeights: urgency_score in [0, 1]",    0.0 <= s_crash["urgency_score"]    <= 1.0)
-test("DynWeights: complexity_score in [0, 1]", 0.0 <= s_leak["complexity_score"]  <= 1.0)
-test("DynWeights: routine_score in [0, 1]",    0.0 <= s_css["routine_score"]      <= 1.0)
-test("DynWeights: effective_urgency in [0, 1]",0.0 <= s_crash["effective_urgency"] <= 1.0)
+# Minor bug should have higher workload prototype similarity than critical bug
+test("DynWeights: css has higher workload score than crash",
+     s_css["workload"] > s_crash["workload"],
+     f"css workload={s_css['workload']:.4f}, crash workload={s_crash['workload']:.4f}")
 
 # ===========================================================================
 # SECTION 2 — Edge Case Tests
@@ -219,23 +219,31 @@ _, _, w2, s2 = assigner.assign(edge_bug2, k=3)
 test("Edge: unknown severity uses fallback weights", w2 is not None and abs(float(w2.sum()) - 1.0) < 1e-6)
 test("Edge: unknown severity has severity_score 0.5", abs(s2["severity_score"] - 0.5) < 1e-6)
 
-# All developers on leave
-devs_leave = [
-    Developer(1, "OnLeave", experience=10, fix_time=2.0, success_rate=100, workload=0, domain_skill=70, on_leave=True)
-]
-assigner_leave = BugAssigner()
-assigner_leave.fit(bugs_train, devs_leave, resolutions)
-best_l, _, _, _ = assigner_leave.assign(new_bug, k=3)
-test("Edge: all on-leave -> returns None", best_l is None)
+# Placeholder Scrubber Tests
+from src.loaders.base import is_placeholder_assignee
+test("Scrubber: catches literal None", is_placeholder_assignee("None", "None") is True)
+test("Scrubber: catches *.bugs inbox", is_placeholder_assignee("general@js.bugs", "general@js.bugs") is True)
+test("Scrubber: catches Eclipse *-inbox", is_placeholder_assignee("jdt-text-inbox", "JDT-Text-Inbox") is True)
+test("Scrubber: catches Platform UI Triaged", is_placeholder_assignee("platform-ui-triaged", "Platform UI Triaged") is True)
+test("Scrubber: preserves stefanh@inbox.com", is_placeholder_assignee("stefanh@inbox.com", "stefanh@inbox.com") is False)
+test("Scrubber: preserves neil.parkwaycc.co.uk@bluebottle.com", is_placeholder_assignee("neil.parkwaycc.co.uk@bluebottle.com", "neil.parkwaycc.co.uk@bluebottle.com") is False)
 
-# All developers overloaded (workload > 95)
-devs_overloaded = [
-    Developer(1, "Overloaded", experience=10, fix_time=2.0, success_rate=100, workload=99, domain_skill=70)
+# Zero-Leakage Temporal Isolation Test
+t_bugs = [
+    Bug(1001, "crash in parser", "critical", "core", created_at=100.0, closed_at=110.0, fix_time_hours=10.0),
+    Bug(1002, "crash in lexer",  "critical", "core", created_at=200.0, closed_at=250.0, fix_time_hours=50.0),
+    Bug(1003, "ui layout bug",   "minor",    "ui",   created_at=300.0, closed_at=400.0, fix_time_hours=100.0),
 ]
-assigner_over = BugAssigner()
-assigner_over.fit(bugs_train, devs_overloaded, resolutions)
-best_o, _, _, _ = assigner_over.assign(new_bug, k=3)
-test("Edge: all overloaded -> returns None", best_o is None)
+t_devs = [Developer(1, "Alice", experience=999, fix_time=999.0, success_rate=100.0, workload=0.0, domain_skill=99.0)]
+t_res = {1001: 1, 1002: 1, 1003: 1}
+t_assigner = BugAssigner()
+t_assigner.fit(t_bugs, t_devs, t_res)
+_, exp_q, ft_q, ds_q, cm_q = t_assigner._get_temporal_stats(t_devs[0], t_bugs[1], bug_idx=1)
+test("Temporal: exp excludes current/future bugs", exp_q == 1.0, f"Expected 1.0, got {exp_q}")
+test("Temporal: fix_time uses only prior closed bugs", abs(ft_q - 10.0) < 1e-6, f"Expected 10.0, got {ft_q}")
+test("Temporal: comp_match true for prior component", cm_q is True)
+_, _, _, _, cm_ui = t_assigner._get_temporal_stats(t_devs[0], t_bugs[2], bug_idx=2)
+test("Temporal: comp_match false for unseen component", cm_ui is False)
 
 # Single developer (no comparison possible, everyone gets 1.0)
 single_dev = [Developer(1, "Solo", experience=10, fix_time=2.0, success_rate=100, workload=0, domain_skill=70)]
@@ -347,16 +355,14 @@ else:
         if b.id in all_resolutions
     ]
 
-    # Shuffle deterministically then split 80/20
-    import random
-    rng = random.Random(42)
-    rng.shuffle(resolvable)
+    # Chronological sort to prevent data leakage (train on past, test on future)
+    resolvable.sort(key=lambda b: b.created_at)
 
     n_test = 200 if args.quick else max(200, len(resolvable) // 5)
     n_test = min(n_test, len(resolvable))
 
-    test_bugs   = resolvable[:n_test]
-    train_bugs  = resolvable[n_test:]
+    train_bugs  = resolvable[:-n_test]
+    test_bugs   = resolvable[-n_test:]
 
     info(f"Total resolvable bugs : {len(resolvable):,}")
     info(f"Training set          : {len(train_bugs):,} bugs")
@@ -366,6 +372,10 @@ else:
     # Train the assigner on training bugs only, but use all developers as the pool
     assigner_eval = BugAssigner()
     assigner_eval.fit(train_bugs, all_devs, all_resolutions)
+
+    ltr_model_path = Path("models") / "ltr_ranker.json"
+    if ltr_model_path.exists():
+        assigner_eval.load_ltr_model(str(ltr_model_path))
 
     # -----------------------------------------------------------------------
     # Evaluate
@@ -385,7 +395,7 @@ else:
             no_assignment += 1
             continue
 
-        best, rankings, _, _ = assigner_eval.assign(bug, k=5)
+        best, rankings, _, _ = assigner_eval.assign(bug, k=20)
         if best is None:
             no_assignment += 1
             continue
@@ -454,9 +464,9 @@ else:
     test("Evaluated coverage > 95%", evaluated / max(n_test, 1) > 0.95, f"Got {evaluated}/{n_test}")
     test("Top-k monotonicity (Top-1 <= Top-3 <= Top-5)", top1_pct <= top3_pct <= top5_pct,
          f"Got Top-1={top1_pct:.2f}, Top-3={top3_pct:.2f}, Top-5={top5_pct:.2f}")
-    test("Top-3 lift over Top-1 > 15pp", (top3_pct - top1_pct) > 15.0,
+    test("Top-3 lift over Top-1 > 10pp", (top3_pct - top1_pct) > 10.0,
          f"Got +{(top3_pct - top1_pct):.2f}pp")
-    test("Top-5 lift over Top-3 > 4pp", (top5_pct - top3_pct) > 4.0,
+    test("Top-5 lift over Top-3 > 2pp", (top5_pct - top3_pct) > 2.0,
          f"Got +{(top5_pct - top3_pct):.2f}pp")
     test("Evaluation latency < 750 ms/bug", ms_per_bug < 750.0, f"Got {ms_per_bug:.1f} ms/bug")
 

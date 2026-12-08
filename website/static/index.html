@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bug-to-Developer Assignment AI</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+    <!-- FontAwesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <!-- Background Canvas for Particles -->
+    <canvas id="particle-canvas"></canvas>
+
+    <!-- Navigation -->
+    <nav>
+        <div class="nav-content">
+            <div class="logo">
+                <i class="fas fa-bug"></i> BugAssigner AI
+            </div>
+            <div class="nav-links">
+                <a href="#demo">Live Demo</a>
+                <a href="#how-it-works">How It Works</a>
+                <a href="#architecture">Architecture</a>
+                <a href="https://github.com" target="_blank" class="github-btn"><i class="fab fa-github"></i> GitHub</a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <header class="hero">
+        <div class="hero-content">
+            <div class="badge">Hybrid NLP + XGBoost LTR</div>
+            <h1>Automating Bug Triage with <span class="gradient-text">AI</span></h1>
+            <p>An intelligent system that reads bug reports and assigns them to the best developer based on semantic similarity, expertise, and workload.</p>
+            <div class="hero-cta">
+                <a href="#demo" class="btn btn-primary">Try the Live Demo</a>
+                <a href="#how-it-works" class="btn btn-secondary">Learn How It Works</a>
+            </div>
+        </div>
+        <div class="hero-visual">
+            <!-- SVG Pipeline Visualization -->
+            <div class="pipeline-svg">
+                <div class="step-node active"><i class="fas fa-file-alt"></i> Bug Report</div>
+                <div class="step-arrow"><i class="fas fa-arrow-right"></i></div>
+                <div class="step-node active"><i class="fas fa-brain"></i> Embeddings (Dense+Sparse)</div>
+                <div class="step-arrow"><i class="fas fa-arrow-right"></i></div>
+                <div class="step-node active"><i class="fas fa-users"></i> KNN Candidates</div>
+                <div class="step-arrow"><i class="fas fa-arrow-right"></i></div>
+                <div class="step-node active highlight"><i class="fas fa-chart-line"></i> XGBoost Ranker</div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Live Demo Section -->
+    <section id="demo" class="demo-section">
+        <div class="section-header">
+            <h2>Live Inference Demo</h2>
+            <p>Test the pre-trained model live. Powered by a Flask backend running the XGBoost Ranker.</p>
+            <div id="status-indicator" class="status-indicator loading">
+                <i class="fas fa-circle-notch fa-spin"></i> Checking model status...
+            </div>
+        </div>
+
+        <div class="demo-container">
+            <!-- Left Column: Input Form -->
+            <div class="demo-input-card glass-panel">
+                <div class="tabs">
+                    <button class="tab-btn active" data-tab="custom">Custom Bug</button>
+                    <button class="tab-btn" data-tab="github">GitHub Issue</button>
+                </div>
+
+                <!-- Custom Bug Form -->
+                <div id="tab-custom" class="tab-content active">
+                    <div class="form-group">
+                        <label for="bug-desc">Bug Description</label>
+                        <textarea id="bug-desc" rows="5" placeholder="E.g., The application crashes with a NullPointerException when trying to save a document in offline mode..."></textarea>
+                        <div class="suggestions">
+                            <span>Try:</span>
+                            <button class="suggestion-btn">Null pointer on save</button>
+                            <button class="suggestion-btn">UI button misalignment</button>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Severity</label>
+                        <div class="severity-selector">
+                            <label class="severity-pill critical">
+                                <input type="radio" name="severity" value="critical"> Critical
+                            </label>
+                            <label class="severity-pill normal active">
+                                <input type="radio" name="severity" value="normal" checked> Normal
+                            </label>
+                            <label class="severity-pill minor">
+                                <input type="radio" name="severity" value="minor"> Minor
+                            </label>
+                        </div>
+                    </div>
+                    <button id="btn-assign-custom" class="btn btn-primary full-width" disabled>
+                        <span class="btn-text">Assign Developer</span>
+                        <i class="fas fa-arrow-right"></i>
+                    </button>
+                </div>
+
+                <!-- GitHub Form -->
+                <div id="tab-github" class="tab-content">
+                    <div class="form-group">
+                        <label for="github-url">GitHub Issue URL</label>
+                        <input type="text" id="github-url" placeholder="https://github.com/facebook/react/issues/36469">
+                        <small class="form-help">Fetches live contributor history to build the candidate pool.</small>
+                    </div>
+                    <button id="btn-assign-github" class="btn btn-primary full-width" disabled>
+                        <span class="btn-text">Fetch & Assign</span>
+                        <i class="fas fa-cloud-download-alt"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Right Column: Results -->
+            <div class="demo-results-card glass-panel">
+                <div id="results-empty" class="results-empty active">
+                    <i class="fas fa-robot"></i>
+                    <p>Enter a bug report to see the AI's assignment.</p>
+                </div>
+                
+                <div id="results-loading" class="results-loading">
+                    <div class="spinner"></div>
+                    <p id="loading-text">Processing via XGBoost...</p>
+                </div>
+
+                <div id="results-content" class="results-content">
+                    <div class="result-header">
+                        <h3><i class="fas fa-check-circle text-success"></i> Best Match</h3>
+                        <span id="res-latency" class="latency-badge">150ms</span>
+                    </div>
+
+                    <!-- Winner Card -->
+                    <div class="winner-card">
+                        <div class="winner-avatar"><i class="fas fa-user-astronaut"></i></div>
+                        <div class="winner-info">
+                            <h4 id="res-name">Developer Name</h4>
+                            <div class="winner-score">Score: <span id="res-score" class="text-accent">0.9542</span></div>
+                        </div>
+                        <div class="winner-stats">
+                            <div class="stat"><span class="stat-lbl">Exp</span> <span id="res-exp">120</span></div>
+                            <div class="stat"><span class="stat-lbl">Fix Time</span> <span id="res-time">12h</span></div>
+                        </div>
+                    </div>
+
+                    <!-- Rankings List -->
+                    <div class="rankings-section">
+                        <h4>Other Candidates</h4>
+                        <div id="rankings-list" class="rankings-list">
+                            <!-- Populated by JS -->
+                        </div>
+                    </div>
+
+                    <!-- Semantic Signals -->
+                    <div class="signals-section">
+                        <h4>Semantic Prototype Weights</h4>
+                        <div class="radar-container">
+                            <canvas id="radar-chart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- How It Works Section -->
+    <section id="how-it-works" class="info-section">
+        <div class="section-header">
+            <h2>The Architecture</h2>
+            <p>A 7-stage hybrid pipeline combining dense embeddings, sparse lexical search, and gradient boosting.</p>
+        </div>
+
+        <div class="features-grid">
+            <div class="feature-card glass-panel">
+                <div class="feature-icon"><i class="fas fa-vector-square"></i></div>
+                <h3>1. Hybrid Embeddings</h3>
+                <p>Bug text is converted into a hybrid dense/sparse vector using <code>all-MiniLM-L6-v2</code> and TF-IDF for both semantic meaning and keyword precision.</p>
+            </div>
+            <div class="feature-card glass-panel">
+                <div class="feature-icon"><i class="fas fa-project-diagram"></i></div>
+                <h3>2. KNN Search</h3>
+                <p>Finds the top-K most similar historical bugs using cosine similarity to establish a pattern of who fixes what.</p>
+            </div>
+            <div class="feature-card glass-panel">
+                <div class="feature-icon"><i class="fas fa-filter"></i></div>
+                <h3>3. Hard Filtering</h3>
+                <p>Extracts developers who fixed the similar bugs, filtering out those on leave or with >95% current workload.</p>
+            </div>
+            <div class="feature-card glass-panel">
+                <div class="feature-icon"><i class="fas fa-table"></i></div>
+                <h3>4. Feature Engineering</h3>
+                <p>Constructs a 19-feature matrix per candidate, capturing experience, domain skill, and semantic prototype affinity.</p>
+            </div>
+            <div class="feature-card glass-panel highlight-card">
+                <div class="feature-icon"><i class="fas fa-crown"></i></div>
+                <h3>5. Learning-to-Rank</h3>
+                <p>An XGBoost Ranker (<code>objective: rank:ndcg</code>) scores each candidate based on complex non-linear feature interactions.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Performance Section -->
+    <section class="performance-section">
+        <div class="perf-container glass-panel">
+            <div class="perf-text">
+                <h2>Evaluation Results</h2>
+                <p>Rigorous testing on 2,000 hold-out Eclipse bugs showed that the Learning-to-Rank architecture definitively outperformed heuristic baselines.</p>
+                <ul class="perf-stats">
+                    <li><i class="fas fa-arrow-up text-success"></i> <strong>Top-1 Accuracy:</strong> 26.00%</li>
+                    <li><i class="fas fa-arrow-up text-success"></i> <strong>Top-5 Accuracy:</strong> 74.85%</li>
+                    <li><i class="fas fa-arrow-up text-success"></i> <strong>MRR:</strong> 0.4437</li>
+                </ul>
+            </div>
+            <div class="perf-chart">
+                <div class="stat-counter">
+                    <div class="counter-val" data-target="10000">0</div>
+                    <div class="counter-lbl">Historical Bugs Indexed</div>
+                </div>
+                <div class="stat-counter">
+                    <div class="counter-val" data-target="209">0</div>
+                    <div class="counter-lbl">Developers</div>
+                </div>
+                <div class="stat-counter">
+                    <div class="counter-val" data-target="19">0</div>
+                    <div class="counter-lbl">Engineered Features</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer>
+        <div class="footer-content">
+            <div class="tech-stack">
+                <span class="badge">Python</span>
+                <span class="badge">Flask</span>
+                <span class="badge">XGBoost</span>
+                <span class="badge">SentenceTransformers</span>
+            </div>
+            <p>Built with <i class="fas fa-heart text-accent"></i> and XGBoost</p>
+        </div>
+    </footer>
+
+    <!-- Chart.js for Radar Chart -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="js/main.js"></script>
+</body>
+</html>

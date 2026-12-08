@@ -1,238 +1,171 @@
-# Bug-to-Developer Assignment System
+# Hybrid Semantic Prototype Weighting and Learning-to-Rank for Automated Bug Assignment
 
-> [!NOTE]
-> **Branch: `main` (The Baseline)**
-> This is the original baseline implementation of the assignment system. It uses **Sparse TF-IDF embeddings** for similarity search and a **static Weighted Sum Model (WSM)** for candidate ranking. 
-> 
-> *Test Accuracy: ~22.50% Top-1*
+[![Python 3.13](https://img.shields.io/badge/Python-3.13.7-blue.svg)](https://www.python.org/downloads/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![IEEE Access](https://img.shields.io/badge/IEEE%20Access-Access--2026--58588-00629B.svg)](https://ieeeaccess.ieee.org/)
+[![Reproducibility](https://img.shields.io/badge/CPU--Only-seed%3D42-orange.svg)](#reproducing-the-paper)
 
-An AI-driven framework that automatically assigns software bug reports to the most suitable developer, using a hybrid pipeline of **NLP text analysis** (TF-IDF + KNN) and **Multi-Criteria Decision Making** (Weighted Sum Model).
-
-## Quick Start
-
-```bash
-pip install -r requirements.txt
-python main.py
-```
-
-You will be prompted to choose a mode:
-
-| Mode | What you provide | What it does |
-|---|---|---|
-| **1 — GitHub URL** | A GitHub issue URL | Fetches the bug + the repo's full contributor history, then assigns the bug to the best developer from that project |
-| **2 — Custom description** | Plain text | Uses the offline Eclipse + Bugzilla datasets as NLP training context and assigns the bug to the closest matching Eclipse developer |
+Official replication package for **IEEE Access Manuscript ID: `Access-2026-58588`**:
+> **Hybrid Semantic Prototype Weighting and Learning-to-Rank for Automated Bug Assignment**  
+> Suyash Srivastava and Muthukumaran K.  
+> School of Computer Science and Engineering, Vellore Institute of Technology (VIT), Chennai, India
 
 ---
 
-### Example — GitHub Mode
+## Overview
 
-```
-> 1
-Paste a GitHub issue URL:
-> https://github.com/facebook/react/issues/36469
+Automated bug assignment routes incoming issue reports to qualified developers in large software repositories. This repository implements a **two-stage CPU-only bug assignment pipeline**:
 
-[1/3] Fetching issue #36469 from facebook/react...
-[2/3] Building developer pool from facebook/react history...
-[3/3] Finding best developer...
---------------------------------------------------
-  [NLP Signals Detected]
-  Urgency    : 0.33  (crash)
-  Complexity : 0.00
-  Routine    : 0.00
-  Severity   : 1.00  Effective Urgency: 0.72
-
-  [Computed Weights for this Bug]
-  Experience     0.108  ###
-  Fix Time       0.361  ##########
-  Success Rate   0.108  ###
-  Workload       0.072  ##
-  Domain Skill   0.351  ##########
-
-  BEST MATCH : eps1lon
-  Score      : 1.000
-  Bugs Fixed : 5
-  Avg Fix    : 11.5 hours
-
-  Other Candidates:
-    - rickhanlonii                   score=0.800  bugs_fixed=1
-    - gnoff                          score=0.762  bugs_fixed=1
-```
-
-### Example — Custom Mode
-
-```
-> 2
-> Memory leak in the worker thread pool causing high CPU usage
-
-  [NLP Signals Detected]
-  Urgency    : 0.00
-  Complexity : 0.67  (memory, leak, threading)
-  Routine    : 0.00
-  Severity   : 0.50  Effective Urgency: 0.25
-
-  [Computed Weights for this Bug]
-  Experience     0.240  #######
-  Fix Time       0.176  #####
-  Success Rate   0.215  ######
-  Workload       0.161  ####
-  Domain Skill   0.209  ######
-
-  BEST MATCH : Tod Creasey
-  Score      : 0.693
-```
+1. **Stage-1 Hybrid Candidate Retrieval (`K = 20`)**: Combines dense semantic similarity (`all-MiniLM-L6-v2` Sentence-BERT) and sparse lexical matching (`TF-IDF`) to retrieve the top-20 most relevant historical bugs and extract their resolving developers.
+2. **Semantic Prototype Weighting (SPW)**: Projects each bug report onto 6 domain-expert prototype embeddings (*crash/hang*, *security/auth*, *performance/memory*, *UI/layout*, *build/config*, *regression/API*) to capture semantic bug-type context.
+3. **Zero-Leakage Feature Engineering (19-dim)**: Constructs strictly chronological developer-profile, bug-developer interaction, severity, and SPW features using only bugs resolved prior to the query timestamp.
+4. **Stage-2 Learning-to-Rank Reranker**: Reranks the candidate developer pool using **XGBoost LambdaMART** (`rank:ndcg`).
+5. **Interpretability & Artifact Generation**: Computes **TreeSHAP** feature attributions and programmatically generates all manuscript tables (`tables/*.tex`) and figures (`figures/*.pdf`) directly from `results/canonical_results.json`.
 
 ---
 
-## How the Algorithm Works
+## Repository Structure
 
-### 7-Step Pipeline
-
-```
-New Bug Report
-      │
-      ▼
-1. TF-IDF Vectorisation  ──► Convert bug description text into a numeric feature vector
-      │
-      ▼
-2. KNN Similarity Search ──► Find the top-K most similar bugs in the historical database
-      │
-      ▼
-3. Candidate Extraction  ──► Identify the developers who fixed those similar bugs
-      │
-      ▼
-4. Hard Filtering        ──► Remove developers who are on leave or over 95% workload
-      │
-      ▼
-5. Attribute Matrix      ──► Build a matrix of 5 performance metrics for each candidate
-      │
-      ▼
-6. NLP Dynamic Weighting ──► Analyse bug text to compute a UNIQUE weight vector per bug
-      │
-      ▼
-7. WSM + Ranking         ──► Normalise, compute utility scores, return ranked list
-```
-
-### The 5 Developer Metrics
-
-| Metric | Type | Source |
-|---|---|---|
-| **Experience** | Benefit ↑ | Total bugs historically fixed |
-| **Fix Time** | Cost ↓ | Average hours to close a bug |
-| **Success Rate** | Benefit ↑ | % of bugs not re-opened |
-| **Workload** | Cost ↓ | Current open issue load (0–100%) |
-| **Domain Skill** | Benefit ↑ | Number of distinct components worked on |
-
-### Per-Bug Dynamic Weight Engine
-
-Unlike traditional systems that pick from a fixed lookup table (e.g. "critical → fast fix"), this system reads the actual text of every bug report and computes a **unique weight vector** for each one.
-
-Three NLP signals are extracted from the bug description:
-
-| Signal | Example Keywords | Effect |
-|---|---|---|
-| **Urgency** | `crash`, `outage`, `production`, `security`, `500` | Increases weight on **Fix Time** and **Domain Skill** |
-| **Complexity** | `memory leak`, `threading`, `deadlock`, `algorithm` | Increases weight on **Experience** and **Success Rate** |
-| **Routine** | `typo`, `css`, `alignment`, `padding`, `cosmetic` | Increases weight on **Workload** (assign to least busy dev) |
-
-**Severity** acts as a continuous amplifier (critical=1.0, normal=0.5, minor=0.0) that boosts the urgency signal — it does not select from a fixed table.
-
-This means two bugs with the same severity label get different weights if their descriptions differ. A *"production database deadlock crash"* and a *"production crash on the login page"* are both `critical` but will correctly receive different weight distributions.
-
-### Why Eclipse + Bugzilla + GitHub Together?
-
-When routing a GitHub bug, the system uses **three data sources**:
-
-| Source | Role | Size |
-|---|---|---|
-| **Eclipse dataset** (`data/eclipse/`) | NLP context — enriches TF-IDF vocabulary with structured bug reports | ~10,000 bugs |
-| **Bugzilla corpus** (`data/bugzilla/`) | NLP context — adds 35,000+ diverse open-source bug descriptions from 50+ projects | ~35,000+ entries |
-| **GitHub repo history** | Candidate pool — the **only** source of actual developers | Project-specific |
-
-The NLP context sources improve similarity matching without ever adding Eclipse or Bugzilla developers to the candidate pool. Only real contributors from the target GitHub project are ever recommended.
-
----
-
-## Evaluation Results
-
-Evaluated on an 80/20 train/test split of the Eclipse dataset (9,800 train / 2,000 test bugs, 209 developers):
-
-| Metric | Score |
-|---|---|
-| **Top-1 Accuracy** | 22.5% |
-| **Top-3 Accuracy** | 51.5% |
-| **Top-5 Accuracy** | 55.5% |
-| **Mean Reciprocal Rank (MRR)** | 0.361 |
-
-> **What these mean:** Top-3 accuracy of 51.5% means the correct developer appears in the AI's top 3 recommendations more than half the time. In practice, giving a project manager a ranked shortlist of 3 candidates is highly effective.
-
-Run the evaluation yourself:
-
-```bash
-python test_model.py           # Full evaluation (~2,000 test bugs)
-python test_model.py --quick   # Fast evaluation (200 test bugs)
-python test_model.py --unit-only  # Unit + edge case tests only, no CSV needed
-```
-
----
-
-## Project Structure
-
-```
-Bug Classification/
-│
-├── src/                        # All source code
-│   ├── models/
-│   │   ├── bug.py              # Bug data class
-│   │   ├── developer.py        # Developer data class (5 metrics)
-│   │   └── assigner.py         # Core algorithm: TF-IDF, KNN, dynamic weights, WSM
-│   │
-│   ├── loaders/
-│   │   ├── base.py             # Shared utilities: map_severity(), build_developers()
-│   │   ├── csv_loader.py       # Load from Eclipse CSV dataset
-│   │   ├── bugzilla_loader.py  # Load from Bugzilla corpus .txt (NLP context only)
-│   │   └── github_loader.py    # Load from GitHub REST API (issues + PRs)
-│   │
-│   └── router.py               # Pipeline coordinator: ties all components together
-│
-├── data/                       # Local datasets (gitignored — download separately)
-│   ├── eclipse/
-│   │   └── final dataset for work ecllipse.csv   # kaggle.com/datasets/ehsanb/eclipse-bug-reports
-│   └── bugzilla/
-│       └── corpus (fixsev).txt                   # kaggle.com/datasets/qicongliu/bugzilla-bug-reports
-│
-├── documentation/              # Reference research papers
-├── main.py                     # Entry point — run this
-├── test_model.py               # Evaluation suite (unit, edge case, accuracy tests)
+```text
+Bug-Assignment/
+├── data/
+│   ├── eclipse/final dataset for work ecllipse.csv
+│   ├── mozilla_core/mozilla_core.csv
+│   ├── mozilla_firefox/mozilla_firefox.csv
+│   └── thunderbird/thunderbird.csv
+├── figures/                         # Publication-ready PDFs generated from canonical_results.json
+├── results/
+│   └── canonical_results.json       # Single source of truth for all reported metrics (seed=42)
+├── scripts/
+│   ├── parse_msr2013.py             # MSR 2013 Bugzilla corpus parser & placeholder scrubber
+│   ├── run_all_experiments.py       # Master benchmark suite (single-split, 5-fold CV, ablations, SHAP, latency)
+│   ├── generate_latex_artifacts.py  # Generates tables/*.tex and figures/*.pdf from canonical_results.json
+│   ├── verify_consistency.py        # Automated consistency & artifact verification gate
+│   └── ...                          # Supporting baseline, ablation, sensitivity, and diagnostic modules
+├── src/
+│   ├── evaluation/                  # Chronological splitting and evaluation utilities
+│   ├── loaders/                     # Bugzilla, CSV, and GitHub issue loaders
+│   ├── models/                      # SPW assigner, 19-dim LTR builder, XGBoost trainer, Alkhazi & DistilRoBERTa baselines
+│   └── router.py                    # End-to-end routing interface
+├── tables/                          # LaTeX tables generated from canonical_results.json
+├── website/                         # Lightweight Flask demo UI
+├── main.py                          # CLI entry point
+├── test_model.py                    # Unit and edge-case test suite
 ├── requirements.txt
-└── README.md
+└── LICENSE
 ```
 
-## Adding More NLP Context Datasets
+---
 
-The system is designed to accept additional NLP context datasets with minimal code changes.  To add a new source:
+## Audited Datasets & Preprocessing
 
-1. Write a loader in `src/loaders/` that returns `(list[Bug], {})` (empty dev_stats).
-2. Call it inside `Router._load_nlp_context()` in `src/router.py` and append to `context_bugs`.
-3. The TF-IDF model will automatically incorporate the new vocabulary.
+All four benchmark repositories are derived from the **MSR 2013 Bugzilla Mining Challenge** dataset (Lamkanfi et al., MSR 2013). Using `scripts/parse_msr2013.py`, raw records are filtered strictly to **`Resolution == FIXED`** and scrubbed of non-human/placeholder accounts (`"None"`, `*.bugs`, `inbox`, etc.).
 
-No changes to the algorithm, weights, or candidate pool logic are needed.
+| Repository | Clean Bugs | Train / Test (Single Split) | Developers | Components | Singleton Dev % | Top-10 Dev Share | Stage-1 R@20 | In-Train UB | Date Range |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Eclipse IDE** | 9,562 | 9,362 / 200 | 187 | 23 | 22.99% | 66.94% | 49.00% | 78.50% | 2001-10-10 to 2016-08-26 |
+| **Mozilla Firefox** | 9,589 | 9,389 / 200 | 847 | 47 | 41.91% | 27.54% | 63.00% | 96.50% | 2001-06-04 to 2012-12-29 |
+| **Mozilla Core** | 50,840 | 50,640 / 200 | 2,000 | 176 | 35.30% | 16.35% | 53.50% | 97.00% | 1997-03-28 to 2012-12-30 |
+| **Thunderbird** | 2,909 | 2,709 / 200 | 339 | 21 | 47.79% | 53.11% | 63.50% | 90.50% | 2000-04-12 to 2012-12-18 |
 
-## Requirements
+---
 
-```
-numpy
-scikit-learn
-```
+## Canonical Benchmark Results
 
-Install with:
+All metrics below are taken verbatim from [`results/canonical_results.json`](results/canonical_results.json) (`seed = 42`).
+
+### 1. Single-Split Chronological Holdout (200 Test Bugs)
+
+| Model | Eclipse IDE (Top-1 / MRR) | Mozilla Firefox (Top-1 / MRR) | Mozilla Core (Top-1 / MRR) | Thunderbird (Top-1 / MRR) |
+| :--- | :---: | :---: | :---: | :---: |
+| **Hybrid SPW + LTR (Proposed)** | **24.00% / 0.3362** | **31.50% / 0.4261** | **28.00% / 0.3630** | **37.00% / 0.4607** |
+| WSM-SPW | 5.00% / 0.1846 | 18.00% / 0.2971 | 16.00% / 0.2831 | 24.50% / 0.3788 |
+| kNN Majority Voting | 18.50% / 0.2661 | 24.50% / 0.3648 | 23.00% / 0.3365 | 25.00% / 0.3594 |
+| SVM (Candidate Space) | 21.00% / 0.2848 | 23.50% / 0.3562 | 26.50% / 0.3430 | 23.50% / 0.3375 |
+| DistilRoBERTa (Dipongkor 2023, Cand. Space) | 17.50% / 0.2705 | 26.50% / 0.3610 | 21.00% / 0.3044 | 27.50% / 0.3873 |
+| Alkhazi et al. (2020) [TF-IDF Pool] | 30.50% / 0.3811 | 36.00% / 0.4355 | 36.50% / 0.4162 | 31.50% / 0.4295 |
+
+### 2. 5-Fold Expanding-Window Temporal Cross-Validation (Mean ± Std)
+
+| Model | Eclipse IDE (Top-1 / MRR) | Mozilla Firefox (Top-1 / MRR) | Mozilla Core (Top-1 / MRR) | Thunderbird (Top-1 / MRR) |
+| :--- | :---: | :---: | :---: | :---: |
+| **Hybrid SPW + LTR (Proposed)** | **37.78±8.13% / 0.4821±0.0729** | **17.58±6.57% / 0.2514±0.0865** | **21.76±4.42% / 0.3083±0.0393** | **24.14±8.50% / 0.3386±0.0807** |
+| WSM-SPW | 16.74±9.93% / 0.3051±0.0912 | 9.94±4.23% / 0.1898±0.0547 | 13.08±1.73% / 0.2267±0.0233 | 17.79±8.26% / 0.2839±0.0815 |
+| kNN Majority Voting | 26.23±6.87% / 0.3865±0.0707 | 14.20±5.01% / 0.2191±0.0735 | 17.24±3.23% / 0.2632±0.0347 | 19.59±6.07% / 0.2869±0.0580 |
+| SVM (Candidate Space) | 27.78±6.10% / 0.3931±0.0639 | 11.40±4.75% / 0.1898±0.0674 | 18.68±3.74% / 0.2705±0.0367 | 19.72±5.46% / 0.2826±0.0571 |
+| Alkhazi et al. (2020) [TF-IDF Pool] | 40.04±5.35% / 0.5036±0.0509 | 19.42±8.10% / 0.2644±0.0912 | 25.36±2.63% / 0.3201±0.0271 | 23.31±6.33% / 0.3194±0.0748 |
+
+> *Note:* DistilRoBERTa 5-fold CV was additionally evaluated on Thunderbird (`16.97±10.47%` Top-1, `0.2636±0.1004` MRR) under the CPU fine-tuning budget.
+
+### Key Empirical Findings
+
+- **Consistent Gains Over Neural & Classical Baselines**: `Hybrid SPW + LTR` outperforms `WSM-SPW`, `kNN Majority Voting`, `SVM (Candidate Space)`, and `DistilRoBERTa (Candidate Space)` across all four repositories in both single-split and 5-fold temporal CV.
+- **Comparison with Alkhazi et al. (2020)**: `Hybrid SPW + LTR` achieves the highest Top-1 and MRR on **Thunderbird** (`37.00% / 0.4607` single-split; `24.14% / 0.3386` 5-fold CV) and higher Top-3/Top-5 on **Mozilla Firefox** (`51.50% / 58.00%` vs. `50.00% / 56.50%`), while Alkhazi et al. (2020) leads in Top-1 on Eclipse IDE, Mozilla Firefox, and Mozilla Core due to strong recency and activity-frequency weighting in TF-IDF candidate pools.
+- **SPW Ablation & Controls**: Adding the 6-dimensional SPW feature block yields a statistically significant improvement on the largest repository, **Mozilla Core** (`+0.64` pp Top-1, `p = 0.0237`; `+0.0040` MRR, `p = 0.0113` in 5-fold CV; `+1.50` pp single-split over the 13-dim no-SPW ablation), while remaining statistically neutral against 13-dim, PCA-6, and RandProj-6 controls on the smaller repositories.
+- **CPU-Only Inference Latency (`K = 20`)**: End-to-end mean latency per bug is `32.4 ms` (Thunderbird), `67.3 ms` (Mozilla Firefox), `81.5 ms` (Eclipse IDE), and `129.6 ms` (Mozilla Core).
+
+---
+
+## Reproducing the Paper
+
+### 1. Install Dependencies
+
 ```bash
 pip install -r requirements.txt
 ```
 
-No API keys required. The GitHub API is used anonymously (rate limit: 60 requests/hour).
+### 2. Run the Canonical Benchmark Suite
 
-**Dataset setup** — place the following files before running CSV/accuracy tests:
-- `data/eclipse/final dataset for work ecllipse.csv` — [Eclipse Bug Reports on Kaggle](https://kaggle.com/datasets/ehsanb/eclipse-bug-reports)
-- `data/bugzilla/corpus (fixsev).txt` — [Bugzilla Bug Reports on Kaggle](https://kaggle.com/datasets/qicongliu/bugzilla-bug-reports)
+Run the full 4-repository experiment suite (writes `results/canonical_results.json` with `seed=42`):
 
-Both datasets are optional — the system degrades gracefully if either file is missing.
+```bash
+python -u scripts/run_all_experiments.py
+```
+
+For a fast smoke test on Thunderbird without transformer fine-tuning:
+
+```bash
+python -u scripts/run_all_experiments.py --datasets thunderbird --skip-transformer
+```
+
+### 3. Regenerate Manuscript Tables & Figures
+
+```bash
+python scripts/generate_latex_artifacts.py
+```
+
+### 4. Verify Consistency & Artifacts
+
+```bash
+python scripts/verify_consistency.py
+```
+
+---
+
+## Tested Environment & Hardware
+
+- **CPU**: Intel(R) Core(TM) Ultra 5 125U (12 physical / 14 logical cores)
+- **RAM**: 16.59 GB
+- **OS**: Windows 11 (`CPU-only`, `pytorch_cuda_available: false`)
+- **Software**: `Python 3.13.7`, `PyTorch 2.13.0+cpu`, `XGBoost 2.1.4`, `scikit-learn 1.8.0`, `transformers 4.57.6`, `sentence-transformers 2.7.0`
+- **Random Seed**: `42`
+
+---
+
+## Citation
+
+```bibtex
+@article{srivastava2026hybrid,
+  author  = {Srivastava, Suyash and K., Muthukumaran},
+  title   = {Hybrid Semantic Prototype Weighting and Learning-to-Rank for Automated Bug Assignment},
+  journal = {IEEE Access},
+  year    = {2026},
+  note    = {Manuscript ID: Access-2026-58588}
+}
+```
+
+---
+
+## License
+
+This project is licensed under the **MIT License** — see [LICENSE](LICENSE) for details.

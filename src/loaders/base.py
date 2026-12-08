@@ -1,22 +1,63 @@
 """
 src/loaders/base.py
 
-Shared helpers used by every data loader:
-  - map_severity()      : Normalises raw severity strings to 'critical'/'normal'/'minor'.
-  - build_developers()  : Converts a dev_stats dict into Developer objects + a resolutions map.
+Shared utilities used by every data loader:
+  - map_severity()     : Normalises raw severity strings → 'critical' / 'normal' / 'minor'.
+  - build_developers() : Converts a dev_stats dict into Developer objects + a resolutions map.
 
-Every loader returns data in the same format so the router can combine them freely.
+All loaders return data in the same format so the Router can freely combine them.
 """
 
+from __future__ import annotations
+
+import logging
 from src.models.developer import Developer
 
+logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
 # Severity mapping
 # ---------------------------------------------------------------------------
 
-_CRITICAL_LABELS = {"blocker", "critical", "crash", "major", "bug"}
-_MINOR_LABELS    = {"trivial", "minor", "enhancement", "feature-request", "feature request"}
+_CRITICAL_LABELS: frozenset[str] = frozenset(
+    {"blocker", "critical", "crash", "major", "bug"}
+)
+_MINOR_LABELS: frozenset[str] = frozenset(
+    {"trivial", "minor", "enhancement", "feature-request", "feature request"}
+)
+
+_PLACEHOLDER_SENTINELS: frozenset[str] = frozenset(
+    {"", "none", "null", "nan", "{}", "unknown", "unknown user", "unassigned"}
+)
+
+
+def is_placeholder_assignee(assignee: str, real_name: str = "") -> bool:
+    """Return True if the assignee/real_name represents a non-human placeholder or triage inbox."""
+    a = (assignee or "").strip().lower()
+    rn = (real_name or "").strip().lower()
+    primary = rn or a
+
+    if primary in _PLACEHOLDER_SENTINELS or a in _PLACEHOLDER_SENTINELS:
+        return True
+    if a.endswith(".bugs") or rn.endswith(".bugs"):
+        return True
+    if "nobody" in a or "nobody" in rn:
+        return True
+    if (
+        a.endswith("-inbox")
+        or rn.endswith("-inbox")
+        or " inbox" in rn
+        or a == "inbox"
+        or rn == "inbox"
+        or "triaged" in a
+        or "triaged" in rn
+    ):
+        return True
+    if a.startswith(("general@", "default@", "triage@", "unassigned@", "bugzilla-daemon@")):
+        return True
+    if a in {"cq-bot", "auto-sync", "commit-queue"}:
+        return True
+    return False
 
 
 def map_severity(raw: str) -> str:
@@ -29,7 +70,7 @@ def map_severity(raw: str) -> str:
 
     Returns
     -------
-    str — 'critical', 'minor', or 'normal' (default).
+    'critical', 'minor', or 'normal' (default).
     """
     cleaned = (raw or "").lower().strip()
     if cleaned in _CRITICAL_LABELS:
@@ -59,10 +100,9 @@ def build_developers(dev_stats: dict) -> tuple[list[Developer], dict]:
         ...
     }
 
-    All metrics are calculated from real historical data.
-    Missing metrics (success_rate, workload) are set to neutral baselines:
-      - success_rate = 100  (assume fully successful; penalise only when re-open data exists)
-      - workload     = 0    (assume available; can be overridden when live data exists)
+    Missing metrics use neutral baselines:
+      - success_rate = 100  (penalise only when re-open data exists)
+      - workload     = 0    (assume available; override when live data exists)
 
     Returns
     -------
@@ -74,23 +114,21 @@ def build_developers(dev_stats: dict) -> tuple[list[Developer], dict]:
     dev_id = 1
 
     for stats in dev_stats.values():
-        n = stats["bugs_fixed"]
+        n: int = stats["bugs_fixed"]
         if n == 0:
             continue
 
-        experience   = n
-        avg_fix_time = stats["total_fix_time"] / n
-        domain_skill = min(100.0, 50.0 + len(stats["components"]) * 10.0)
-        success_rate = 100.0   # neutral baseline
-        workload     = 0.0     # neutral baseline
+        avg_fix_time: float = stats["total_fix_time"] / n
+        # Domain skill: 50 base + 10 per unique component worked on, capped at 100
+        domain_skill: float = min(100.0, 50.0 + len(stats["components"]) * 10.0)
 
         dev = Developer(
             id=dev_id,
             name=stats["name"],
-            experience=experience,
+            experience=n,
             fix_time=avg_fix_time,
-            success_rate=success_rate,
-            workload=workload,
+            success_rate=100.0,  # neutral baseline
+            workload=0.0,        # neutral baseline
             domain_skill=domain_skill,
         )
         developers.append(dev)
@@ -100,4 +138,50 @@ def build_developers(dev_stats: dict) -> tuple[list[Developer], dict]:
 
         dev_id += 1
 
+    logger.debug("Built %d developers, %d resolution mappings.", len(developers), len(resolutions))
     return developers, resolutions
+
+
+def build_developers_for_subset(
+    subset_bugs: list,
+    resolutions: dict,
+    id_to_name: dict[int, str],
+) -> list[Developer]:
+    """
+    Build Developer objects whose aggregate metrics (experience, fix_time, domain_skill)
+    are computed strictly from `subset_bugs` (zero test leakage) while retaining canonical
+    developer IDs from `resolutions`.
+    """
+    agg: dict[int, dict] = {}
+    for bug in subset_bugs:
+        did = resolutions.get(bug.id)
+        if did is None:
+            continue
+        if did not in agg:
+            agg[did] = {
+                "bugs_fixed": 0,
+                "total_fix_time": 0.0,
+                "components": set(),
+            }
+        agg[did]["bugs_fixed"] += 1
+        agg[did]["total_fix_time"] += getattr(bug, "fix_time_hours", 24.0)
+        agg[did]["components"].add(bug.module)
+
+    developers: list[Developer] = []
+    for did in sorted(agg.keys()):
+        st = agg[did]
+        n = st["bugs_fixed"]
+        avg_ft = st["total_fix_time"] / n if n > 0 else 24.0
+        ds = min(100.0, 50.0 + len(st["components"]) * 10.0)
+        developers.append(
+            Developer(
+                id=did,
+                name=id_to_name.get(did, str(did)),
+                experience=n,
+                fix_time=avg_ft,
+                success_rate=100.0,
+                workload=0.0,
+                domain_skill=ds,
+            )
+        )
+    return developers
