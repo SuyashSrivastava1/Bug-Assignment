@@ -220,6 +220,36 @@ def main() -> None:
         i_mut = p19.find("MUTHUKUMARAN")
         check(i_suy != -1 and i_mut != -1 and i_suy < i_mut, f"{name} Page 19 bio order: Suyash ({i_suy}) before Muthukumaran ({i_mut})")
 
+
+    # 7. pdfminer bounding-box overflow gate on Highlighted_Manuscript.pdf
+    from pdfminer.high_level import extract_pages
+    from pdfminer.layout import LTTextContainer, LTTextLineHorizontal
+
+    def _iter_lines(obj):
+        if isinstance(obj, LTTextLineHorizontal):
+            yield obj
+        elif isinstance(obj, LTTextContainer) or hasattr(obj, "__iter__"):
+            for child in obj:
+                yield from _iter_lines(child)
+
+    prose_pages = {2, 3, 5, 7, 8, 9, 11, 13, 14, 21, 22}
+    over_right = []
+    cross_col = []
+    for pno, layout in enumerate(extract_pages(str(FR / "Highlighted_Manuscript.pdf")), 1):
+        pw, ph = layout.width, layout.height
+        for ln in _iter_lines(layout):
+            x0, y0, x1, y1 = ln.bbox
+            t = ln.get_text().strip()
+            if not t:
+                continue
+            if x1 > pw - 20:
+                over_right.append((pno, round(x1, 1), t[:40]))
+            if pno in prose_pages and 55 < y0 and y1 < ph - 65 and x0 < 260 and x1 > 340:
+                if not t.startswith(("FIGURE ", "TABLE ")) and not (pno == 21 and y1 > ph - 250):
+                    cross_col.append((pno, round(x0, 1), round(x1, 1), t[:40]))
+    check(len(over_right) == 0, f"Highlighted_Manuscript.pdf: 0 lines with x1 > pw-20 (found {len(over_right)})")
+    check(len(cross_col) == 0, f"Highlighted_Manuscript.pdf: 0 cross-column prose lines (found {len(cross_col)})")
+
     print("\n" + "=" * 72)
     print(f"AUDIT SUMMARY: {len(failures)} failures")
     print("=" * 72)
