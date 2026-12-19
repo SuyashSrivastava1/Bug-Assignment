@@ -100,16 +100,44 @@ def main() -> None:
     resp_pdf_txt, _ = extract_pdf(FR / "Response_to_Reviewers.pdf")
     bbl_txt = (FR / "main.bbl").read_text(encoding="utf-8")
 
-    # 1. Forbidden strings across all deliverables
+    def extract_author_sections(txt: str) -> str:
+        """Extract only Author response / Author action text, excluding verbatim reviewer quotes."""
+        chunks: list[str] = []
+        # Capture from 'Author response:' up to the next 'Reviewer#' header or end-of-document
+        for m in re.finditer(
+            r"Author response:.*?(?=(?:Reviewer\s*#\d|Reviewer#\d|$))",
+            txt,
+            flags=re.DOTALL,
+        ):
+            chunks.append(m.group(0))
+        return "\n".join(chunks)
+
+    resp_docx_author = extract_author_sections(resp_docx_txt)
+    resp_pdf_author = extract_author_sections(resp_pdf_txt)
+    check(len(resp_docx_author) > 10000, f"Extracted author-only text from Response_to_Reviewers.docx ({len(resp_docx_author)} chars)")
+    check(len(resp_pdf_author) > 10000, f"Extracted author-only text from Response_to_Reviewers.pdf ({len(resp_pdf_author)} chars)")
+
+    # 1. Forbidden strings across all manuscripts and author-written response sections
     for name, content in [
         ("main.tex", main_tex),
         ("Main_Manuscript.pdf", main_pdf_txt),
         ("Highlighted_Manuscript.pdf", hl_pdf_txt),
-        ("Response_to_Reviewers.docx", resp_docx_txt),
-        ("Response_to_Reviewers.pdf", resp_pdf_txt),
+        ("Response_to_Reviewers.docx (author text)", resp_docx_author),
+        ("Response_to_Reviewers.pdf (author text)", resp_pdf_author),
     ]:
         for bad in FORBIDDEN:
             check(bad.lower() not in content.lower(), f"No forbidden '{bad}' in {name}")
+
+    # 1b. Verbatim decision-email structure check on Response_to_Reviewers
+    for name, content in [("Response_to_Reviewers.docx", resp_docx_txt), ("Response_to_Reviewers.pdf", resp_pdf_txt)]:
+        for marker in [
+            "Reviewer#1, Concern # 1:", "Reviewer#1, Concern # 11:",
+            "Reviewer#1, Additional Question # 1:", "Reviewer#1, Additional Question # 5 & 5a:",
+            "Reviewer#2, Concern # 1:", "Thanks edits are satisfactory.",
+            "Reviewer#3, Concern # 1:", "Reviewer#3, Concern # 8:",
+            "Reviewer#3, Additional Question # 1:", "Reviewer#3, Additional Question # 5:",
+        ]:
+            check(marker in content, f"Email-order marker '{marker}' present in {name}")
 
     # 2. LaTeX logs: 0 errors, 0 undefined refs/cites, 0 '??' in PDFs
     for log_name in ["main.log", "Highlighted_Manuscript.log"]:
