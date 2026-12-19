@@ -72,7 +72,8 @@ def main() -> None:
         # Standalone GitHub clone mode: verify canonical JSON, tables, and figures
         for tname in [
             "tab_main_results.tex", "tab_baselines.tex", "tab_temporal_cv.tex",
-            "tab_ablation.tex", "tab_sensitivity.tex", "tab_shap.tex", "tab_latency.tex",
+            "tab_temporal_cv_top35.tex", "tab_ablation.tex", "tab_sensitivity.tex",
+            "tab_shap.tex", "tab_latency.tex",
         ]:
             tp = BASE / "tables" / tname
             check(tp.exists() and tp.stat().st_size > 0, f"tables/{tname} exists and is non-empty")
@@ -166,6 +167,7 @@ def main() -> None:
         for val_str in [
             f"{ltr['top1']:.2f}", f"{ltr['mrr']:.4f}", f"{ltr_rec['mrr']:.4f}",
             f"{wsm['top1']:.2f}", f"{alk['top1']:.2f}", f"{cv_ltr['top1_mean']:.2f}",
+            f"{cv_ltr['top3_mean']:.2f}", f"{cv_ltr['top5_mean']:.2f}",
             f"{cv_rec['mrr_mean']:.4f}", f"{cv_wspw['mrr_mean']:.4f}",
             f"{cond_ltr['cond_top1']:.2f}", f"{cond_ltr['cond_mrr']:.4f}",
             f"{val_k20:.2f}", f"{lat20:.2f}", shap_max,
@@ -260,7 +262,7 @@ def main() -> None:
             for child in obj:
                 yield from _iter_lines(child)
 
-    prose_pages = {2, 3, 5, 7, 8, 9, 11, 13, 14, 21, 22}
+    prose_pages = {2, 3, 5, 7, 8, 9, 11, 13, 14, 23, 24}
     over_right = []
     cross_col = []
     for pno, layout in enumerate(extract_pages(str(FR / "Highlighted_Manuscript.pdf")), 1):
@@ -273,7 +275,7 @@ def main() -> None:
             if x1 > pw - 20:
                 over_right.append((pno, round(x1, 1), t[:40]))
             if pno in prose_pages and 55 < y0 and y1 < ph - 65 and x0 < 260 and x1 > 340:
-                if not t.startswith(("FIGURE ", "TABLE ")) and not (pno == 21 and y1 > ph - 250):
+                if not t.startswith(("FIGURE ", "TABLE ")):
                     cross_col.append((pno, round(x0, 1), round(x1, 1), t[:40]))
     check(len(over_right) == 0, f"Highlighted_Manuscript.pdf: 0 lines with x1 > pw-20 (found {len(over_right)})")
     check(len(cross_col) == 0, f"Highlighted_Manuscript.pdf: 0 cross-column prose lines (found {len(cross_col)})")

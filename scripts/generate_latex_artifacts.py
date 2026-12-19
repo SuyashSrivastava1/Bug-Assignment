@@ -638,6 +638,57 @@ def write_tab_temporal_cv(data: dict, tab_dir: Path) -> None:
     (tab_dir / "tab_temporal_cv.tex").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
+def write_tab_temporal_cv_top35(data: dict, tab_dir: Path) -> None:
+    ds_map = data["datasets"]
+    lines = [
+        r"\begin{table*}[t]",
+        r"\centering",
+        r"\caption{5-fold expanding-window temporal cross-validation Top-3 (\%) and Top-5 (\%) results across all four repositories (companion to Table~\ref{tab:temporal_cv}): raw per-fold Top-3 (\%) / Top-5 (\%) and Mean $\pm$ Std across identical folds and models.}",
+        r"\label{tab:temporal_cv_top35}",
+        r"\renewcommand{\arraystretch}{1.12}",
+        r"\resizebox{\textwidth}{!}{%",
+        r"\begin{tabular}{@{}ll ccccc c@{}}",
+        r"\toprule",
+        r"\textbf{Repository} & \textbf{Model} & \textbf{Fold 1} & \textbf{Fold 2} & \textbf{Fold 3} & \textbf{Fold 4} & \textbf{Fold 5} & \textbf{Mean $\pm$ Std (Top-3 / Top-5)} \\",
+        r"\midrule",
+    ]
+    cv_models = [
+        ("Hybrid SPW + LTR", "Hybrid SPW + LTR (Proposed)", True),
+        ("Hybrid SPW + LTR + Recency", "Hybrid SPW + LTR + Recency", False),
+        ("WSM-SPW", "WSM-SPW", False),
+        ("WSM-Uniform", "WSM-Uniform", False),
+        ("Popularity", "Most-Frequent-Developer", False),
+        ("kNN Voting", "kNN Majority Voting", False),
+        ("SVM (Cand.)", "SVM (Candidate Space)", False),
+        ("Alkhazi (2020)", "Alkhazi et al. (2020) [TF-IDF Pool]", False),
+    ]
+    for ds_name in DS_ORDER:
+        cv = ds_map[ds_name]["temporal_cv_5fold"]
+        pf = cv["per_fold"]
+        summ = cv["summary"]
+        pooled_n = cv["fold_stratified_cv_significance"]["total_N"]
+        models_here = list(cv_models)
+        if "DistilRoBERTa (Cand Space)" in summ:
+            models_here.append(("DistilRoBERTa", "DistilRoBERTa (Cand Space)", False))
+        n_models = len(models_here)
+
+        for idx, (label, mkey, is_prop) in enumerate(models_here):
+            n_fmt = f"{pooled_n:,}".replace(",", "{,}")
+            ds_col = rf"\multirow{{{n_models}}}{{*}}{{\shortstack[l]{{{ds_name}\\($N={n_fmt}$)}}}}" if idx == 0 else ""
+            fcells = [f"{pf[mkey][fi]['top3']:.2f} / {pf[mkey][fi]['top5']:.2f}" for fi in range(5)]
+            s = summ[mkey]
+            ms = f"{s['top3_mean']:.2f}$\\pm${s['top3_std']:.2f} / {s['top5_mean']:.2f}$\\pm${s['top5_std']:.2f}"
+            if is_prop:
+                lines.append(f"{ds_col} & \\textbf{{{label}}} & " + " & ".join(f"\\textbf{{{c}}}" for c in fcells) + f" & \\textbf{{{ms}}} \\\\")
+            else:
+                lines.append(f"{ds_col} & {label} & " + " & ".join(fcells) + f" & {ms} \\\\")
+        lines.append(r"\midrule")
+
+    lines[-1] = r"\bottomrule"
+    lines.extend([r"\end{tabular}%", r"}", r"\end{table*}"])
+    (tab_dir / "tab_temporal_cv_top35.tex").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
 def write_tab_latency(data: dict, tab_dir: Path) -> None:
     ds_map = data["datasets"]
     stages = [
@@ -703,9 +754,10 @@ def main() -> None:
     write_tab_shap(data, tab_dir)
     write_tab_sensitivity(data, tab_dir)
     write_tab_temporal_cv(data, tab_dir)
+    write_tab_temporal_cv_top35(data, tab_dir)
     write_tab_latency(data, tab_dir)
 
-    print("[DONE] All 5 PDF figures and 7 LaTeX tables generated strictly from results/canonical_results.json.", flush=True)
+    print("[DONE] All 5 PDF figures and 8 LaTeX tables generated strictly from results/canonical_results.json.", flush=True)
 
 
 if __name__ == "__main__":
