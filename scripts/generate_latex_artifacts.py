@@ -611,7 +611,7 @@ def write_tab_temporal_cv(data: dict, tab_dir: Path) -> None:
         for idx, (label, mkey, is_prop) in enumerate(models_here):
             n_fmt = f"{pooled_n:,}".replace(",", "{,}")
             ds_col = rf"\multirow{{{n_models}}}{{*}}{{\shortstack[l]{{{ds_name}\\($N={n_fmt}$)}}}}" if idx == 0 else ""
-            fcells = [f"{pf[mkey][fi]['top1']:.1f} / {pf[mkey][fi]['mrr']:.3f}" for fi in range(5)]
+            fcells = [f"{pf[mkey][fi]['top1']:.2f} / {pf[mkey][fi]['mrr']:.4f}" for fi in range(5)]
             s = summ[mkey]
             ms = f"{s['top1_mean']:.2f}$\\pm${s['top1_std']:.2f} / {s['mrr_mean']:.4f}$\\pm${s['mrr_std']:.4f}"
             if is_prop:
@@ -703,12 +703,14 @@ def write_tab_latency(data: dict, tab_dir: Path) -> None:
     lines = [
         r"\begin{table*}[tb]",
         r"\centering",
-        r"\caption{Per-stage single-query CPU inference latency breakdown at $K=20$ (\texttt{batch\_size=1}, Intel Core Ultra 5 125U, CPU-only), reported as Mean / p95 (ms).}",
+        r"\caption{Hardware-verified single-query CPU inference latency (\texttt{batch\_size=1}, Intel Core Ultra 5 125U, CPU-only), reported as Mean / p95 (ms): (Panel~A) 7-stage breakdown and baseline model comparison at $K=20$; (Panel~B) end-to-end Hybrid SPW + LTR latency across $K \in \{5, 10, 15, 20, 25, 30\}$.}",
         r"\label{tab:latency_breakdown}",
         r"\renewcommand{\arraystretch}{1.12}",
         r"\resizebox{\textwidth}{!}{%",
         r"\begin{tabular}{@{}l cccc@{}}",
         r"\toprule",
+        r"\multicolumn{5}{@{}l}{\textbf{Panel A: Per-Stage Breakdown \& Baseline Comparison at $K=20$ (Mean / p95 ms)}} \\",
+        r"\midrule",
         r"\textbf{Pipeline Stage / Model} & \textbf{Eclipse IDE} & \textbf{Mozilla Firefox} & \textbf{Mozilla Core} & \textbf{Thunderbird} \\",
         r"\midrule",
     ]
@@ -718,6 +720,12 @@ def write_tab_latency(data: dict, tab_dir: Path) -> None:
             st = ds_map[ds]["latency_benchmark"]["ltr_by_k"]["20"]["stage_breakdown"][skey]
             cells.append(f"{st['mean_ms']:.2f} / {st['p95_ms']:.2f}")
         lines.append(f"{label} & " + " & ".join(cells) + r" \\")
+    sim_cells = [
+        f"{ds_map[ds]['latency_benchmark']['ltr_by_k']['20']['similarity_search']['mean_ms']:.2f} / "
+        f"{ds_map[ds]['latency_benchmark']['ltr_by_k']['20']['similarity_search']['p95_ms']:.2f}"
+        for ds in DS_ORDER
+    ]
+    lines.append(r"Similarity Search Subtotal (Dense + Sparse) & " + " & ".join(sim_cells) + r" \\")
     lines.append(r"\midrule")
     tot_cells = [
         f"\\textbf{{{ds_map[ds]['latency_benchmark']['ltr_by_k']['20']['total_e2e']['mean_ms']:.2f} / "
@@ -731,8 +739,170 @@ def write_tab_latency(data: dict, tab_dir: Path) -> None:
         for ds in DS_ORDER
     ]
     lines.append(r"Hybrid SPW + LTR + Recency ($K=20$) & " + " & ".join(rec_cells) + r" \\")
+    wsm_cells = [
+        f"{ds_map[ds]['latency_benchmark']['wsm_spw_k20']['mean_ms']:.2f} / "
+        f"{ds_map[ds]['latency_benchmark']['wsm_spw_k20']['p95_ms']:.2f}"
+        for ds in DS_ORDER
+    ]
+    lines.append(r"WSM-SPW ($K=20$) & " + " & ".join(wsm_cells) + r" \\")
+    alk_cells = [
+        f"{ds_map[ds]['latency_benchmark']['alkhazi_2020_k20']['mean_ms']:.2f} / "
+        f"{ds_map[ds]['latency_benchmark']['alkhazi_2020_k20']['p95_ms']:.2f}"
+        for ds in DS_ORDER
+    ]
+    lines.append(r"Alkhazi et al.\ (2020) ($K=20$) & " + " & ".join(alk_cells) + r" \\")
+    dr_cells = [
+        f"{ds_map[ds]['latency_benchmark']['distilroberta_cpu']['total_e2e']['mean_ms']:.2f} / "
+        f"{ds_map[ds]['latency_benchmark']['distilroberta_cpu']['total_e2e']['p95_ms']:.2f}"
+        for ds in DS_ORDER
+    ]
+    lines.append(r"Fine-Tuned DistilRoBERTa (Single Forward Pass) & " + " & ".join(dr_cells) + r" \\")
+
+    lines.extend([
+        r"\midrule",
+        r"\multicolumn{5}{@{}l}{\textbf{Panel B: End-to-End Hybrid SPW + LTR CPU Latency Across Candidate Pool Size $K$ (Mean / p95 ms)}} \\",
+        r"\midrule",
+    ])
+    for k in [5, 10, 15, 20, 25, 30]:
+        k_cells = []
+        for ds in DS_ORDER:
+            e2e = ds_map[ds]["latency_benchmark"]["ltr_by_k"][str(k)]["total_e2e"]
+            if k == 20:
+                k_cells.append(f"\\textbf{{{e2e['mean_ms']:.2f} / {e2e['p95_ms']:.2f}}}")
+            else:
+                k_cells.append(f"{e2e['mean_ms']:.2f} / {e2e['p95_ms']:.2f}")
+        k_label = r"\textbf{K = 20 (Default)}" if k == 20 else f"$K = {k}$"
+        lines.append(f"{k_label} & " + " & ".join(k_cells) + r" \\")
+
     lines.extend([r"\bottomrule", r"\end{tabular}%", r"}", r"\end{table*}"])
     (tab_dir / "tab_latency.tex").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def write_tab_cv_significance(data: dict, tab_dir: Path) -> None:
+    ds_map = data["datasets"]
+    lines = [
+        r"\begin{table*}[t]",
+        r"\centering",
+        r"\caption{5-fold expanding-window temporal CV paired significance tests (fold-stratified paired bootstrap, $n=10{,}000$ resamples): (Panel~A) Hybrid SPW + LTR (Proposed) minus competitive baselines with Holm--Bonferroni-adjusted two-tailed $p_{\mathrm{holm}}$; (Panel~B) head-to-head Hybrid SPW + LTR + Recency (22-dim) minus recency-free Hybrid SPW + LTR and Alkhazi et al.\ (2020) with raw two-tailed $p_{\mathrm{strat}}$.}",
+        r"\label{tab:cv_significance}",
+        r"\renewcommand{\arraystretch}{1.10}",
+        r"\resizebox{\textwidth}{!}{%",
+        r"\begin{tabular}{@{}ll cc cc@{}}",
+        r"\toprule",
+        r"\multicolumn{6}{@{}l}{\textbf{Panel A: Hybrid SPW + LTR (Proposed) Minus Competitive Baselines (Holm--Bonferroni Adjusted)}} \\",
+        r"\midrule",
+        r"\textbf{Repository} & \textbf{Baseline} & $\mathbf{\Delta\mathrm{Top\text{-}1}}$ \textbf{(pp) [95\% CI]} & \textbf{Top-1} $\mathbf{p_{\mathrm{strat}}\,/\,p_{\mathrm{holm}}}$ & $\mathbf{\Delta\mathrm{MRR}}$ \textbf{[95\% CI]} & \textbf{MRR} $\mathbf{p_{\mathrm{strat}}\,/\,p_{\mathrm{holm}}}$ \\",
+        r"\midrule",
+    ]
+    panel_a_models = [
+        ("WSM-SPW", "WSM-SPW"),
+        ("WSM-Uniform", "WSM-Uniform"),
+        ("Popularity", "Most-Frequent-Developer"),
+        ("kNN Voting", "kNN Majority Voting"),
+        ("SVM (Cand.)", "SVM (Candidate Space)"),
+        ("Alkhazi (2020) [TF-IDF Pool]", "Alkhazi et al. (2020) [TF-IDF Pool]"),
+    ]
+    for ds_name in DS_ORDER:
+        cv = ds_map[ds_name]["temporal_cv_5fold"]
+        fscv = cv["fold_stratified_cv_significance"]
+        comps = fscv["comparisons"]
+        pooled_n = fscv["total_N"]
+        n_fmt = f"{pooled_n:,}".replace(",", "{,}")
+        models_here = list(panel_a_models)
+        if "DistilRoBERTa (Cand Space)" in comps:
+            models_here.append(("DistilRoBERTa (Cand. Space)", "DistilRoBERTa (Cand Space)"))
+        n_rows = len(models_here)
+        for idx, (label, mkey) in enumerate(models_here):
+            ds_col = rf"\multirow{{{n_rows}}}{{*}}{{\shortstack[l]{{{ds_name}\\($N={n_fmt}$)}}}}" if idx == 0 else ""
+            dt = comps[mkey]["delta_top1_pp"]
+            dm = comps[mkey]["delta_mrr"]
+            dt_str = f"{dt['observed_diff']:+.2f} [{dt['ci_95_low']:+.2f}, {dt['ci_95_high']:+.2f}]"
+            pt_str = f"{fmt_p(dt['p_value_two_tailed'])} / {fmt_p(dt['p_value_holm_two_tailed'])}"
+            dm_str = f"{dm['observed_diff']:+.4f} [{dm['ci_95_low']:+.4f}, {dm['ci_95_high']:+.4f}]"
+            pm_str = f"{fmt_p(dm['p_value_two_tailed'])} / {fmt_p(dm['p_value_holm_two_tailed'])}"
+            lines.append(f"{ds_col} & {label} & {dt_str} & {pt_str} & {dm_str} & {pm_str} \\\\")
+        lines.append(r"\midrule")
+
+    lines.extend([
+        r"\multicolumn{6}{@{}l}{\textbf{Panel B: Head-to-Head Hybrid SPW + LTR + Recency (22-dim) Comparisons (Raw Two-Tailed $p_{\mathrm{strat}}$)}} \\",
+        r"\midrule",
+        r"\textbf{Repository} & \textbf{Comparator (vs.\ +Recency)} & $\mathbf{\Delta\mathrm{Top\text{-}1}}$ \textbf{(pp) [95\% CI]} & \textbf{Top-1} $\mathbf{p_{\mathrm{strat}}}$ & $\mathbf{\Delta\mathrm{MRR}}$ \textbf{[95\% CI]} & \textbf{MRR} $\mathbf{p_{\mathrm{strat}}}$ \\",
+        r"\midrule",
+    ])
+    panel_b_models = [
+        ("Hybrid SPW + LTR (Recency-Free)", "Hybrid SPW + LTR (Proposed)"),
+        ("Alkhazi et al. (2020) [TF-IDF Pool]", "Alkhazi et al. (2020) [TF-IDF Pool]"),
+        ("Alkhazi et al. (2020) [Hybrid Pool]", "Alkhazi et al. (2020) [Hybrid Pool]"),
+    ]
+    for ds_name in DS_ORDER:
+        cv = ds_map[ds_name]["temporal_cv_5fold"]
+        pooled_n = cv["fold_stratified_cv_significance"]["total_N"]
+        n_fmt = f"{pooled_n:,}".replace(",", "{,}")
+        rec = cv["recency_head_to_head_significance"]["fold_stratified"]
+        for idx, (label, mkey) in enumerate(panel_b_models):
+            ds_col = rf"\multirow{{3}}{{*}}{{\shortstack[l]{{{ds_name}\\($N={n_fmt}$)}}}}" if idx == 0 else ""
+            dt = rec[mkey]["delta_top1_pp"]
+            dm = rec[mkey]["delta_mrr"]
+            dt_str = f"{dt['observed_diff']:+.2f} [{dt['ci_95_low']:+.2f}, {dt['ci_95_high']:+.2f}]"
+            pt_str = fmt_p(dt["p_value_two_tailed"])
+            dm_str = f"{dm['observed_diff']:+.4f} [{dm['ci_95_low']:+.4f}, {dm['ci_95_high']:+.4f}]"
+            pm_str = fmt_p(dm["p_value_two_tailed"])
+            lines.append(f"{ds_col} & {label} & {dt_str} & {pt_str} & {dm_str} & {pm_str} \\\\")
+        lines.append(r"\midrule")
+
+    lines[-1] = r"\bottomrule"
+    lines.extend([r"\end{tabular}%", r"}", r"\end{table*}"])
+    (tab_dir / "tab_cv_significance.tex").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def write_tab_conditional_stage2(data: dict, tab_dir: Path) -> None:
+    ds_map = data["datasets"]
+    lines = [
+        r"\begin{table*}[tb]",
+        r"\centering",
+        r"\caption{Stage-2 Conditional Ranking Fidelity restricted strictly to queries whose true resolver is captured in the Stage-1 candidate pool ($d^* \in C_i$, $K=20$) across both the 200-bug held-out test split and pooled 5-fold expanding-window temporal CV.}",
+        r"\label{tab:conditional_stage2}",
+        r"\renewcommand{\arraystretch}{1.14}",
+        r"\resizebox{\textwidth}{!}{%",
+        r"\begin{tabular}{@{}ll cccccc cccccc@{}}",
+        r"\toprule",
+        r"& & \multicolumn{6}{c}{\textbf{Held-Out Test Split (200 Bugs, $d^*\!\in C_i$)}} & \multicolumn{6}{c}{\textbf{5-Fold Temporal CV Pooled ($d^*\!\in C_i$)}} \\",
+        r"\cmidrule(lr){3-8} \cmidrule(lr){9-14}",
+        r"\textbf{Repository} & \textbf{Model} & \textbf{Captured (R@20)} & \textbf{Top-1} & \textbf{Top-3} & \textbf{Top-5} & \textbf{MRR} & \textbf{Miss (\%)} & \textbf{Captured (R@20)} & \textbf{Top-1} & \textbf{Top-3} & \textbf{Top-5} & \textbf{MRR} & \textbf{Miss (\%)} \\",
+        r"\midrule",
+    ]
+    models = [
+        (r"\textbf{Hybrid SPW + LTR}", "Hybrid SPW + LTR (Proposed)", True),
+        ("Hybrid SPW + LTR + Recency", "Hybrid SPW + LTR + Recency", False),
+    ]
+    for ds_name in DS_ORDER:
+        ss_cond = ds_map[ds_name]["single_split_conditional_stage2"]
+        cv_cond = ds_map[ds_name]["temporal_cv_5fold"]["conditional_stage2"]
+        for idx, (label, mkey, is_bold) in enumerate(models):
+            ds_col = rf"\multirow{{2}}{{*}}{{{ds_name}}}" if idx == 0 else ""
+            s = ss_cond[mkey]
+            c = cv_cond[mkey]["pooled"]
+            s_cap = f"{s['n_captured']}/{s['n_total']} ({s['stage1_recall_pct']:.2f}\\%)"
+            c_cap = f"{c['n_captured']:,}/{c['n_total']:,} ({c['stage1_recall_pct']:.2f}\\%)".replace(",", "{,}")
+            if is_bold:
+                lines.append(
+                    f"{ds_col} & {label} & {s_cap} & \\textbf{{{s['cond_top1']:.2f}}} & \\textbf{{{s['cond_top3']:.2f}}} & "
+                    f"\\textbf{{{s['cond_top5']:.2f}}} & \\textbf{{{s['cond_mrr']:.4f}}} & \\textbf{{{s['cond_top1_miss_rate']:.2f}}} & "
+                    f"{c_cap} & \\textbf{{{c['cond_top1']:.2f}}} & \\textbf{{{c['cond_top3']:.2f}}} & "
+                    f"\\textbf{{{c['cond_top5']:.2f}}} & \\textbf{{{c['cond_mrr']:.4f}}} & \\textbf{{{c['cond_top1_miss_rate']:.2f}}} \\\\"
+                )
+            else:
+                lines.append(
+                    f"{ds_col} & {label} & {s_cap} & {s['cond_top1']:.2f} & {s['cond_top3']:.2f} & "
+                    f"{s['cond_top5']:.2f} & {s['cond_mrr']:.4f} & {s['cond_top1_miss_rate']:.2f} & "
+                    f"{c_cap} & {c['cond_top1']:.2f} & {c['cond_top3']:.2f} & "
+                    f"{c['cond_top5']:.2f} & {c['cond_mrr']:.4f} & {c['cond_top1_miss_rate']:.2f} \\\\"
+                )
+        lines.append(r"\midrule")
+
+    lines[-1] = r"\bottomrule"
+    lines.extend([r"\end{tabular}%", r"}", r"\end{table*}"])
+    (tab_dir / "tab_conditional_stage2.tex").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 def main() -> None:
@@ -755,9 +925,11 @@ def main() -> None:
     write_tab_sensitivity(data, tab_dir)
     write_tab_temporal_cv(data, tab_dir)
     write_tab_temporal_cv_top35(data, tab_dir)
+    write_tab_cv_significance(data, tab_dir)
+    write_tab_conditional_stage2(data, tab_dir)
     write_tab_latency(data, tab_dir)
 
-    print("[DONE] All 5 PDF figures and 8 LaTeX tables generated strictly from results/canonical_results.json.", flush=True)
+    print("[DONE] All 5 PDF figures and 10 LaTeX tables generated strictly from results/canonical_results.json.", flush=True)
 
 
 if __name__ == "__main__":

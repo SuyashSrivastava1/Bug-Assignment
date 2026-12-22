@@ -1,0 +1,64 @@
+\begin{table*}[t]
+\centering
+\caption{5-fold expanding-window temporal CV paired significance tests (fold-stratified paired bootstrap, $n=10{,}000$ resamples): (Panel~A) Hybrid SPW + LTR (Proposed) minus competitive baselines with Holm--Bonferroni-adjusted two-tailed $p_{\mathrm{holm}}$; (Panel~B) head-to-head Hybrid SPW + LTR + Recency (22-dim) minus recency-free Hybrid SPW + LTR and Alkhazi et al.\ (2020) with raw two-tailed $p_{\mathrm{strat}}$.}
+\label{tab:cv_significance}
+\renewcommand{\arraystretch}{1.10}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}ll cc cc@{}}
+\toprule
+\multicolumn{6}{@{}l}{\textbf{Panel A: Hybrid SPW + LTR (Proposed) Minus Competitive Baselines (Holm--Bonferroni Adjusted)}} \\
+\midrule
+\textbf{Repository} & \textbf{Baseline} & $\mathbf{\Delta\mathrm{Top\text{-}1}}$ \textbf{(pp) [95\% CI]} & \textbf{Top-1} $\mathbf{p_{\mathrm{strat}}\,/\,p_{\mathrm{holm}}}$ & $\mathbf{\Delta\mathrm{MRR}}$ \textbf{[95\% CI]} & \textbf{MRR} $\mathbf{p_{\mathrm{strat}}\,/\,p_{\mathrm{holm}}}$ \\
+\midrule
+\multirow{6}{*}{\shortstack[l]{Eclipse IDE\\($N=2{,}390$)}} & WSM-SPW & +21.05 [+19.16, +22.97] & $<0.0001$ / $<0.0001$ & +0.1770 [+0.1644, +0.1900] & $<0.0001$ / $<0.0001$ \\
+ & WSM-Uniform & +21.13 [+19.25, +23.01] & $<0.0001$ / $<0.0001$ & +0.1763 [+0.1638, +0.1891] & $<0.0001$ / $<0.0001$ \\
+ & Popularity & +27.15 [+25.36, +29.00] & $<0.0001$ / $<0.0001$ & +0.2249 [+0.2105, +0.2393] & $<0.0001$ / $<0.0001$ \\
+ & kNN Voting & +11.55 [+9.87, +13.31] & $<0.0001$ / $<0.0001$ & +0.0956 [+0.0846, +0.1070] & $<0.0001$ / $<0.0001$ \\
+ & SVM (Cand.) & +10.00 [+8.20, +11.80] & $<0.0001$ / $<0.0001$ & +0.0890 [+0.0766, +0.1014] & $<0.0001$ / $<0.0001$ \\
+ & Alkhazi (2020) [TF-IDF Pool] & -2.26 [-4.06, -0.42] & 0.0144 / 0.0144 & -0.0215 [-0.0344, -0.0086] & 0.0012 / 0.0012 \\
+\midrule
+\multirow{6}{*}{\shortstack[l]{Mozilla Firefox\\($N=2{,}395$)}} & WSM-SPW & +7.64 [+6.05, +9.23] & $<0.0001$ / $<0.0001$ & +0.0616 [+0.0502, +0.0727] & $<0.0001$ / $<0.0001$ \\
+ & WSM-Uniform & +8.06 [+6.47, +9.65] & $<0.0001$ / $<0.0001$ & +0.0637 [+0.0522, +0.0747] & $<0.0001$ / $<0.0001$ \\
+ & Popularity & +11.98 [+10.27, +13.70] & $<0.0001$ / $<0.0001$ & +0.1372 [+0.1218, +0.1528] & $<0.0001$ / $<0.0001$ \\
+ & kNN Voting & +3.38 [+2.00, +4.76] & $<0.0001$ / $<0.0001$ & +0.0323 [+0.0226, +0.0417] & $<0.0001$ / $<0.0001$ \\
+ & SVM (Cand.) & +6.18 [+4.80, +7.60] & $<0.0001$ / $<0.0001$ & +0.0616 [+0.0513, +0.0718] & $<0.0001$ / $<0.0001$ \\
+ & Alkhazi (2020) [TF-IDF Pool] & -1.84 [-3.30, -0.42] & 0.0124 / 0.0124 & -0.0130 [-0.0243, -0.0022] & 0.0195 / 0.0195 \\
+\midrule
+\multirow{6}{*}{\shortstack[l]{Mozilla Core\\($N=2{,}500$)}} & WSM-SPW & +8.68 [+7.16, +10.24] & $<0.0001$ / $<0.0001$ & +0.0816 [+0.0703, +0.0929] & $<0.0001$ / $<0.0001$ \\
+ & WSM-Uniform & +8.92 [+7.40, +10.48] & $<0.0001$ / $<0.0001$ & +0.0848 [+0.0733, +0.0961] & $<0.0001$ / $<0.0001$ \\
+ & Popularity & +16.48 [+14.76, +18.16] & $<0.0001$ / $<0.0001$ & +0.2199 [+0.2040, +0.2354] & $<0.0001$ / $<0.0001$ \\
+ & kNN Voting & +4.52 [+3.08, +6.00] & $<0.0001$ / $<0.0001$ & +0.0451 [+0.0350, +0.0552] & $<0.0001$ / $<0.0001$ \\
+ & SVM (Cand.) & +3.08 [+1.68, +4.48] & 0.0001 / 0.0001 & +0.0378 [+0.0277, +0.0481] & $<0.0001$ / $<0.0001$ \\
+ & Alkhazi (2020) [TF-IDF Pool] & -3.60 [-5.16, -2.00] & $<0.0001$ / $<0.0001$ & -0.0119 [-0.0239, +0.0005] & 0.0567 / 0.0567 \\
+\midrule
+\multirow{7}{*}{\shortstack[l]{Thunderbird\\($N=725$)}} & WSM-SPW & +6.34 [+3.31, +9.38] & $<0.0001$ / $<0.0001$ & +0.0547 [+0.0348, +0.0749] & $<0.0001$ / $<0.0001$ \\
+ & WSM-Uniform & +6.62 [+3.59, +9.66] & $<0.0001$ / $<0.0001$ & +0.0565 [+0.0367, +0.0767] & $<0.0001$ / $<0.0001$ \\
+ & Popularity & +13.66 [+10.62, +16.69] & $<0.0001$ / $<0.0001$ & +0.1401 [+0.1153, +0.1659] & $<0.0001$ / $<0.0001$ \\
+ & kNN Voting & +4.55 [+1.79, +7.31] & 0.0020 / 0.0057 & +0.0517 [+0.0324, +0.0715] & $<0.0001$ / $<0.0001$ \\
+ & SVM (Cand.) & +4.41 [+1.66, +7.17] & 0.0019 / 0.0057 & +0.0560 [+0.0368, +0.0752] & $<0.0001$ / $<0.0001$ \\
+ & Alkhazi (2020) [TF-IDF Pool] & +0.83 [-2.07, +3.72] & 0.5763 / 0.5763 & +0.0192 [-0.0013, +0.0392] & 0.0654 / 0.0654 \\
+ & DistilRoBERTa (Cand. Space) & +7.17 [+4.14, +10.21] & $<0.0001$ / $<0.0001$ & +0.0750 [+0.0537, +0.0960] & $<0.0001$ / $<0.0001$ \\
+\midrule
+\multicolumn{6}{@{}l}{\textbf{Panel B: Head-to-Head Hybrid SPW + LTR + Recency (22-dim) Comparisons (Raw Two-Tailed $p_{\mathrm{strat}}$)}} \\
+\midrule
+\textbf{Repository} & \textbf{Comparator (vs.\ +Recency)} & $\mathbf{\Delta\mathrm{Top\text{-}1}}$ \textbf{(pp) [95\% CI]} & \textbf{Top-1} $\mathbf{p_{\mathrm{strat}}}$ & $\mathbf{\Delta\mathrm{MRR}}$ \textbf{[95\% CI]} & \textbf{MRR} $\mathbf{p_{\mathrm{strat}}}$ \\
+\midrule
+\multirow{3}{*}{\shortstack[l]{Eclipse IDE\\($N=2{,}390$)}} & Hybrid SPW + LTR (Recency-Free) & -3.05 [-4.77, -1.38] & 0.0006 & -0.0134 [-0.0239, -0.0033] & 0.0112 \\
+ & Alkhazi et al. (2020) [TF-IDF Pool] & -5.31 [-6.99, -3.60] & $<0.0001$ & -0.0349 [-0.0473, -0.0226] & $<0.0001$ \\
+ & Alkhazi et al. (2020) [Hybrid Pool] & -5.44 [-7.03, -3.85] & $<0.0001$ & -0.0397 [-0.0491, -0.0304] & $<0.0001$ \\
+\midrule
+\multirow{3}{*}{\shortstack[l]{Mozilla Firefox\\($N=2{,}395$)}} & Hybrid SPW + LTR (Recency-Free) & +0.71 [-0.54, +1.92] & 0.2657 & +0.0175 [+0.0091, +0.0259] & $<0.0001$ \\
+ & Alkhazi et al. (2020) [TF-IDF Pool] & -1.13 [-2.46, +0.17] & 0.0963 & +0.0045 [-0.0059, +0.0148] & 0.3947 \\
+ & Alkhazi et al. (2020) [Hybrid Pool] & -2.46 [-3.76, -1.21] & 0.0002 & -0.0137 [-0.0215, -0.0061] & 0.0007 \\
+\midrule
+\multirow{3}{*}{\shortstack[l]{Mozilla Core\\($N=2{,}500$)}} & Hybrid SPW + LTR (Recency-Free) & +3.96 [+2.68, +5.20] & $<0.0001$ & +0.0388 [+0.0308, +0.0468] & $<0.0001$ \\
+ & Alkhazi et al. (2020) [TF-IDF Pool] & +0.36 [-1.12, +1.84] & 0.6363 & +0.0270 [+0.0150, +0.0389] & $<0.0001$ \\
+ & Alkhazi et al. (2020) [Hybrid Pool] & -2.16 [-3.44, -0.84] & 0.0007 & -0.0124 [-0.0202, -0.0046] & 0.0012 \\
+\midrule
+\multirow{3}{*}{\shortstack[l]{Thunderbird\\($N=725$)}} & Hybrid SPW + LTR (Recency-Free) & +0.00 [-2.07, +2.07] & 1.0000 & +0.0019 [-0.0110, +0.0147] & 0.7842 \\
+ & Alkhazi et al. (2020) [TF-IDF Pool] & +0.83 [-1.93, +3.45] & 0.5442 & +0.0210 [+0.0021, +0.0398] & 0.0286 \\
+ & Alkhazi et al. (2020) [Hybrid Pool] & -0.55 [-3.03, +1.93] & 0.6627 & +0.0004 [-0.0144, +0.0148] & 0.9571 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}

@@ -1,11 +1,13 @@
 \begin{table*}[tb]
 \centering
-\caption{Per-stage single-query CPU inference latency breakdown at $K=20$ (\texttt{batch\_size=1}, Intel Core Ultra 5 125U, CPU-only), reported as Mean / p95 (ms).}
+\caption{Hardware-verified single-query CPU inference latency (\texttt{batch\_size=1}, Intel Core Ultra 5 125U, CPU-only), reported as Mean / p95 (ms): (Panel~A) 7-stage breakdown and baseline model comparison at $K=20$; (Panel~B) end-to-end Hybrid SPW + LTR latency across $K \in \{5, 10, 15, 20, 25, 30\}$.}
 \label{tab:latency_breakdown}
 \renewcommand{\arraystretch}{1.12}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}l cccc@{}}
 \toprule
+\multicolumn{5}{@{}l}{\textbf{Panel A: Per-Stage Breakdown \& Baseline Comparison at $K=20$ (Mean / p95 ms)}} \\
+\midrule
 \textbf{Pipeline Stage / Model} & \textbf{Eclipse IDE} & \textbf{Mozilla Firefox} & \textbf{Mozilla Core} & \textbf{Thunderbird} \\
 \midrule
 SBERT Bug Encoding & 18.89 / 22.79 & 17.86 / 21.67 & 23.58 / 31.23 & 17.85 / 22.42 \\
@@ -15,9 +17,22 @@ Sparse Index Search + Top-$K$ & 4.91 / 5.59 & 4.95 / 5.71 & 32.73 / 42.92 & 2.14
 SPW Prototype Scoring & 0.90 / 1.07 & 0.84 / 1.06 & 0.99 / 1.59 & 0.73 / 0.87 \\
 Candidate \& Feature Construction & 0.73 / 0.95 & 0.80 / 1.09 & 1.04 / 1.80 & 0.70 / 0.92 \\
 XGBRanker Prediction & 1.28 / 1.54 & 1.20 / 1.54 & 1.36 / 2.13 & 1.26 / 1.58 \\
+Similarity Search Subtotal (Dense + Sparse) & 37.42 / 42.98 & 35.06 / 41.20 & 210.38 / 244.25 & 12.18 / 14.50 \\
 \midrule
 \textbf{Total End-to-End (Hybrid SPW + LTR)} & \textbf{60.23 / 68.14} & \textbf{56.70 / 65.77} & \textbf{238.56 / 274.91} & \textbf{33.66 / 38.52} \\
 Hybrid SPW + LTR + Recency ($K=20$) & 56.96 / 61.60 & 70.32 / 81.88 & 236.56 / 274.50 & 32.92 / 38.33 \\
+WSM-SPW ($K=20$) & 61.87 / 78.36 & 78.18 / 105.65 & 249.19 / 335.52 & 65.96 / 112.18 \\
+Alkhazi et al.\ (2020) ($K=20$) & 6.59 / 8.41 & 9.12 / 10.88 & 41.62 / 50.35 & 4.35 / 5.22 \\
+Fine-Tuned DistilRoBERTa (Single Forward Pass) & 27.88 / 38.27 & 28.26 / 44.37 & 62.69 / 97.71 & 33.13 / 54.68 \\
+\midrule
+\multicolumn{5}{@{}l}{\textbf{Panel B: End-to-End Hybrid SPW + LTR CPU Latency Across Candidate Pool Size $K$ (Mean / p95 ms)}} \\
+\midrule
+$K = 5$ & 74.49 / 84.85 & 55.89 / 64.51 & 202.65 / 242.63 & 37.20 / 46.09 \\
+$K = 10$ & 69.45 / 82.78 & 57.48 / 66.23 & 186.15 / 252.07 & 33.97 / 40.62 \\
+$K = 15$ & 55.12 / 64.14 & 56.55 / 65.55 & 206.08 / 256.67 & 34.57 / 41.24 \\
+\textbf{K = 20 (Default)} & \textbf{60.23 / 68.14} & \textbf{56.70 / 65.77} & \textbf{238.56 / 274.91} & \textbf{33.66 / 38.52} \\
+$K = 25$ & 59.79 / 68.09 & 58.84 / 70.14 & 206.80 / 292.33 & 34.38 / 40.40 \\
+$K = 30$ & 52.60 / 58.81 & 64.39 / 73.31 & 211.51 / 255.22 & 36.70 / 46.24 \\
 \bottomrule
 \end{tabular}%
 }

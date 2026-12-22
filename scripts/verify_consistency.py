@@ -72,8 +72,9 @@ def main() -> None:
         # Standalone GitHub clone mode: verify canonical JSON, tables, and figures
         for tname in [
             "tab_main_results.tex", "tab_baselines.tex", "tab_temporal_cv.tex",
-            "tab_temporal_cv_top35.tex", "tab_ablation.tex", "tab_sensitivity.tex",
-            "tab_shap.tex", "tab_latency.tex",
+            "tab_temporal_cv_top35.tex", "tab_cv_significance.tex",
+            "tab_conditional_stage2.tex", "tab_ablation.tex",
+            "tab_sensitivity.tex", "tab_shap.tex", "tab_latency.tex",
         ]:
             tp = BASE / "tables" / tname
             check(tp.exists() and tp.stat().st_size > 0, f"tables/{tname} exists and is non-empty")
@@ -221,7 +222,22 @@ def main() -> None:
         check(tok not in docx_xml, f"No raw LaTeX token '{tok}' in Response_to_Reviewers.docx XML")
     for name, content in [("Response_to_Reviewers.docx", resp_docx_txt), ("Response_to_Reviewers.pdf", resp_pdf_txt)]:
         check("Table 14" in content, f"Has 'Table 14' in {name}")
+        check("Table 16" in content, f"Has 'Table 16' in {name}")
+        check("Table 17" in content, f"Has 'Table 17' in {name}")
         check("Section V-G and Table 13" not in content and "exceptions in Table 13" not in content, f"No stale 'Table 13' CV ref in {name}")
+    for name, content in [("Main_Manuscript.pdf", main_pdf_txt), ("Highlighted_Manuscript.pdf", hl_pdf_txt)]:
+        check("TABLE 16" in content.upper(), f"Has 'TABLE 16' in {name}")
+        check("TABLE 17" in content.upper(), f"Has 'TABLE 17' in {name}")
+
+    # 6b. Automated decimal-parity gate: every decimal in author responses must exist verbatim in main.tex or tables/*.tex
+    all_main_sources = main_tex + "\n" + "\n".join(
+        p.read_text(encoding="utf-8") for p in sorted((FR / "tables").glob("*.tex"))
+    )
+    skip_dec = {"3.13", "2.13", "2.1", "10.0", "10.1", "91.6144", "3.13.7", "2.13.0", "10.0.26300"}
+    for name, author_txt in [("Response_to_Reviewers.docx", resp_docx_author), ("Response_to_Reviewers.pdf", resp_pdf_author)]:
+        decs = sorted(set(re.findall(r"\b\d+\.\d+\b", author_txt)) - skip_dec)
+        missing_decs = [d for d in decs if d not in all_main_sources]
+        check(len(missing_decs) == 0, f"Decimal-parity gate for {name}: 0 unmapped decimals (missing: {missing_decs})")
     tb_tex = (FR / "tables" / "tab_baselines.tex").read_text(encoding="utf-8")
     tcv_tex = (FR / "tables" / "tab_temporal_cv.tex").read_text(encoding="utf-8")
     check(tb_tex.count(r"\uparrow") >= 20 and tb_tex.count(r"\downarrow") >= 2, "tab_baselines.tex has uparrow & downarrow")
@@ -262,7 +278,12 @@ def main() -> None:
             for child in obj:
                 yield from _iter_lines(child)
 
-    prose_pages = {2, 3, 5, 7, 8, 9, 11, 13, 14, 23, 24}
+    # Dynamically detect prose pages in Highlighted_Manuscript.pdf (exclude page 1, full-page table*/figure* float pages, and final bio page)
+    n_hl_pages = len(hl_pages)
+    prose_pages = {
+        pno for pno in range(2, n_hl_pages)
+        if not any(m in re.sub(r"\s+", "", hl_pages[pno - 1].upper()) for m in ("TABLE4", "TABLE6", "TABLE7", "TABLE9", "TABLE10", "TABLE11", "TABLE12", "TABLE14", "TABLE15", "TABLE16", "TABLE17", "FIG.1.", "FIGURE4", "FIGURE5"))
+    }
     over_right = []
     cross_col = []
     for pno, layout in enumerate(extract_pages(str(FR / "Highlighted_Manuscript.pdf")), 1):
