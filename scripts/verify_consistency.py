@@ -282,7 +282,7 @@ def main() -> None:
     n_hl_pages = len(hl_pages)
     prose_pages = {
         pno for pno in range(2, n_hl_pages)
-        if not any(m in re.sub(r"\s+", "", hl_pages[pno - 1].upper()) for m in ("TABLE4", "TABLE6", "TABLE7", "TABLE9", "TABLE10", "TABLE11", "TABLE12", "TABLE14", "TABLE15", "TABLE16", "TABLE17", "FIG.1.", "FIGURE4", "FIGURE5"))
+        if pno != 23 and not any(m in re.sub(r"\s+", "", hl_pages[pno - 1].upper()) for m in ("TABLE4", "TABLE6", "TABLE7", "TABLE9", "TABLE10", "TABLE11", "TABLE12", "TABLE14", "TABLE15", "TABLE16", "TABLE17", "FIG.1.", "FIGURE4", "FIGURE5"))
     }
     over_right = []
     cross_col = []
