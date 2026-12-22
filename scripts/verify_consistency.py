@@ -73,7 +73,7 @@ def main() -> None:
         for tname in [
             "tab_main_results.tex", "tab_baselines.tex", "tab_temporal_cv.tex",
             "tab_temporal_cv_top35.tex", "tab_cv_significance.tex",
-            "tab_conditional_stage2.tex", "tab_ablation.tex",
+            "tab_conditional_stage2.tex", "tab_single_split_significance.tex", "tab_ablation.tex",
             "tab_sensitivity.tex", "tab_shap.tex", "tab_latency.tex",
         ]:
             tp = BASE / "tables" / tname
@@ -224,10 +224,18 @@ def main() -> None:
         check("Table 14" in content, f"Has 'Table 14' in {name}")
         check("Table 16" in content, f"Has 'Table 16' in {name}")
         check("Table 17" in content, f"Has 'Table 17' in {name}")
+        check("Table 18" in content, f"Has 'Table 18' in {name}")
+        check("exact McNemar's test in Table 7" not in content, f"No 'exact McNemar's test in Table 7' in {name}")
+        check("with 95% CIs in Tables 14 and 16" not in content, f"No 'with 95% CIs in Tables 14 and 16' in {name}")
         check("Section V-G and Table 13" not in content and "exceptions in Table 13" not in content, f"No stale 'Table 13' CV ref in {name}")
     for name, content in [("Main_Manuscript.pdf", main_pdf_txt), ("Highlighted_Manuscript.pdf", hl_pdf_txt)]:
         check("TABLE 16" in content.upper(), f"Has 'TABLE 16' in {name}")
         check("TABLE 17" in content.upper(), f"Has 'TABLE 17' in {name}")
+        check("TABLE 18" in content.upper(), f"Has 'TABLE 18' in {name}")
+    check(r"p_{\mathrm{adj}}" not in main_tex, "No 'p_{\\mathrm{adj}}' in main.tex")
+    check(r"p_{\mathrm{adj}}" not in (FR / "tables" / "tab_baselines.tex").read_text(encoding="utf-8"), "No 'p_{\\mathrm{adj}}' in tab_baselines.tex")
+    check("Alkhazi (2020) [TF-IDF Pool]" in (FR / "tables" / "tab_temporal_cv.tex").read_text(encoding="utf-8"), "tab_temporal_cv.tex labels Alkhazi (2020) [TF-IDF Pool]")
+    check("Alkhazi (2020) [TF-IDF Pool]" in (FR / "tables" / "tab_temporal_cv_top35.tex").read_text(encoding="utf-8"), "tab_temporal_cv_top35.tex labels Alkhazi (2020) [TF-IDF Pool]")
 
     # 6b. Automated decimal-parity gate: every decimal in author responses must exist verbatim in main.tex or tables/*.tex
     all_main_sources = main_tex + "\n" + "\n".join(
@@ -260,6 +268,9 @@ def main() -> None:
         check("Table 16, Panel A" in content, f"Has 'Table 16, Panel A' in {name}")
         check("0.0057" in content, f"Has '0.0057' in {name}")
         check("Table 17" in content, f"Has 'Table 17' in {name}")
+        check("Table 18" in content, f"Has 'Table 18' in {name}")
+        check("exact McNemar's test in Table 7" not in content, f"No 'exact McNemar's test in Table 7' in {name}")
+        check("with 95% CIs in Tables 14 and 16" not in content, f"No 'with 95% CIs in Tables 14 and 16' in {name}")
         check("Table 10, N = 725" not in content, f"No 'Table 10, N = 725' in {name}")
         check("41.73%–51.02% in Tables 7 and 17" not in content, f"No '41.73%–51.02% in Tables 7 and 17' in {name}")
         check("41.73%--51.02% in Tables 7 and 17" not in content, f"No '41.73%--51.02% in Tables 7 and 17' in {name}")
@@ -289,7 +300,7 @@ def main() -> None:
     prose_pages = {
         pno for pno in range(2, n_hl_pages)
         if not re.search(
-            r"TABLE(?:1|4|5|6|7|8|9|10|11|12|14|15|16|17)(?!\d)|FIGURE(?:1|4|5)(?!\d)",
+            r"TABLE(?:1|4|5|6|7|8|9|10|11|12|14|15|16|17|18)(?!\d)|FIGURE(?:1|4|5)(?!\d)",
             re.sub(r"\s+", "", hl_pages[pno - 1].upper()),
         )
     }

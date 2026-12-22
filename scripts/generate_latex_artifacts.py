@@ -343,7 +343,7 @@ def write_tab_baselines(data: dict, tab_dir: Path) -> None:
     lines = [
         r"\begin{table*}[t]",
         r"\centering",
-        r"\caption{Comprehensive baseline comparison on identical 200-bug chronological test splits across all four repositories. Holm--Bonferroni-adjusted two-tailed paired bootstrap MRR significance markers ($^{*}p_{\mathrm{adj}}<0.05$, $^{\dagger}p_{\mathrm{adj}}<0.01$) compare Hybrid SPW + LTR vs.\ each baseline: $\uparrow$ denotes Hybrid SPW + LTR significantly outperforms the baseline; $\downarrow$ denotes the baseline significantly outperforms Hybrid SPW + LTR. Bottom rows report Stage-2 Conditional Ranking metrics ($d^* \in C_i$).}",
+        r"\caption{Comprehensive baseline comparison on identical 200-bug chronological test splits across all four repositories. Holm--Bonferroni-adjusted two-tailed paired bootstrap MRR significance markers ($^{*}p_{\mathrm{holm}}<0.05$, $^{\dagger}p_{\mathrm{holm}}<0.01$; full 95\% CIs and exact McNemar's test in Table~\ref{tab:single_split_sig}) compare Hybrid SPW + LTR vs.\ each baseline: $\uparrow$ denotes Hybrid SPW + LTR significantly outperforms the baseline; $\downarrow$ denotes the baseline significantly outperforms Hybrid SPW + LTR. Bottom rows report Stage-2 Conditional Ranking metrics ($d^* \in C_i$).}",
         r"\label{tab:baselines}",
         r"\renewcommand{\arraystretch}{1.12}",
         r"\resizebox{\textwidth}{!}{%",
@@ -595,7 +595,7 @@ def write_tab_temporal_cv(data: dict, tab_dir: Path) -> None:
         ("Popularity", "Most-Frequent-Developer", False),
         ("kNN Voting", "kNN Majority Voting", False),
         ("SVM (Cand.)", "SVM (Candidate Space)", False),
-        ("Alkhazi (2020)", "Alkhazi et al. (2020) [TF-IDF Pool]", False),
+        ("Alkhazi (2020) [TF-IDF Pool]", "Alkhazi et al. (2020) [TF-IDF Pool]", False),
     ]
     for ds_name in DS_ORDER:
         cv = ds_map[ds_name]["temporal_cv_5fold"]
@@ -660,7 +660,7 @@ def write_tab_temporal_cv_top35(data: dict, tab_dir: Path) -> None:
         ("Popularity", "Most-Frequent-Developer", False),
         ("kNN Voting", "kNN Majority Voting", False),
         ("SVM (Cand.)", "SVM (Candidate Space)", False),
-        ("Alkhazi (2020)", "Alkhazi et al. (2020) [TF-IDF Pool]", False),
+        ("Alkhazi (2020) [TF-IDF Pool]", "Alkhazi et al. (2020) [TF-IDF Pool]", False),
     ]
     for ds_name in DS_ORDER:
         cv = ds_map[ds_name]["temporal_cv_5fold"]
@@ -905,6 +905,57 @@ def write_tab_conditional_stage2(data: dict, tab_dir: Path) -> None:
     (tab_dir / "tab_conditional_stage2.tex").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
+def write_tab_single_split_significance(data: dict, tab_dir: Path) -> None:
+    ds_map = data["datasets"]
+    lines = [
+        r"\begin{table*}[t]",
+        r"\centering",
+        r"\caption{200-bug held-out chronological single-split paired significance tests across all four repositories: Hybrid SPW + LTR (Proposed) minus each comparator using paired bootstrap ($n=10{,}000$ resamples) with 95\% CIs, raw two-tailed $p_{\mathrm{boot}}$, Holm--Bonferroni-adjusted two-tailed $p_{\mathrm{holm}}$ across the 10 baseline comparisons per repository (raw $p_{\mathrm{boot}}$ for the +Recency extension), and exact two-tailed McNemar's Top-1 test $p_{\mathrm{McN}}$ with discordant counts ($n_{10}$: LTR only correct; $n_{01}$: comparator only correct).}",
+        r"\label{tab:single_split_sig}",
+        r"\renewcommand{\arraystretch}{1.04}",
+        r"\resizebox{\textwidth}{!}{%",
+        r"\begin{tabular}{@{}ll ccc cc@{}}",
+        r"\toprule",
+        r"\textbf{Repository} & \textbf{Comparator (vs.\ LTR)} & $\mathbf{\Delta\mathrm{Top\text{-}1}}$ \textbf{(pp) [95\% CI]} & \textbf{Top-1} $\mathbf{p_{\mathrm{boot}}\,/\,p_{\mathrm{holm}}}$ & \textbf{Exact McNemar} $\mathbf{p_{\mathrm{McN}}}\;(\mathbf{n_{10}/n_{01}})$ & $\mathbf{\Delta\mathrm{MRR}}$ \textbf{[95\% CI]} & \textbf{MRR} $\mathbf{p_{\mathrm{boot}}\,/\,p_{\mathrm{holm}}}$ \\",
+        r"\midrule",
+    ]
+    comparators = [
+        ("WSM-SPW", "WSM-SPW"),
+        ("WSM-Uniform", "WSM-Uniform"),
+        ("Popularity", "Most-Frequent-Developer"),
+        ("kNN Voting", "kNN Majority Voting"),
+        ("SVM (Cand.)", "SVM (Candidate Space)"),
+        ("SVM (Full Pool)", "SVM (Full Pool)"),
+        ("Alkhazi (2020) [TF-IDF Pool]", "Alkhazi et al. (2020) [TF-IDF Pool]"),
+        ("Alkhazi (2020) [Hybrid Pool]", "Alkhazi et al. (2020) [Hybrid Pool]"),
+        ("DistilRoBERTa (Full Pool)", "DistilRoBERTa (Dipongkor 2023, Full Pool)"),
+        ("DistilRoBERTa (Cand. Space)", "DistilRoBERTa (Dipongkor 2023, Cand Space)"),
+        ("Hybrid SPW + LTR + Recency", "Hybrid SPW + LTR + Recency"),
+    ]
+    for ds_name in DS_ORDER:
+        ss = ds_map[ds_name]["single_split_significance"]
+        n_rows = len(comparators)
+        for idx, (label, mkey) in enumerate(comparators):
+            ds_col = rf"\multirow{{{n_rows}}}{{*}}{{\shortstack[l]{{{ds_name}\\($N=200$)}}}}" if idx == 0 else ""
+            entry = ss[mkey]
+            dt = entry["paired_bootstrap"]["delta_top1_pp"]
+            dm = entry["paired_bootstrap"]["delta_mrr"]
+            mc = entry["mcnemar"]
+            dt_str = f"{dt['observed_diff']:+.2f} [{dt['ci_95_low']:+.2f}, {dt['ci_95_high']:+.2f}]"
+            pt_holm = dt.get("p_value_holm_two_tailed")
+            pt_str = f"{fmt_p(dt['p_value_two_tailed'])} / {fmt_p(pt_holm)}" if pt_holm is not None else f"{fmt_p(dt['p_value_two_tailed'])} / ---"
+            mc_str = f"{fmt_p(mc['p_value_exact'])} ({mc['n10_proposed_only']}/{mc['n01_baseline_only']})"
+            dm_str = f"{dm['observed_diff']:+.4f} [{dm['ci_95_low']:+.4f}, {dm['ci_95_high']:+.4f}]"
+            pm_holm = dm.get("p_value_holm_two_tailed")
+            pm_str = f"{fmt_p(dm['p_value_two_tailed'])} / {fmt_p(pm_holm)}" if pm_holm is not None else f"{fmt_p(dm['p_value_two_tailed'])} / ---"
+            lines.append(f"{ds_col} & {label} & {dt_str} & {pt_str} & {mc_str} & {dm_str} & {pm_str} \\\\")
+        lines.append(r"\midrule")
+
+    lines[-1] = r"\bottomrule"
+    lines.extend([r"\end{tabular}%", r"}", r"\end{table*}"])
+    (tab_dir / "tab_single_split_significance.tex").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
 def main() -> None:
     canon_path = Path("results") / "canonical_results.json"
     with open(canon_path, "r", encoding="utf-8") as f:
@@ -927,9 +978,10 @@ def main() -> None:
     write_tab_temporal_cv_top35(data, tab_dir)
     write_tab_cv_significance(data, tab_dir)
     write_tab_conditional_stage2(data, tab_dir)
+    write_tab_single_split_significance(data, tab_dir)
     write_tab_latency(data, tab_dir)
 
-    print("[DONE] All 5 PDF figures and 10 LaTeX tables generated strictly from results/canonical_results.json.", flush=True)
+    print("[DONE] All 5 PDF figures and 11 LaTeX tables generated strictly from results/canonical_results.json.", flush=True)
 
 
 if __name__ == "__main__":
