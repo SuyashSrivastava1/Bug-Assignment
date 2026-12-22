@@ -257,6 +257,12 @@ def main() -> None:
     for name, content in [("Response_to_Reviewers.docx", resp_docx_txt), ("Response_to_Reviewers.pdf", resp_pdf_txt)]:
         check("Figure 6" in content, f"Has 'Figure 6' in {name}")
         check("Figures 4 and 5" in content, f"Has 'Figures 4 and 5' in {name}")
+        check("Table 16, Panel A" in content, f"Has 'Table 16, Panel A' in {name}")
+        check("0.0057" in content, f"Has '0.0057' in {name}")
+        check("Table 17" in content, f"Has 'Table 17' in {name}")
+        check("Table 10, N = 725" not in content, f"No 'Table 10, N = 725' in {name}")
+        check("41.73%–51.02% in Tables 7 and 17" not in content, f"No '41.73%–51.02% in Tables 7 and 17' in {name}")
+        check("41.73%--51.02% in Tables 7 and 17" not in content, f"No '41.73%--51.02% in Tables 7 and 17' in {name}")
 
     for name, content in [("Main_Manuscript.pdf", main_pdf_txt), ("Highlighted_Manuscript.pdf", hl_pdf_txt)]:
         check("Tbird-" not in content, f"No 'Tbird-' in {name}")
@@ -264,7 +270,7 @@ def main() -> None:
         p19 = (main_pages[-1] if name == "Main_Manuscript.pdf" else hl_pages[-1]).upper()
         i_suy = p19.find("SUYASH")
         i_mut = p19.find("MUTHUKUMARAN")
-        check(i_suy != -1 and i_mut != -1 and i_suy < i_mut, f"{name} Page 19 bio order: Suyash ({i_suy}) before Muthukumaran ({i_mut})")
+        check(i_suy != -1 and i_mut != -1 and i_suy < i_mut, f"{name} Final page bio order: Suyash ({i_suy}) before Muthukumaran ({i_mut})")
 
 
     # 7. pdfminer bounding-box overflow gate on Highlighted_Manuscript.pdf
@@ -282,7 +288,10 @@ def main() -> None:
     n_hl_pages = len(hl_pages)
     prose_pages = {
         pno for pno in range(2, n_hl_pages)
-        if pno != 23 and not any(m in re.sub(r"\s+", "", hl_pages[pno - 1].upper()) for m in ("TABLE4", "TABLE6", "TABLE7", "TABLE9", "TABLE10", "TABLE11", "TABLE12", "TABLE14", "TABLE15", "TABLE16", "TABLE17", "FIG.1.", "FIGURE4", "FIGURE5"))
+        if not re.search(
+            r"TABLE(?:1|4|5|6|7|8|9|10|11|12|14|15|16|17)(?!\d)|FIGURE(?:1|4|5)(?!\d)",
+            re.sub(r"\s+", "", hl_pages[pno - 1].upper()),
+        )
     }
     over_right = []
     cross_col = []
