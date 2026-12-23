@@ -187,8 +187,8 @@
             </div>
             <div class="feature-card glass-panel">
                 <div class="feature-icon"><i class="fas fa-filter"></i></div>
-                <h3>3. Hard Filtering</h3>
-                <p>Extracts developers who fixed the similar bugs, filtering out those on leave or with >95% current workload.</p>
+                <h3>3. Candidate Pool Extraction</h3>
+                <p>Extracts the unique human developers who resolved the top-K similar historical bugs, using neutral offline defaults (<code>SR=1.0</code>, <code>WL=0</code>) on static Bugzilla archives.</p>
             </div>
             <div class="feature-card glass-panel">
                 <div class="feature-icon"><i class="fas fa-table"></i></div>
@@ -208,21 +208,21 @@
         <div class="perf-container glass-panel">
             <div class="perf-text">
                 <h2>Evaluation Results</h2>
-                <p>Rigorous testing on 2,000 hold-out Eclipse bugs showed that the Learning-to-Rank architecture definitively outperformed heuristic baselines.</p>
+                <p>Chronological hold-out testing on four audited Bugzilla repositories (200-bug test split per project, e.g., Eclipse IDE below) shows that the Hybrid SPW + LTR architecture outperforms WSM baselines.</p>
                 <ul class="perf-stats">
-                    <li><i class="fas fa-arrow-up text-success"></i> <strong>Top-1 Accuracy:</strong> 26.00%</li>
-                    <li><i class="fas fa-arrow-up text-success"></i> <strong>Top-5 Accuracy:</strong> 74.85%</li>
-                    <li><i class="fas fa-arrow-up text-success"></i> <strong>MRR:</strong> 0.4437</li>
+                    <li><i class="fas fa-arrow-up text-success"></i> <strong>Eclipse Top-1 Accuracy:</strong> 23.50% (Thunderbird: 37.00%)</li>
+                    <li><i class="fas fa-arrow-up text-success"></i> <strong>Eclipse Top-5 Accuracy:</strong> 46.50% (Thunderbird: 57.50%)</li>
+                    <li><i class="fas fa-arrow-up text-success"></i> <strong>Eclipse MRR:</strong> 0.3339 (Thunderbird: 0.4607)</li>
                 </ul>
             </div>
             <div class="perf-chart">
                 <div class="stat-counter">
-                    <div class="counter-val" data-target="10000">0</div>
-                    <div class="counter-lbl">Historical Bugs Indexed</div>
+                    <div class="counter-val" data-target="9562">0</div>
+                    <div class="counter-lbl">Clean Eclipse Bugs Indexed</div>
                 </div>
                 <div class="stat-counter">
-                    <div class="counter-val" data-target="209">0</div>
-                    <div class="counter-lbl">Developers</div>
+                    <div class="counter-val" data-target="187">0</div>
+                    <div class="counter-lbl">Human Developers (Eclipse)</div>
                 </div>
                 <div class="stat-counter">
                     <div class="counter-val" data-target="19">0</div>

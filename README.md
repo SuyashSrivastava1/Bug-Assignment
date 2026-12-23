@@ -78,9 +78,9 @@ All metrics below are taken verbatim from [`results/canonical_results.json`](res
 
 | Model | Eclipse IDE (Top-1 / MRR) | Mozilla Firefox (Top-1 / MRR) | Mozilla Core (Top-1 / MRR) | Thunderbird (Top-1 / MRR) |
 | :--- | :---: | :---: | :---: | :---: |
-| **Hybrid SPW + LTR (Proposed)** | **24.00% / 0.3362** | **31.50% / 0.4261** | **28.00% / 0.3630** | **37.00% / 0.4607** |
+| **Hybrid SPW + LTR (Proposed)** | **23.50% / 0.3339** | **31.50% / 0.4261** | **28.00% / 0.3630** | **37.00% / 0.4607** |
 | Hybrid SPW + LTR + Recency (22-dim) | 25.00% / 0.3441 | 36.00% / 0.4627 | 34.00% / 0.4130 | 34.00% / 0.4513 |
-| Stage-2 Cond. (Hybrid SPW + LTR, $d^* \in C_i$) | 48.98% / 0.6860 | 50.00% / 0.6763 | 52.34% / 0.6786 | 58.27% / 0.7255 |
+| Stage-2 Cond. (Hybrid SPW + LTR, $d^* \in C_i$) | 47.96% / 0.6815 | 50.00% / 0.6763 | 52.34% / 0.6786 | 58.27% / 0.7255 |
 | WSM-SPW | 5.00% / 0.1846 | 18.00% / 0.2971 | 16.00% / 0.2831 | 24.50% / 0.3788 |
 | kNN Majority Voting | 18.50% / 0.2661 | 24.50% / 0.3648 | 23.00% / 0.3365 | 25.00% / 0.3594 |
 | SVM (Candidate Space) | 21.00% / 0.2848 | 23.50% / 0.3562 | 26.50% / 0.3430 | 23.50% / 0.3375 |
@@ -105,7 +105,7 @@ All metrics below are taken verbatim from [`results/canonical_results.json`](res
 - **Consistent Gains Over Neural & Classical Baselines**: `Hybrid SPW + LTR` outperforms `WSM-SPW`, `kNN Majority Voting`, `SVM (Candidate Space)`, and `DistilRoBERTa (Candidate Space)` across all four repositories on the 200-bug single splits and in 5-fold temporal CV (with DistilRoBERTa evaluated in 5-fold CV on Thunderbird).
 - **Comparison with Alkhazi et al. (2020)**: `Hybrid SPW + LTR` achieves the highest Top-1 and MRR on **Thunderbird** (`37.00% / 0.4607` single-split; `24.14% / 0.3386` 5-fold CV) and higher Top-3/Top-5 on **Mozilla Firefox** (`51.50% / 58.00%` vs. `50.00% / 56.50%`), while Alkhazi et al. (2020) leads in Top-1 on Eclipse IDE, Mozilla Firefox, and Mozilla Core due to strong recency and activity-frequency weighting in TF-IDF candidate pools.
 - **SPW Ablation & Controls**: Adding the 6-dimensional SPW feature block yields a statistically significant improvement on the largest repository, **Mozilla Core** (`+0.0041` MRR, `p_strat = 0.0124`, `p_holm = 0.0372` in 5-fold CV; `0.3083` vs. `0.3042` w/o SPW and `0.3032` PCA-6), while remaining statistically neutral against 13-dim, PCA-6, and RandProj-6 controls on the smaller repositories.
-- **CPU-Only Inference Latency (`K = 20`)**: End-to-end mean latency per bug is `33.66 ms` (Thunderbird), `56.70 ms` (Mozilla Firefox), `60.23 ms` (Eclipse IDE), and `238.56 ms` (Mozilla Core).
+- **CPU-Only Inference Latency (`K = 20`)**: End-to-end mean latency per bug is `33.66 ms` (Thunderbird), `56.70 ms` (Mozilla Firefox), `56.04 ms` (Eclipse IDE), and `238.56 ms` (Mozilla Core).
 
 ---
 

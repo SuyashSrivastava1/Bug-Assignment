@@ -410,7 +410,7 @@ class BugAssigner:
         exp = float(cut)
 
         closed_ts = self._dev_closed_ts_sorted[dev.id]
-        c_closed = int(np.searchsorted(closed_ts, query_ts, side="right"))
+        c_closed = int(np.searchsorted(closed_ts, query_ts, side="left"))
         if c_closed > 0:
             ft = float(self._dev_closed_ft_cumsum[dev.id][c_closed] / c_closed)
         else:

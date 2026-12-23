@@ -10,11 +10,11 @@
 \midrule
 \textbf{Repository} & \textbf{SPW Prototype ($j$)} & \textbf{Candidate Feature ($k$)} & $\mathbf{\Phi_{j,k}}$ & \textbf{Null Max} & \textbf{Real/Null} & \textbf{Cand--Cand Max} & \textbf{Cat.\ D / Cat.\ B Main} \\
 \midrule
-\multirow{5}{*}{Eclipse IDE} & $R_{\mathrm{exp}}$ & Component Match ($CM_d$) & \textbf{0.01313} & 0.01016 & 1.29$\times$ & 0.06757 & 0.0588 / 1.9877 \\
- & $R_{\mathrm{workload}}$ & Component Match ($CM_d$) & 0.00642 & & & & \\
- & $R_{\mathrm{succ}}$ & Component Match ($CM_d$) & 0.00483 & & & & \\
- & $R_{\mathrm{knn}}$ & Component Match ($CM_d$) & 0.00474 & & & & \\
- & $R_{\mathrm{exp}}$ & Max Cosine Sim.\ ($S_{\max}$) & 0.00471 & & & & \\
+\multirow{5}{*}{Eclipse IDE} & $R_{\mathrm{exp}}$ & Component Match ($CM_d$) & \textbf{0.01079} & 0.01016 & 1.06$\times$ & 0.06230 & 0.0574 / 1.9706 \\
+ & $R_{\mathrm{succ}}$ & Component Match ($CM_d$) & 0.00663 & & & & \\
+ & $R_{\mathrm{workload}}$ & Component Match ($CM_d$) & 0.00617 & & & & \\
+ & $R_{\mathrm{knn}}$ & Component Match ($CM_d$) & 0.00480 & & & & \\
+ & $R_{\mathrm{workload}}$ & KNN Affinity ($A_d$) & 0.00417 & & & & \\
 \midrule
 \multirow{5}{*}{Mozilla Firefox} & $R_{\mathrm{knn}}$ & Max Cosine Sim.\ ($S_{\max}$) & \textbf{0.00863} & 0.00741 & 1.16$\times$ & 0.05730 & 0.0591 / 1.5112 \\
  & $R_{\mathrm{knn}}$ & KNN Affinity ($A_d$) & 0.00533 & & & & \\
@@ -38,7 +38,7 @@
 \midrule
 \textbf{Repository} & \textbf{Real Top-5 Mean} & \textbf{Null Top-5 Mean} & \textbf{Top-5 Ratio} & \textbf{Null Test MRR} & \textbf{Cat.\ A Main} & \textbf{Cat.\ B Main} & \textbf{Cat.\ C / Cat.\ D Main} \\
 \midrule
-Eclipse IDE & 0.00677 & 0.00636 & 1.06$\times$ & 0.3392 & 0.9024 & 1.9877 & 0.0078 / 0.0588 \\
+Eclipse IDE & 0.00651 & 0.00636 & 1.02$\times$ & 0.3392 & 0.8988 & 1.9706 & 0.0101 / 0.0574 \\
 Mozilla Firefox & 0.00523 & 0.00431 & 1.21$\times$ & 0.4318 & 1.0660 & 1.5112 & 0.0228 / 0.0591 \\
 Mozilla Core & 0.00422 & 0.00139 & 3.03$\times$ & 0.3561 & 0.8296 & 1.5839 & 0.0079 / 0.0504 \\
 Thunderbird & 0.01127 & 0.00821 & 1.37$\times$ & 0.4563 & 1.3955 & 1.2324 & 0.0267 / 0.1599 \\

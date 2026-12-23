@@ -1261,12 +1261,40 @@ def run_dataset_canonical(key: str, args) -> dict:
             "val_ltr": _strip_eval_lists(mv_ltr),
         }
 
+    smooth_val_sweep = {}
+    for sm in SMOOTHING_VALUES:
+        mv_sm_wsm, _, _, _ = evaluate_assigner_exact(
+            assigner_sub, val_bugs, val_dense_s1, val_sparse_s1, resolutions,
+            k=20, alpha=0.5, use_ltr=False, smoothing=sm,
+        )
+        mv_sm_ltr, _, _, _ = evaluate_assigner_exact(
+            assigner_sub, val_bugs, val_dense_s1, val_sparse_s1, resolutions,
+            k=20, alpha=0.5, use_ltr=True, ltr_model_override=trainer_val.model,
+        )
+        smooth_val_sweep[f"{sm:.2f}"] = {"val_wsm_spw": _strip_eval_lists(mv_sm_wsm), "val_ltr": _strip_eval_lists(mv_sm_ltr)}
+
+    em_val_sweep = {}
+    for em in EXACT_MATCH_VALUES:
+        mv_em_wsm, _, _, _ = evaluate_assigner_exact(
+            assigner_sub, val_bugs, val_dense_s1, val_sparse_s1, resolutions,
+            k=20, alpha=0.5, use_ltr=False, exact_match=em,
+        )
+        mv_em_ltr, _, _, _ = evaluate_assigner_exact(
+            assigner_sub, val_bugs, val_dense_s1, val_sparse_s1, resolutions,
+            k=20, alpha=0.5, use_ltr=True, ltr_model_override=trainer_val.model,
+        )
+        em_val_sweep[f"{em:.2f}"] = {"val_wsm_spw": _strip_eval_lists(mv_em_wsm), "val_ltr": _strip_eval_lists(mv_em_ltr)}
+
     hyper_section = {
         "k": k_sweep,
         "k_validation_sweep": k_val_sweep,
         "smoothing": smooth_sweep,
+        "smoothing_validation_sweep": smooth_val_sweep,
         "exact_match": em_sweep,
+        "exact_match_validation_sweep": em_val_sweep,
         "alpha_validation_sweep": alpha_val_sweep,
+        "posthoc_test_diagnostics": ["k", "smoothing", "exact_match"],
+        "validation_only_sweeps": ["k_validation_sweep", "alpha_validation_sweep", "smoothing_validation_sweep", "exact_match_validation_sweep"],
         "workload_cutoff_omitted": True,
         "workload_cutoff_reason": "Workload WL_d is 0.0 for all Bugzilla archive developers (0% activation).",
     }

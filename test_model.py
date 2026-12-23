@@ -485,6 +485,29 @@ else:
 
 
 # ===========================================================================
+# Strict Temporal Boundary Regression Test (closed_at == query_ts excluded)
+# ===========================================================================
+section("Temporal Boundary Regression Test (Strict t(h) < t(B_new))")
+from src.models.bug import Bug as _TBug
+from src.models.developer import Developer as _TDev
+from src.models.assigner import BugAssigner as _TAssigner
+
+_t_hist = [
+    _TBug(id=1, description="null pointer crash in editor save", severity="critical", module="UI", created_at=1000.0, closed_at=1500.0, fix_time_hours=10.0),
+    _TBug(id=2, description="null pointer crash in editor open", severity="critical", module="UI", created_at=1200.0, closed_at=2000.0, fix_time_hours=90.0),
+]
+_t_dev = _TDev(id=1, name="alice", experience=2, fix_time=50.0, success_rate=100.0, workload=0.0, domain_skill=60.0)
+_t_assigner = _TAssigner(alpha=0.5)
+_t_assigner.fit(_t_hist, [_t_dev], {1: 1, 2: 1})
+_t_query = _TBug(id=3, description="null pointer crash in editor close", severity="critical", module="UI", created_at=2000.0)
+_, _, _ft_at_boundary, _, _ = _t_assigner._get_temporal_stats(_t_dev, _t_query, bug_idx=None)
+test(
+    "Equal-timestamp closed_at == query_ts excluded from fix_time",
+    abs(_ft_at_boundary - 10.0) < 1e-6,
+    f"Expected 10.0h (strictly < 2000.0), got {_ft_at_boundary}h",
+)
+
+# ===========================================================================
 # Summary
 # ===========================================================================
 
