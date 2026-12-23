@@ -1,0 +1,356 @@
+# Automated Verification Report (Access-2026-58588)
+
+- **Run timestamp (UTC):** `2026-12-23T18:29:42Z`
+- **Git commit SHA:** `1bac3ba91fc577c2d6128497c1e20d8a7f9aae80`
+- **Environment:** `Windows-11-10.0.26300-SP0`, `Python 3.13.7`
+- **Command:** `python scripts/verify_consistency.py --public-clone-only --report-path final_revised_submission/Public_Clone_Verification_Report.md`
+- **Execution mode:** Public repository clone simulation (Group A + tracked Group B only; local untracked LaTeX sources & private response files excluded)
+- **Verification scope:** Artifact-parity checks (JSON vs. LaTeX tables/figures/PDFs/README) and Python model source-import checks (`BugAssigner`, `LTRDataBuilder`, `AlkhaziLTRBaseline`, `TransformerBugClassifier`).
+- **Full experiment execution:** **Not executed** by this script (run `scripts/run_all_experiments.py` separately for computational reproduction).
+- **Submission dir (`--submission-dir`):** `C:\Users\Suyas\AppData\Local\Temp\bug_assignment_clean_clone\final_revised_submission`
+- **Local source dir (`--source-dir`):** `None`
+- **Response DOCX:** `None`
+- **Response PDF:** `None`
+- **Total checks:** 335
+- **Passed:** 332
+- **Failed:** 0
+- **Skipped:** 3
+
+## Skipped Checks (Unavailable Inputs)
+- [SKIP] [Group C] Local LaTeX source directory not found (None) — skipped main.tex, references.bib, main.bbl, and build log checks
+- [SKIP] [Group D] Missing Response_to_Reviewers.docx (None) — skipped DOCX structure, XML-leak, and decimal-parity checks
+- [SKIP] [Group D] Missing Response_to_Reviewers.pdf (None) — skipped response PDF checks
+
+## Passed Checks
+- [PASS] [Group A] tables/tab_main_results.tex exists and is non-empty
+- [PASS] [Group A] tables/tab_baselines.tex exists and is non-empty
+- [PASS] [Group A] tables/tab_temporal_cv.tex exists and is non-empty
+- [PASS] [Group A] tables/tab_temporal_cv_top35.tex exists and is non-empty
+- [PASS] [Group A] tables/tab_cv_significance.tex exists and is non-empty
+- [PASS] [Group A] tables/tab_conditional_stage2.tex exists and is non-empty
+- [PASS] [Group A] tables/tab_single_split_significance.tex exists and is non-empty
+- [PASS] [Group A] tables/tab_ablation.tex exists and is non-empty
+- [PASS] [Group A] tables/tab_sensitivity.tex exists and is non-empty
+- [PASS] [Group A] tables/tab_shap.tex exists and is non-empty
+- [PASS] [Group A] tables/tab_latency.tex exists and is non-empty
+- [PASS] [Group A] figures/dataset_characteristics.pdf exists and is non-empty
+- [PASS] [Group A] figures/dev_long_tail.pdf exists and is non-empty
+- [PASS] [Group A] figures/perf_grouped_bar.pdf exists and is non-empty
+- [PASS] [Group A] figures/proto_similarity_heatmap.pdf exists and is non-empty
+- [PASS] [Group A] figures/stage1_recall_curve.pdf exists and is non-empty
+- [PASS] [Group A] tables/*.tex: 0 occurrences of '-0.0000'
+- [PASS] [Group A] tables/tab_baselines.tex has uparrow & downarrow
+- [PASS] [Group A] tables/tab_temporal_cv.tex has uparrow & downarrow
+- [PASS] [Group A] tables/tab_baselines.tex uses p_holm (no p_adj)
+- [PASS] [Group A] tables/tab_temporal_cv.tex labels Alkhazi (2020) [TF-IDF Pool]
+- [PASS] [Group A] tables/tab_temporal_cv_top35.tex labels Alkhazi (2020) [TF-IDF Pool]
+- [PASS] [Group A] tables/tab_temporal_cv.tex uses DistilRoBERTa (Cand. Space)
+- [PASS] [Group A] tables/tab_temporal_cv_top35.tex uses DistilRoBERTa (Cand. Space)
+- [PASS] [Group A] tables/tab_single_split_significance.tex contains TF-IDF + Cosine (Val-Selected)
+- [PASS] [Group A] tables/tab_single_split_significance.tex contains BM25 Sparse Retrieval (Val-Selected)
+- [PASS] [Group A] tables/tab_single_split_significance.tex contains SBERT + Cosine (Val-Selected)
+- [PASS] [Group A] Eclipse IDE: 13 Holm-Bonferroni baselines in canonical_results.json
+- [PASS] [Group A] Eclipse IDE: TF-IDF + Cosine in single_split_significance
+- [PASS] [Group A] Eclipse IDE: BM25 in single_split_significance
+- [PASS] [Group A] Eclipse IDE: SBERT + Cosine in single_split_significance
+- [PASS] [Group A] tab_main_results.tex matches Eclipse IDE LTR (23.50 / 0.3339)
+- [PASS] [Group A] tab_baselines.tex matches Eclipse IDE WSM/Alkhazi/+Recency
+- [PASS] [Group A] tab_ablation.tex matches Eclipse IDE Weighted SPW MRR (0.4751)
+- [PASS] [Group A] tab_shap.tex matches Eclipse IDE max SPW interaction (0.01079)
+- [PASS] [Group A] tab_sensitivity.tex matches Eclipse IDE val K=20 Recall (56.50)
+- [PASS] [Group A] tab_latency.tex matches Eclipse IDE K=20 mean latency (56.04)
+- [PASS] [Group A] tab_temporal_cv.tex matches Eclipse IDE CV LTR & +Recency
+- [PASS] [Group A] tab_temporal_cv_top35.tex matches Eclipse IDE CV Top-3/Top-5
+- [PASS] [Group A] tab_conditional_stage2.tex matches Eclipse IDE Cond Top-1/MRR
+- [PASS] [Group A] Mozilla Firefox: 13 Holm-Bonferroni baselines in canonical_results.json
+- [PASS] [Group A] Mozilla Firefox: TF-IDF + Cosine in single_split_significance
+- [PASS] [Group A] Mozilla Firefox: BM25 in single_split_significance
+- [PASS] [Group A] Mozilla Firefox: SBERT + Cosine in single_split_significance
+- [PASS] [Group A] tab_main_results.tex matches Mozilla Firefox LTR (31.50 / 0.4261)
+- [PASS] [Group A] tab_baselines.tex matches Mozilla Firefox WSM/Alkhazi/+Recency
+- [PASS] [Group A] tab_ablation.tex matches Mozilla Firefox Weighted SPW MRR (0.2555)
+- [PASS] [Group A] tab_shap.tex matches Mozilla Firefox max SPW interaction (0.00863)
+- [PASS] [Group A] tab_sensitivity.tex matches Mozilla Firefox val K=20 Recall (54.50)
+- [PASS] [Group A] tab_latency.tex matches Mozilla Firefox K=20 mean latency (56.70)
+- [PASS] [Group A] tab_temporal_cv.tex matches Mozilla Firefox CV LTR & +Recency
+- [PASS] [Group A] tab_temporal_cv_top35.tex matches Mozilla Firefox CV Top-3/Top-5
+- [PASS] [Group A] tab_conditional_stage2.tex matches Mozilla Firefox Cond Top-1/MRR
+- [PASS] [Group A] Mozilla Core: 13 Holm-Bonferroni baselines in canonical_results.json
+- [PASS] [Group A] Mozilla Core: TF-IDF + Cosine in single_split_significance
+- [PASS] [Group A] Mozilla Core: BM25 in single_split_significance
+- [PASS] [Group A] Mozilla Core: SBERT + Cosine in single_split_significance
+- [PASS] [Group A] tab_main_results.tex matches Mozilla Core LTR (27.50 / 0.3606)
+- [PASS] [Group A] tab_baselines.tex matches Mozilla Core WSM/Alkhazi/+Recency
+- [PASS] [Group A] tab_ablation.tex matches Mozilla Core Weighted SPW MRR (0.3051)
+- [PASS] [Group A] tab_shap.tex matches Mozilla Core max SPW interaction (0.01055)
+- [PASS] [Group A] tab_sensitivity.tex matches Mozilla Core val K=20 Recall (52.50)
+- [PASS] [Group A] tab_latency.tex matches Mozilla Core K=20 mean latency (168.88)
+- [PASS] [Group A] tab_temporal_cv.tex matches Mozilla Core CV LTR & +Recency
+- [PASS] [Group A] tab_temporal_cv_top35.tex matches Mozilla Core CV Top-3/Top-5
+- [PASS] [Group A] tab_conditional_stage2.tex matches Mozilla Core Cond Top-1/MRR
+- [PASS] [Group A] Thunderbird: 13 Holm-Bonferroni baselines in canonical_results.json
+- [PASS] [Group A] Thunderbird: TF-IDF + Cosine in single_split_significance
+- [PASS] [Group A] Thunderbird: BM25 in single_split_significance
+- [PASS] [Group A] Thunderbird: SBERT + Cosine in single_split_significance
+- [PASS] [Group A] tab_main_results.tex matches Thunderbird LTR (37.00 / 0.4607)
+- [PASS] [Group A] tab_baselines.tex matches Thunderbird WSM/Alkhazi/+Recency
+- [PASS] [Group A] tab_ablation.tex matches Thunderbird Weighted SPW MRR (0.3412)
+- [PASS] [Group A] tab_shap.tex matches Thunderbird max SPW interaction (0.01654)
+- [PASS] [Group A] tab_sensitivity.tex matches Thunderbird val K=20 Recall (52.50)
+- [PASS] [Group A] tab_latency.tex matches Thunderbird K=20 mean latency (33.66)
+- [PASS] [Group A] tab_temporal_cv.tex matches Thunderbird CV LTR & +Recency
+- [PASS] [Group A] tab_temporal_cv_top35.tex matches Thunderbird CV Top-3/Top-5
+- [PASS] [Group A] tab_conditional_stage2.tex matches Thunderbird Cond Top-1/MRR
+- [PASS] [Group A] website/static/index.html: no obsolete leave/>95% workload filter claims
+- [PASS] [Group A] website/static/index.html: no stale Eclipse 26.00%/0.4437 benchmark claims
+- [PASS] [Group A] README.md matches Eclipse IDE LTR (23.50% / 0.3339)
+- [PASS] [Group A] README.md matches Mozilla Firefox LTR (31.50% / 0.4261)
+- [PASS] [Group A] README.md matches Mozilla Core LTR (27.50% / 0.3606)
+- [PASS] [Group A] README.md matches Thunderbird LTR (37.00% / 0.4607)
+- [PASS] [Group A] Zero stale response_letter* files in workspace
+- [PASS] [Group A] src/models/assigner.py exists and is non-empty
+- [PASS] [Group A] Import src.models.assigner.BugAssigner succeeded
+- [PASS] [Group A] src/models/ltr_data_builder.py exists and is non-empty
+- [PASS] [Group A] Import src.models.ltr_data_builder.LTRDataBuilder succeeded
+- [PASS] [Group A] src/models/alkhazi_ltr.py exists and is non-empty
+- [PASS] [Group A] Import src.models.alkhazi_ltr.AlkhaziLTRBaseline succeeded
+- [PASS] [Group A] src/models/transformer_classifier.py exists and is non-empty
+- [PASS] [Group A] Import src.models.transformer_classifier.TransformerBugClassifier succeeded
+- [PASS] [Group B] No forbidden '0.3221' in final_revised_submission/Main_Manuscript.pdf
+- [PASS] [Group B] No forbidden 'VOLUME 11, 2023' in final_revised_submission/Main_Manuscript.pdf
+- [PASS] [Group B] No forbidden 'O(1)' in final_revised_submission/Main_Manuscript.pdf
+- [PASS] [Group B] No forbidden 'language-agnostic' in final_revised_submission/Main_Manuscript.pdf
+- [PASS] [Group B] No forbidden 'generalises across repositories without retraining' in final_revised_submission/Main_Manuscript.pdf
+- [PASS] [Group B] No forbidden 'bottlenecking the sprint' in final_revised_submission/Main_Manuscript.pdf
+- [PASS] [Group B] No forbidden 'rigorous mathematical and empirical proof' in final_revised_submission/Main_Manuscript.pdf
+- [PASS] [Group B] No forbidden 'Fallonek' in final_revised_submission/Main_Manuscript.pdf
+- [PASS] [Group B] No forbidden 'dynamicallyatdibute' in final_revised_submission/Main_Manuscript.pdf
+- [PASS] [Group B] No forbidden 'Ram()' in final_revised_submission/Main_Manuscript.pdf
+- [PASS] [Group B] No forbidden 'Hipikat' in final_revised_submission/Main_Manuscript.pdf
+- [PASS] [Group B] No 'sharethe' in final_revised_submission/Main_Manuscript.pdf
+- [PASS] [Group B] No 'Weupdated' in final_revised_submission/Main_Manuscript.pdf
+- [PASS] [Group B] No 'Wepackaged' in final_revised_submission/Main_Manuscript.pdf
+- [PASS] [Group B] No 'begin{keywords}' in final_revised_submission/Main_Manuscript.pdf
+- [PASS] [Group B] No 'Distil RoBERTa' in final_revised_submission/Main_Manuscript.pdf
+- [PASS] [Group B] No 'Distil ROBERTa' in final_revised_submission/Main_Manuscript.pdf
+- [PASS] [Group B] No 'XG Boost' in final_revised_submission/Main_Manuscript.pdf
+- [PASS] [Group B] No 'SVM (Cand).' in final_revised_submission/Main_Manuscript.pdf
+- [PASS] [Group B] No 'eduaccounts' in final_revised_submission/Main_Manuscript.pdf
+- [PASS] [Group B] No '*. bugs' in final_revised_submission/Main_Manuscript.pdf
+- [PASS] [Group B] No 'virtual. bugs' in final_revised_submission/Main_Manuscript.pdf
+- [PASS] [Group B] No 'R_{\mathrm{work}' in final_revised_submission/Main_Manuscript.pdf
+- [PASS] [Group B] No 'R_{\mathrm{wor' in final_revised_submission/Main_Manuscript.pdf
+- [PASS] [Group B] No 'HRleave' in final_revised_submission/Main_Manuscript.pdf
+- [PASS] [Group B] No 'LTR PCA-6' in final_revised_submission/Main_Manuscript.pdf
+- [PASS] [Group B] No 'anonymous_review_artifact.zip' in final_revised_submission/Main_Manuscript.pdf
+- [PASS] [Group B] No 'https://github.com/ Assignment' in final_revised_submission/Main_Manuscript.pdf
+- [PASS] [Group B] No 'PASTE_YOUR' in final_revised_submission/Main_Manuscript.pdf
+- [PASS] [Group B] No 'ANONYMOUS_REPO_URL' in final_revised_submission/Main_Manuscript.pdf
+- [PASS] [Group B] No '32.4--129.6' in final_revised_submission/Main_Manuscript.pdf
+- [PASS] [Group B] No '32.4-129.6' in final_revised_submission/Main_Manuscript.pdf
+- [PASS] [Group B] No '23.8--44.2' in final_revised_submission/Main_Manuscript.pdf
+- [PASS] [Group B] No '23.8-44.2' in final_revised_submission/Main_Manuscript.pdf
+- [PASS] [Group B] No '14.5--78' in final_revised_submission/Main_Manuscript.pdf
+- [PASS] [Group B] No '14.5-78' in final_revised_submission/Main_Manuscript.pdf
+- [PASS] [Group B] No '3,373 unique human developers' in final_revised_submission/Main_Manuscript.pdf
+- [PASS] [Group B] No '2022--2026' in final_revised_submission/Main_Manuscript.pdf
+- [PASS] [Group B] No '2022-2026' in final_revised_submission/Main_Manuscript.pdf
+- [PASS] [Group B] No '2022–2026' in final_revised_submission/Main_Manuscript.pdf
+- [PASS] [Group B] No '-0.0000' in final_revised_submission/Main_Manuscript.pdf
+- [PASS] [Group B] final_revised_submission/Main_Manuscript.pdf: 0 '??' unresolved refs
+- [PASS] [Group B] final_revised_submission/Main_Manuscript.pdf: 0 invalid 10.5555/ pseudo-DOIs
+- [PASS] [Group B] Has live GitHub URL in final_revised_submission/Main_Manuscript.pdf
+- [PASS] [Group B] final_revised_submission/Main_Manuscript.pdf INDEX TERMS exact match
+- [PASS] [Group B] final_revised_submission/Main_Manuscript.pdf contains Eclipse IDE metric 23.50
+- [PASS] [Group B] final_revised_submission/Main_Manuscript.pdf contains Eclipse IDE metric 0.3339
+- [PASS] [Group B] final_revised_submission/Main_Manuscript.pdf contains Eclipse IDE metric 0.3441
+- [PASS] [Group B] final_revised_submission/Main_Manuscript.pdf contains Eclipse IDE metric 5.00
+- [PASS] [Group B] final_revised_submission/Main_Manuscript.pdf contains Eclipse IDE metric 30.50
+- [PASS] [Group B] final_revised_submission/Main_Manuscript.pdf contains Eclipse IDE metric 37.78
+- [PASS] [Group B] final_revised_submission/Main_Manuscript.pdf contains Eclipse IDE metric 57.24
+- [PASS] [Group B] final_revised_submission/Main_Manuscript.pdf contains Eclipse IDE metric 63.39
+- [PASS] [Group B] final_revised_submission/Main_Manuscript.pdf contains Eclipse IDE metric 0.4687
+- [PASS] [Group B] final_revised_submission/Main_Manuscript.pdf contains Eclipse IDE metric 0.4751
+- [PASS] [Group B] final_revised_submission/Main_Manuscript.pdf contains Eclipse IDE metric 47.96
+- [PASS] [Group B] final_revised_submission/Main_Manuscript.pdf contains Eclipse IDE metric 0.6815
+- [PASS] [Group B] final_revised_submission/Main_Manuscript.pdf contains Eclipse IDE metric 56.50
+- [PASS] [Group B] final_revised_submission/Main_Manuscript.pdf contains Eclipse IDE metric 56.04
+- [PASS] [Group B] final_revised_submission/Main_Manuscript.pdf contains Eclipse IDE metric 0.01079
+- [PASS] [Group B] final_revised_submission/Main_Manuscript.pdf contains Mozilla Firefox metric 31.50
+- [PASS] [Group B] final_revised_submission/Main_Manuscript.pdf contains Mozilla Firefox metric 0.4261
+- [PASS] [Group B] final_revised_submission/Main_Manuscript.pdf contains Mozilla Firefox metric 0.4627
+- [PASS] [Group B] final_revised_submission/Main_Manuscript.pdf contains Mozilla Firefox metric 18.00
+- [PASS] [Group B] final_revised_submission/Main_Manuscript.pdf contains Mozilla Firefox metric 36.00
+- [PASS] [Group B] final_revised_submission/Main_Manuscript.pdf contains Mozilla Firefox metric 17.58
+- [PASS] [Group B] final_revised_submission/Main_Manuscript.pdf contains Mozilla Firefox metric 29.85
+- [PASS] [Group B] final_revised_submission/Main_Manuscript.pdf contains Mozilla Firefox metric 35.12
+- [PASS] [Group B] final_revised_submission/Main_Manuscript.pdf contains Mozilla Firefox metric 0.2689
+- [PASS] [Group B] final_revised_submission/Main_Manuscript.pdf contains Mozilla Firefox metric 0.2555
+- [PASS] [Group B] final_revised_submission/Main_Manuscript.pdf contains Mozilla Firefox metric 50.00
+- [PASS] [Group B] final_revised_submission/Main_Manuscript.pdf contains Mozilla Firefox metric 0.6763
+- [PASS] [Group B] final_revised_submission/Main_Manuscript.pdf contains Mozilla Firefox metric 54.50
+- [PASS] [Group B] final_revised_submission/Main_Manuscript.pdf contains Mozilla Firefox metric 56.70
+- [PASS] [Group B] final_revised_submission/Main_Manuscript.pdf contains Mozilla Firefox metric 0.00863
+- [PASS] [Group B] final_revised_submission/Main_Manuscript.pdf contains Mozilla Core metric 27.50
+- [PASS] [Group B] final_revised_submission/Main_Manuscript.pdf contains Mozilla Core metric 0.3606
+- [PASS] [Group B] final_revised_submission/Main_Manuscript.pdf contains Mozilla Core metric 0.4164
+- [PASS] [Group B] final_revised_submission/Main_Manuscript.pdf contains Mozilla Core metric 16.00
+- [PASS] [Group B] final_revised_submission/Main_Manuscript.pdf contains Mozilla Core metric 36.00
+- [PASS] [Group B] final_revised_submission/Main_Manuscript.pdf contains Mozilla Core metric 21.28
+- [PASS] [Group B] final_revised_submission/Main_Manuscript.pdf contains Mozilla Core metric 36.92
+- [PASS] [Group B] final_revised_submission/Main_Manuscript.pdf contains Mozilla Core metric 43.24
+- [PASS] [Group B] final_revised_submission/Main_Manuscript.pdf contains Mozilla Core metric 0.3440
+- [PASS] [Group B] final_revised_submission/Main_Manuscript.pdf contains Mozilla Core metric 0.3051
+- [PASS] [Group B] final_revised_submission/Main_Manuscript.pdf contains Mozilla Core metric 51.40
+- [PASS] [Group B] final_revised_submission/Main_Manuscript.pdf contains Mozilla Core metric 0.6740
+- [PASS] [Group B] final_revised_submission/Main_Manuscript.pdf contains Mozilla Core metric 52.50
+- [PASS] [Group B] final_revised_submission/Main_Manuscript.pdf contains Mozilla Core metric 168.88
+- [PASS] [Group B] final_revised_submission/Main_Manuscript.pdf contains Mozilla Core metric 0.01055
+- [PASS] [Group B] final_revised_submission/Main_Manuscript.pdf contains Thunderbird metric 37.00
+- [PASS] [Group B] final_revised_submission/Main_Manuscript.pdf contains Thunderbird metric 0.4607
+- [PASS] [Group B] final_revised_submission/Main_Manuscript.pdf contains Thunderbird metric 0.4513
+- [PASS] [Group B] final_revised_submission/Main_Manuscript.pdf contains Thunderbird metric 24.50
+- [PASS] [Group B] final_revised_submission/Main_Manuscript.pdf contains Thunderbird metric 31.50
+- [PASS] [Group B] final_revised_submission/Main_Manuscript.pdf contains Thunderbird metric 24.14
+- [PASS] [Group B] final_revised_submission/Main_Manuscript.pdf contains Thunderbird metric 41.38
+- [PASS] [Group B] final_revised_submission/Main_Manuscript.pdf contains Thunderbird metric 46.21
+- [PASS] [Group B] final_revised_submission/Main_Manuscript.pdf contains Thunderbird metric 0.3405
+- [PASS] [Group B] final_revised_submission/Main_Manuscript.pdf contains Thunderbird metric 0.3412
+- [PASS] [Group B] final_revised_submission/Main_Manuscript.pdf contains Thunderbird metric 58.27
+- [PASS] [Group B] final_revised_submission/Main_Manuscript.pdf contains Thunderbird metric 0.7255
+- [PASS] [Group B] final_revised_submission/Main_Manuscript.pdf contains Thunderbird metric 52.50
+- [PASS] [Group B] final_revised_submission/Main_Manuscript.pdf contains Thunderbird metric 33.66
+- [PASS] [Group B] final_revised_submission/Main_Manuscript.pdf contains Thunderbird metric 0.01654
+- [PASS] [Group B] final_revised_submission/Main_Manuscript.pdf References contain >=48 DOI strings (found 48; see DOI_Registry_Audit.csv for live resolution)
+- [PASS] [Group B] final_revised_submission/Main_Manuscript.pdf Ref. [49] prints pp. 438-440
+- [PASS] [Group B] final_revised_submission/Main_Manuscript.pdf visibly renders ↑ and ↓ glyphs
+- [PASS] [Group B] No 'semantically orthogonal' in final_revised_submission/Main_Manuscript.pdf
+- [PASS] [Group B] Has TreeSHAP caveat in final_revised_submission/Main_Manuscript.pdf
+- [PASS] [Group B] Has Section I scale-dependent SPW framing in final_revised_submission/Main_Manuscript.pdf
+- [PASS] [Group B] Has '58.27%' in final_revised_submission/Main_Manuscript.pdf
+- [PASS] [Group B] final_revised_submission/Main_Manuscript.pdf mentions script run_all_experiments.py
+- [PASS] [Group B] final_revised_submission/Main_Manuscript.pdf mentions script generate_latex_artifacts.py
+- [PASS] [Group B] final_revised_submission/Main_Manuscript.pdf mentions script verify_consistency.py
+- [PASS] [Group B] final_revised_submission/Main_Manuscript.pdf mentions script parse_msr2013.py
+- [PASS] [Group B] final_revised_submission/Main_Manuscript.pdf mentions script base.py
+- [PASS] [Group B] final_revised_submission/Main_Manuscript.pdf mentions script assigner.py
+- [PASS] [Group B] final_revised_submission/Main_Manuscript.pdf Final page bio order: Suyash before Muthukumaran
+- [PASS] [Group B] No forbidden '0.3221' in final_revised_submission/Highlighted_Manuscript.pdf
+- [PASS] [Group B] No forbidden 'VOLUME 11, 2023' in final_revised_submission/Highlighted_Manuscript.pdf
+- [PASS] [Group B] No forbidden 'O(1)' in final_revised_submission/Highlighted_Manuscript.pdf
+- [PASS] [Group B] No forbidden 'language-agnostic' in final_revised_submission/Highlighted_Manuscript.pdf
+- [PASS] [Group B] No forbidden 'generalises across repositories without retraining' in final_revised_submission/Highlighted_Manuscript.pdf
+- [PASS] [Group B] No forbidden 'bottlenecking the sprint' in final_revised_submission/Highlighted_Manuscript.pdf
+- [PASS] [Group B] No forbidden 'rigorous mathematical and empirical proof' in final_revised_submission/Highlighted_Manuscript.pdf
+- [PASS] [Group B] No forbidden 'Fallonek' in final_revised_submission/Highlighted_Manuscript.pdf
+- [PASS] [Group B] No forbidden 'dynamicallyatdibute' in final_revised_submission/Highlighted_Manuscript.pdf
+- [PASS] [Group B] No forbidden 'Ram()' in final_revised_submission/Highlighted_Manuscript.pdf
+- [PASS] [Group B] No forbidden 'Hipikat' in final_revised_submission/Highlighted_Manuscript.pdf
+- [PASS] [Group B] No 'sharethe' in final_revised_submission/Highlighted_Manuscript.pdf
+- [PASS] [Group B] No 'Weupdated' in final_revised_submission/Highlighted_Manuscript.pdf
+- [PASS] [Group B] No 'Wepackaged' in final_revised_submission/Highlighted_Manuscript.pdf
+- [PASS] [Group B] No 'begin{keywords}' in final_revised_submission/Highlighted_Manuscript.pdf
+- [PASS] [Group B] No 'Distil RoBERTa' in final_revised_submission/Highlighted_Manuscript.pdf
+- [PASS] [Group B] No 'Distil ROBERTa' in final_revised_submission/Highlighted_Manuscript.pdf
+- [PASS] [Group B] No 'XG Boost' in final_revised_submission/Highlighted_Manuscript.pdf
+- [PASS] [Group B] No 'SVM (Cand).' in final_revised_submission/Highlighted_Manuscript.pdf
+- [PASS] [Group B] No 'eduaccounts' in final_revised_submission/Highlighted_Manuscript.pdf
+- [PASS] [Group B] No '*. bugs' in final_revised_submission/Highlighted_Manuscript.pdf
+- [PASS] [Group B] No 'virtual. bugs' in final_revised_submission/Highlighted_Manuscript.pdf
+- [PASS] [Group B] No 'R_{\mathrm{work}' in final_revised_submission/Highlighted_Manuscript.pdf
+- [PASS] [Group B] No 'R_{\mathrm{wor' in final_revised_submission/Highlighted_Manuscript.pdf
+- [PASS] [Group B] No 'HRleave' in final_revised_submission/Highlighted_Manuscript.pdf
+- [PASS] [Group B] No 'LTR PCA-6' in final_revised_submission/Highlighted_Manuscript.pdf
+- [PASS] [Group B] No 'anonymous_review_artifact.zip' in final_revised_submission/Highlighted_Manuscript.pdf
+- [PASS] [Group B] No 'https://github.com/ Assignment' in final_revised_submission/Highlighted_Manuscript.pdf
+- [PASS] [Group B] No 'PASTE_YOUR' in final_revised_submission/Highlighted_Manuscript.pdf
+- [PASS] [Group B] No 'ANONYMOUS_REPO_URL' in final_revised_submission/Highlighted_Manuscript.pdf
+- [PASS] [Group B] No '32.4--129.6' in final_revised_submission/Highlighted_Manuscript.pdf
+- [PASS] [Group B] No '32.4-129.6' in final_revised_submission/Highlighted_Manuscript.pdf
+- [PASS] [Group B] No '23.8--44.2' in final_revised_submission/Highlighted_Manuscript.pdf
+- [PASS] [Group B] No '23.8-44.2' in final_revised_submission/Highlighted_Manuscript.pdf
+- [PASS] [Group B] No '14.5--78' in final_revised_submission/Highlighted_Manuscript.pdf
+- [PASS] [Group B] No '14.5-78' in final_revised_submission/Highlighted_Manuscript.pdf
+- [PASS] [Group B] No '3,373 unique human developers' in final_revised_submission/Highlighted_Manuscript.pdf
+- [PASS] [Group B] No '2022--2026' in final_revised_submission/Highlighted_Manuscript.pdf
+- [PASS] [Group B] No '2022-2026' in final_revised_submission/Highlighted_Manuscript.pdf
+- [PASS] [Group B] No '2022–2026' in final_revised_submission/Highlighted_Manuscript.pdf
+- [PASS] [Group B] No '-0.0000' in final_revised_submission/Highlighted_Manuscript.pdf
+- [PASS] [Group B] final_revised_submission/Highlighted_Manuscript.pdf: 0 '??' unresolved refs
+- [PASS] [Group B] final_revised_submission/Highlighted_Manuscript.pdf: 0 invalid 10.5555/ pseudo-DOIs
+- [PASS] [Group B] Has live GitHub URL in final_revised_submission/Highlighted_Manuscript.pdf
+- [PASS] [Group B] final_revised_submission/Highlighted_Manuscript.pdf INDEX TERMS exact match
+- [PASS] [Group B] final_revised_submission/Highlighted_Manuscript.pdf contains Eclipse IDE metric 23.50
+- [PASS] [Group B] final_revised_submission/Highlighted_Manuscript.pdf contains Eclipse IDE metric 0.3339
+- [PASS] [Group B] final_revised_submission/Highlighted_Manuscript.pdf contains Eclipse IDE metric 0.3441
+- [PASS] [Group B] final_revised_submission/Highlighted_Manuscript.pdf contains Eclipse IDE metric 5.00
+- [PASS] [Group B] final_revised_submission/Highlighted_Manuscript.pdf contains Eclipse IDE metric 30.50
+- [PASS] [Group B] final_revised_submission/Highlighted_Manuscript.pdf contains Eclipse IDE metric 37.78
+- [PASS] [Group B] final_revised_submission/Highlighted_Manuscript.pdf contains Eclipse IDE metric 57.24
+- [PASS] [Group B] final_revised_submission/Highlighted_Manuscript.pdf contains Eclipse IDE metric 63.39
+- [PASS] [Group B] final_revised_submission/Highlighted_Manuscript.pdf contains Eclipse IDE metric 0.4687
+- [PASS] [Group B] final_revised_submission/Highlighted_Manuscript.pdf contains Eclipse IDE metric 0.4751
+- [PASS] [Group B] final_revised_submission/Highlighted_Manuscript.pdf contains Eclipse IDE metric 47.96
+- [PASS] [Group B] final_revised_submission/Highlighted_Manuscript.pdf contains Eclipse IDE metric 0.6815
+- [PASS] [Group B] final_revised_submission/Highlighted_Manuscript.pdf contains Eclipse IDE metric 56.50
+- [PASS] [Group B] final_revised_submission/Highlighted_Manuscript.pdf contains Eclipse IDE metric 56.04
+- [PASS] [Group B] final_revised_submission/Highlighted_Manuscript.pdf contains Eclipse IDE metric 0.01079
+- [PASS] [Group B] final_revised_submission/Highlighted_Manuscript.pdf contains Mozilla Firefox metric 31.50
+- [PASS] [Group B] final_revised_submission/Highlighted_Manuscript.pdf contains Mozilla Firefox metric 0.4261
+- [PASS] [Group B] final_revised_submission/Highlighted_Manuscript.pdf contains Mozilla Firefox metric 0.4627
+- [PASS] [Group B] final_revised_submission/Highlighted_Manuscript.pdf contains Mozilla Firefox metric 18.00
+- [PASS] [Group B] final_revised_submission/Highlighted_Manuscript.pdf contains Mozilla Firefox metric 36.00
+- [PASS] [Group B] final_revised_submission/Highlighted_Manuscript.pdf contains Mozilla Firefox metric 17.58
+- [PASS] [Group B] final_revised_submission/Highlighted_Manuscript.pdf contains Mozilla Firefox metric 29.85
+- [PASS] [Group B] final_revised_submission/Highlighted_Manuscript.pdf contains Mozilla Firefox metric 35.12
+- [PASS] [Group B] final_revised_submission/Highlighted_Manuscript.pdf contains Mozilla Firefox metric 0.2689
+- [PASS] [Group B] final_revised_submission/Highlighted_Manuscript.pdf contains Mozilla Firefox metric 0.2555
+- [PASS] [Group B] final_revised_submission/Highlighted_Manuscript.pdf contains Mozilla Firefox metric 50.00
+- [PASS] [Group B] final_revised_submission/Highlighted_Manuscript.pdf contains Mozilla Firefox metric 0.6763
+- [PASS] [Group B] final_revised_submission/Highlighted_Manuscript.pdf contains Mozilla Firefox metric 54.50
+- [PASS] [Group B] final_revised_submission/Highlighted_Manuscript.pdf contains Mozilla Firefox metric 56.70
+- [PASS] [Group B] final_revised_submission/Highlighted_Manuscript.pdf contains Mozilla Firefox metric 0.00863
+- [PASS] [Group B] final_revised_submission/Highlighted_Manuscript.pdf contains Mozilla Core metric 27.50
+- [PASS] [Group B] final_revised_submission/Highlighted_Manuscript.pdf contains Mozilla Core metric 0.3606
+- [PASS] [Group B] final_revised_submission/Highlighted_Manuscript.pdf contains Mozilla Core metric 0.4164
+- [PASS] [Group B] final_revised_submission/Highlighted_Manuscript.pdf contains Mozilla Core metric 16.00
+- [PASS] [Group B] final_revised_submission/Highlighted_Manuscript.pdf contains Mozilla Core metric 36.00
+- [PASS] [Group B] final_revised_submission/Highlighted_Manuscript.pdf contains Mozilla Core metric 21.28
+- [PASS] [Group B] final_revised_submission/Highlighted_Manuscript.pdf contains Mozilla Core metric 36.92
+- [PASS] [Group B] final_revised_submission/Highlighted_Manuscript.pdf contains Mozilla Core metric 43.24
+- [PASS] [Group B] final_revised_submission/Highlighted_Manuscript.pdf contains Mozilla Core metric 0.3440
+- [PASS] [Group B] final_revised_submission/Highlighted_Manuscript.pdf contains Mozilla Core metric 0.3051
+- [PASS] [Group B] final_revised_submission/Highlighted_Manuscript.pdf contains Mozilla Core metric 51.40
+- [PASS] [Group B] final_revised_submission/Highlighted_Manuscript.pdf contains Mozilla Core metric 0.6740
+- [PASS] [Group B] final_revised_submission/Highlighted_Manuscript.pdf contains Mozilla Core metric 52.50
+- [PASS] [Group B] final_revised_submission/Highlighted_Manuscript.pdf contains Mozilla Core metric 168.88
+- [PASS] [Group B] final_revised_submission/Highlighted_Manuscript.pdf contains Mozilla Core metric 0.01055
+- [PASS] [Group B] final_revised_submission/Highlighted_Manuscript.pdf contains Thunderbird metric 37.00
+- [PASS] [Group B] final_revised_submission/Highlighted_Manuscript.pdf contains Thunderbird metric 0.4607
+- [PASS] [Group B] final_revised_submission/Highlighted_Manuscript.pdf contains Thunderbird metric 0.4513
+- [PASS] [Group B] final_revised_submission/Highlighted_Manuscript.pdf contains Thunderbird metric 24.50
+- [PASS] [Group B] final_revised_submission/Highlighted_Manuscript.pdf contains Thunderbird metric 31.50
+- [PASS] [Group B] final_revised_submission/Highlighted_Manuscript.pdf contains Thunderbird metric 24.14
+- [PASS] [Group B] final_revised_submission/Highlighted_Manuscript.pdf contains Thunderbird metric 41.38
+- [PASS] [Group B] final_revised_submission/Highlighted_Manuscript.pdf contains Thunderbird metric 46.21
+- [PASS] [Group B] final_revised_submission/Highlighted_Manuscript.pdf contains Thunderbird metric 0.3405
+- [PASS] [Group B] final_revised_submission/Highlighted_Manuscript.pdf contains Thunderbird metric 0.3412
+- [PASS] [Group B] final_revised_submission/Highlighted_Manuscript.pdf contains Thunderbird metric 58.27
+- [PASS] [Group B] final_revised_submission/Highlighted_Manuscript.pdf contains Thunderbird metric 0.7255
+- [PASS] [Group B] final_revised_submission/Highlighted_Manuscript.pdf contains Thunderbird metric 52.50
+- [PASS] [Group B] final_revised_submission/Highlighted_Manuscript.pdf contains Thunderbird metric 33.66
+- [PASS] [Group B] final_revised_submission/Highlighted_Manuscript.pdf contains Thunderbird metric 0.01654
+- [PASS] [Group B] final_revised_submission/Highlighted_Manuscript.pdf visibly renders ↑ and ↓ glyphs
+- [PASS] [Group B] No 'semantically orthogonal' in final_revised_submission/Highlighted_Manuscript.pdf
+- [PASS] [Group B] Has TreeSHAP caveat in final_revised_submission/Highlighted_Manuscript.pdf
+- [PASS] [Group B] Has Section I scale-dependent SPW framing in final_revised_submission/Highlighted_Manuscript.pdf
+- [PASS] [Group B] Has '58.27%' in final_revised_submission/Highlighted_Manuscript.pdf
+- [PASS] [Group B] final_revised_submission/Highlighted_Manuscript.pdf mentions script run_all_experiments.py
+- [PASS] [Group B] final_revised_submission/Highlighted_Manuscript.pdf mentions script generate_latex_artifacts.py
+- [PASS] [Group B] final_revised_submission/Highlighted_Manuscript.pdf mentions script verify_consistency.py
+- [PASS] [Group B] final_revised_submission/Highlighted_Manuscript.pdf mentions script parse_msr2013.py
+- [PASS] [Group B] final_revised_submission/Highlighted_Manuscript.pdf mentions script base.py
+- [PASS] [Group B] final_revised_submission/Highlighted_Manuscript.pdf mentions script assigner.py
+- [PASS] [Group B] final_revised_submission/Highlighted_Manuscript.pdf Final page bio order: Suyash before Muthukumaran
+- [PASS] [Group B] final_revised_submission/Highlighted_Manuscript.pdf: 0 lines with x1 > pw-20 (found 0)
+- [PASS] [Group B] final_revised_submission/Highlighted_Manuscript.pdf: 0 cross-column prose lines (found 0)
