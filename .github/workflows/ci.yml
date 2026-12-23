@@ -13,17 +13,35 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Python 3.12
+      - name: Set up Python 3.13
         uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: "3.13"
           cache: "pip"
+          cache-dependency-path: "requirements.txt"
 
-      - name: Install CPU-only PyTorch and dependencies
+      - name: Install CPU-only PyTorch and pinned compatible dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install torch --index-url https://download.pytorch.org/whl/cpu
-          pip install numpy pandas scipy scikit-learn xgboost==2.1.4 transformers sentence-transformers>=2.7,<3.0 shap matplotlib pdfplumber python-docx
+          pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.6,<2.14"
+          pip install \
+            "numpy>=2.0,<3.0" \
+            "scipy>=1.14,<2.0" \
+            "pandas>=2.2,<3.1" \
+            "scikit-learn>=1.5,<2.0" \
+            "xgboost==2.1.4" \
+            "transformers>=4.45,<5.0" \
+            "sentence-transformers==2.7.0" \
+            "huggingface-hub>=0.25,<1.0" \
+            "shap>=0.46,<1.0" \
+            "matplotlib>=3.8,<4.0" \
+            "pdfplumber>=0.11,<1.0" \
+            "python-docx>=1.1,<2.0"
+
+      - name: Record CI environment
+        run: |
+          python --version
+          python -c "import torch, transformers, sentence_transformers, xgboost, sklearn, numpy; print('torch:', torch.__version__, 'cuda:', torch.cuda.is_available(), 'st:', sentence_transformers.__version__, 'xgb:', xgboost.__version__)"
 
       - name: Verify required model and script imports
         run: |
@@ -40,15 +58,47 @@ jobs:
           python scripts/run_all_experiments.py --help
           python scripts/run_latency_benchmark.py --help
 
-      - name: Verify offline model loading & Alkhazi strict timestamp isolation (no weight downloads)
+      - name: Verify pinned model revisions, strict offline loading, and Alkhazi temporal isolation
         run: |
           python -c "
+          from unittest.mock import patch
           from src.models.bug import Bug
-          from src.models.assigner import BugAssigner
+          from src.models.assigner import (
+              BugAssigner,
+              PINNED_SENTENCE_TRANSFORMER_REVISIONS,
+              load_offline_sentence_transformer,
+          )
           from src.models.alkhazi_ltr import AlkhaziLTRBaseline
-          from src.models.transformer_classifier import TransformerBugClassifier
+          from src.models.transformer_classifier import (
+              TransformerBugClassifier,
+              PINNED_TRANSFORMER_REVISIONS,
+          )
 
-          # 1. Missing local cache must raise FileNotFoundError (no silent download)
+          # 1. Verify pinned default revisions match documentation
+          assert PINNED_SENTENCE_TRANSFORMER_REVISIONS['sentence-transformers/all-MiniLM-L6-v2'] == '1110a243fdf4706b3f48f1d95db1a4f5529b4d41'
+          assert TransformerBugClassifier().revision == 'fb53ab8802853c8e4fbdbcd0529f21fc6f459b2b'
+          assert PINNED_TRANSFORMER_REVISIONS['distilroberta-base'] == 'fb53ab8802853c8e4fbdbcd0529f21fc6f459b2b'
+
+          # 2. Verify snapshot_download receives exact pinned revision & local_files_only=True
+          seen = {}
+          def _fake_snap(repo_id, revision=None, local_files_only=False):
+              seen['repo_id'] = repo_id
+              seen['revision'] = revision
+              seen['local_files_only'] = local_files_only
+              raise OSError('simulated cache miss')
+          with patch('huggingface_hub.snapshot_download', side_effect=_fake_snap):
+              try:
+                  load_offline_sentence_transformer('all-MiniLM-L6-v2')
+                  raise AssertionError('Expected FileNotFoundError')
+              except FileNotFoundError:
+                  pass
+          assert seen == {
+              'repo_id': 'sentence-transformers/all-MiniLM-L6-v2',
+              'revision': '1110a243fdf4706b3f48f1d95db1a4f5529b4d41',
+              'local_files_only': True,
+          }, f'Unexpected snapshot_download args: {seen}'
+
+          # 3. Verify missing local cache raises FileNotFoundError without network fallback
           for fn in [
               lambda: BugAssigner(model_name='nonexistent-ci-model-58588'),
               lambda: TransformerBugClassifier(model_name='nonexistent-ci-roberta-58588').load('nonexistent_dir_58588'),
@@ -59,7 +109,7 @@ jobs:
               except FileNotFoundError:
                   pass
 
-          # 2. Real AlkhaziLTRBaseline.train() and rank_test_bugs() strict timestamp isolation
+          # 4. Real AlkhaziLTRBaseline.train() and rank_test_bugs() strict timestamp isolation
           b0 = Bug('100', 'segfault in layout parser', 'critical', 'Core', 'App', created_at=1000.0, closed_at=1500.0, fix_time_hours=12.0)
           b1 = Bug('200', 'segfault in layout parser socket', 'critical', 'Net', 'NetP', created_at=2000.0, closed_at=2000.0, fix_time_hours=80.0)
           b2 = Bug('201', 'segfault in layout parser socket', 'critical', 'UI', 'App', created_at=2000.0, closed_at=2500.0, fix_time_hours=90.0)
@@ -71,7 +121,7 @@ jobs:
           q = Bug('999', 'segfault in layout parser socket', 'critical', 'Net', 'NetP', created_at=2000.0)
           ranks = alk.rank_test_bugs([q])
           assert ranks == [[1]], f'Expected [[1]], got {ranks}'
-          print('CI offline-loading & Alkhazi strict-timestamp checks PASSED')
+          print('CI pinned-revision, offline-loading & Alkhazi strict-timestamp checks PASSED')
           "
 
       - name: Run public-clone artifact & source-import verification

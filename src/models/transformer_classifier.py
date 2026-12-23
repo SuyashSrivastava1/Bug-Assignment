@@ -51,12 +51,25 @@ def _collate_batch(batch: list[tuple[dict, int]], pad_id: int) -> tuple[torch.Te
     return input_ids, attention_mask, labels
 
 
+PINNED_TRANSFORMER_REVISIONS: dict[str, str] = {
+    "distilroberta-base": "fb53ab8802853c8e4fbdbcd0529f21fc6f459b2b",
+}
+
+
 class TransformerBugClassifier:
     """Fine-tuned distilroberta-base multi-class bug assignment classifier."""
 
-    def __init__(self, model_name: str = "distilroberta-base", max_length: int = 64) -> None:
+    def __init__(
+        self,
+        model_name: str = "distilroberta-base",
+        max_length: int = 64,
+        revision: str | None = None,
+    ) -> None:
         self.model_name = model_name
         self.max_length = max_length
+        self.revision = (
+            revision if revision is not None else PINNED_TRANSFORMER_REVISIONS.get(model_name)
+        )
         self.tokenizer = None
         self.model = None
         self.class_ids: list[int] = []
@@ -101,17 +114,24 @@ class TransformerBugClassifier:
         labels = [self.class_to_idx[resolutions[b.id]] for b in train_bugs]
 
         try:
-            self.tokenizer = AutoTokenizer.from_pretrained(self.model_name, local_files_only=True)
+            self.tokenizer = AutoTokenizer.from_pretrained(
+                self.model_name,
+                revision=self.revision,
+                local_files_only=True,
+            )
             self.model = AutoModelForSequenceClassification.from_pretrained(
                 self.model_name,
+                revision=self.revision,
                 num_labels=len(self.class_ids),
                 local_files_only=True,
             )
         except OSError as exc:
+            rev_flag = f" --revision {self.revision}" if self.revision else ""
             raise FileNotFoundError(
-                f"Pretrained weights for '{self.model_name}' were not found in the local "
-                f"HuggingFace cache (local_files_only=True). Pre-download '{self.model_name}' "
-                f"to your local cache or run with --skip-transformer."
+                f"Pretrained weights for '{self.model_name}' (revision={self.revision!r}) were not found in the local "
+                f"HuggingFace cache (local_files_only=True). Pre-download via:\n"
+                f"  huggingface-cli download {self.model_name}{rev_flag}\n"
+                f"or run with --skip-transformer."
             ) from exc
         self.model.to(self.device)
 

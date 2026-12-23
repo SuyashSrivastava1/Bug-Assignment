@@ -132,10 +132,19 @@ PROTOTYPE_NAMES = [
 # BugAssigner
 # ---------------------------------------------------------------------------
 
-def load_offline_sentence_transformer(model_name: str = "all-MiniLM-L6-v2") -> SentenceTransformer:
+PINNED_SENTENCE_TRANSFORMER_REVISIONS: dict[str, str] = {
+    "sentence-transformers/all-MiniLM-L6-v2": "1110a243fdf4706b3f48f1d95db1a4f5529b4d41",
+}
+
+
+def load_offline_sentence_transformer(
+    model_name: str = "all-MiniLM-L6-v2",
+    revision: str | None = None,
+) -> SentenceTransformer:
     """
-    Load a SentenceTransformer strictly from the local HuggingFace cache with zero
-    network access (compatible with sentence-transformers 2.7.x and 3.x+).
+    Load a SentenceTransformer strictly from the local HuggingFace cache at the
+    pinned commit revision with zero network access (compatible with
+    sentence-transformers 2.7.x and 3.x+).
     """
     from pathlib import Path
     from huggingface_hub import snapshot_download
@@ -145,15 +154,22 @@ def load_offline_sentence_transformer(model_name: str = "all-MiniLM-L6-v2") -> S
         return SentenceTransformer(str(local_path))
 
     repo_id = model_name if "/" in model_name else f"sentence-transformers/{model_name}"
+    resolved_revision = (
+        revision if revision is not None else PINNED_SENTENCE_TRANSFORMER_REVISIONS.get(repo_id)
+    )
     try:
-        snapshot_dir = snapshot_download(repo_id=repo_id, local_files_only=True)
+        snapshot_dir = snapshot_download(
+            repo_id=repo_id,
+            revision=resolved_revision,
+            local_files_only=True,
+        )
     except Exception as exc:
+        rev_flag = f" --revision {resolved_revision}" if resolved_revision else ""
         raise FileNotFoundError(
-            f"Pretrained SentenceTransformer weights for '{repo_id}' were not found "
-            f"in the local HuggingFace cache (local_files_only=True). Pre-populate the cache "
-            f"before running offline experiments, e.g.:\n"
-            f"  huggingface-cli download sentence-transformers/all-MiniLM-L6-v2 "
-            f"--revision 1110a243fdf4706b3f48f1d95db1a4f5529b4d41"
+            f"Pretrained SentenceTransformer weights for '{repo_id}' (revision={resolved_revision!r}) "
+            f"were not found in the local HuggingFace cache (local_files_only=True). "
+            f"Pre-populate the cache before running offline experiments, e.g.:\n"
+            f"  huggingface-cli download {repo_id}{rev_flag}"
         ) from exc
     return SentenceTransformer(snapshot_dir)
 
@@ -169,11 +185,22 @@ class BugAssigner:
     best_dev, rankings, weights, signals = assigner.assign(new_bug, k=20)
     """
 
-    def __init__(self, alpha: float = 0.5, model_name: str = "all-MiniLM-L6-v2"):
+    def __init__(
+        self,
+        alpha: float = 0.5,
+        model_name: str = "all-MiniLM-L6-v2",
+        revision: str | None = None,
+    ):
         self.alpha: float = float(alpha)
         self.model_name: str = model_name
-        # Strict offline loading via local HuggingFace snapshot (zero network fallback)
-        self._dense_model = load_offline_sentence_transformer(self.model_name)
+        repo_id = model_name if "/" in model_name else f"sentence-transformers/{model_name}"
+        self.model_revision: str | None = (
+            revision if revision is not None else PINNED_SENTENCE_TRANSFORMER_REVISIONS.get(repo_id)
+        )
+        # Strict offline loading via pinned local HuggingFace snapshot (zero network fallback)
+        self._dense_model = load_offline_sentence_transformer(
+            self.model_name, revision=self.model_revision
+        )
         self._sparse_model = TfidfVectorizer(
             stop_words="english",
             max_df=0.8,

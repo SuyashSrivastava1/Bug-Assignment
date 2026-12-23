@@ -338,44 +338,55 @@ if args.unit_only:
 elif csv_bugs is None:
     skip("Accuracy evaluation", "CSV dataset not available")
 else:
-    from src.loaders.base import build_developers
+    from src.loaders.base import build_developers, build_developers_for_subset
+    from src.models.ltr_data_builder import LTRDataBuilder
+    from src.models.ltr_trainer import LTRTrainer
+    import tempfile
 
-    # -----------------------------------------------------------------------
-    # Build full developer pool (all bugs)
-    # We need the full pool so test-set developers are known to the assigner.
-    # -----------------------------------------------------------------------
     all_bugs = csv_bugs
     all_devs, all_resolutions = build_developers(csv_dev_stats)
+    id_to_name = {d.id: d.name for d in all_devs}
 
-    # Only evaluate bugs that have a known resolution (i.e., appear in resolutions map)
-    # and whose assignee resolves to a real Developer object
-    dev_id_by_name = {d.name: d.id for d in all_devs}
     resolvable = [
         b for b in all_bugs
         if b.id in all_resolutions
     ]
 
-    # Chronological sort to prevent data leakage (train on past, test on future)
-    resolvable.sort(key=lambda b: b.created_at)
+    # Strict chronological sort (matches canonical dataset_utils.py)
+    resolvable.sort(key=lambda b: (b.created_at, str(b.id)))
 
     n_test = 200 if args.quick else max(200, len(resolvable) // 5)
     n_test = min(n_test, len(resolvable))
 
     train_bugs  = resolvable[:-n_test]
     test_bugs   = resolvable[-n_test:]
+    train_devs  = build_developers_for_subset(train_bugs, all_resolutions, id_to_name)
 
     info(f"Total resolvable bugs : {len(resolvable):,}")
     info(f"Training set          : {len(train_bugs):,} bugs")
     info(f"Test set              : {n_test:,} bugs")
-    info(f"Developer pool        : {len(all_devs):,} unique developers")
+    info(f"Training dev pool     : {len(train_devs):,} unique developers")
 
-    # Train the assigner on training bugs only, but use all developers as the pool
+    # Fit strictly on training bugs and training developer pool (no test leakage)
     assigner_eval = BugAssigner()
-    assigner_eval.fit(train_bugs, all_devs, all_resolutions)
+    assigner_eval.fit(train_bugs, train_devs, all_resolutions)
 
     ltr_model_path = Path("models") / "ltr_ranker.json"
+    _tmp_ltr_dir = None
     if ltr_model_path.exists():
+        info(f"Loading existing LTR checkpoint: {ltr_model_path}")
         assigner_eval.load_ltr_model(str(ltr_model_path))
+    else:
+        info("No saved models/ltr_ranker.json found — training temporary LTR model strictly on train_bugs...")
+        _tmp_ltr_dir = tempfile.TemporaryDirectory(prefix="bug_assign_test_ltr_")
+        _tmp_ltr_path = Path(_tmp_ltr_dir.name) / "ltr_ranker_temp.json"
+        _builder = LTRDataBuilder(assigner_eval)
+        _X_tr, _y_tr, _grp_tr, _fnames_tr = _builder.build_training_data(train_bugs, all_resolutions, k=20)
+        _trainer = LTRTrainer()
+        _trainer.train(_X_tr, _y_tr, _grp_tr, _fnames_tr)
+        _trainer.save_model(str(_tmp_ltr_path))
+        assigner_eval.load_ltr_model(str(_tmp_ltr_path))
+        info(f"Loaded temporary trained LTR model from {_tmp_ltr_path}")
 
     # -----------------------------------------------------------------------
     # Evaluate
@@ -700,9 +711,67 @@ test("Equal-TS: real Alkhazi eval features exclude equal-time dev2 and later dev
 test("Equal-TS: Results completely invariant to bug-ID ordering of equal-time bugs",
      _ord1 == _ord2, f"Order1 != Order2")
 
-# Strict Offline Model Loading Regression Tests (no silent network fallback)
-section("Strict Offline Model Loading Tests (local_files_only=True)")
-from src.models.transformer_classifier import TransformerBugClassifier as _TTransClf
+# Strict Offline Model Loading & Pinned Revision Regression Tests
+section("Strict Offline Model Loading & Pinned Revision Tests")
+from unittest.mock import patch as _mock_patch
+from src.models.assigner import (
+    PINNED_SENTENCE_TRANSFORMER_REVISIONS as _PINNED_ST_REVS,
+    load_offline_sentence_transformer as _load_offline_st,
+)
+from src.models.transformer_classifier import (
+    TransformerBugClassifier as _TTransClf,
+    PINNED_TRANSFORMER_REVISIONS as _PINNED_TR_REVS,
+)
+
+test("PinnedRev: BugAssigner defaults to documented MiniLM revision",
+     assigner.model_revision == "1110a243fdf4706b3f48f1d95db1a4f5529b4d41"
+     and _PINNED_ST_REVS["sentence-transformers/all-MiniLM-L6-v2"] == "1110a243fdf4706b3f48f1d95db1a4f5529b4d41",
+     f"Got {assigner.model_revision}")
+
+test("PinnedRev: TransformerBugClassifier defaults to documented DistilRoBERTa revision",
+     _TTransClf().revision == "fb53ab8802853c8e4fbdbcd0529f21fc6f459b2b"
+     and _PINNED_TR_REVS["distilroberta-base"] == "fb53ab8802853c8e4fbdbcd0529f21fc6f459b2b",
+     f"Got {_TTransClf().revision}")
+
+_seen_st_kwargs: dict = {}
+def _fake_snapshot_download(repo_id, revision=None, local_files_only=False):
+    _seen_st_kwargs["repo_id"] = repo_id
+    _seen_st_kwargs["revision"] = revision
+    _seen_st_kwargs["local_files_only"] = local_files_only
+    raise OSError("simulated missing revision")
+
+with _mock_patch("huggingface_hub.snapshot_download", side_effect=_fake_snapshot_download):
+    try:
+        _load_offline_st("all-MiniLM-L6-v2")
+        _st_rev_ok = False
+    except FileNotFoundError:
+        _st_rev_ok = (
+            _seen_st_kwargs.get("repo_id") == "sentence-transformers/all-MiniLM-L6-v2"
+            and _seen_st_kwargs.get("revision") == "1110a243fdf4706b3f48f1d95db1a4f5529b4d41"
+            and _seen_st_kwargs.get("local_files_only") is True
+        )
+test("PinnedRev: load_offline_sentence_transformer passes pinned revision & local_files_only=True",
+     _st_rev_ok, f"Got {_seen_st_kwargs}")
+
+_seen_tr_tok: dict = {}
+def _fake_tok_from_pretrained(model_name, revision=None, local_files_only=False, **kwargs):
+    _seen_tr_tok["model_name"] = model_name
+    _seen_tr_tok["revision"] = revision
+    _seen_tr_tok["local_files_only"] = local_files_only
+    raise OSError("simulated missing revision")
+
+with _mock_patch("src.models.transformer_classifier.AutoTokenizer.from_pretrained", side_effect=_fake_tok_from_pretrained):
+    try:
+        _TTransClf().fit([_TBug(1, "crash", "critical", "core")], {1: 1}, epochs=1)
+        _tr_rev_ok = False
+    except FileNotFoundError:
+        _tr_rev_ok = (
+            _seen_tr_tok.get("model_name") == "distilroberta-base"
+            and _seen_tr_tok.get("revision") == "fb53ab8802853c8e4fbdbcd0529f21fc6f459b2b"
+            and _seen_tr_tok.get("local_files_only") is True
+        )
+test("PinnedRev: TransformerBugClassifier.fit() passes pinned revision & local_files_only=True",
+     _tr_rev_ok, f"Got {_seen_tr_tok}")
 
 try:
     _TAssigner(model_name="nonexistent-local-model-xyz-58588")

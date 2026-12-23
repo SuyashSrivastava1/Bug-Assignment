@@ -1,45 +1,123 @@
-# Exact Tested Environment Lock File (Access-2026-58588)
+# Complete Transitive Environment Lock File (Access-2026-58588)
+# Generated via python -m pip freeze from the exact verified benchmark environment.
 #
-# Tested Runtime:
-#   Python : 3.13.7
-#   OS     : Windows-11-10.0.26300-SP0 (CPU-only, pytorch_cuda_available=false)
-#   CPU    : Intel(R) Core(TM) Ultra 5 125U (12P / 14L cores, 16.59 GB RAM)
-#   Seed   : 42
+# Tested Runtime: Python 3.13.7 | Windows-11-10.0.26300-SP0 (CPU-only)
+# CPU Hardware  : Intel(R) Core(TM) Ultra 5 125U (12P / 14L cores, 16.59 GB RAM)
+# Random Seed   : 42
 #
-# Exact HuggingFace Model Revisions (cached locally; local_files_only=True):
+# Windows CPU PyTorch wheel index (install torch CPU wheel first if recreating):
+#   pip install --index-url https://download.pytorch.org/whl/cpu torch==2.13.0
+# Linux CI (.github/workflows/ci.yml) installs compatible CPU-only Python 3.13 wheels.
+#
+# Exact Pinned HuggingFace Model Revisions (enforced in code via local_files_only=True):
 #   sentence-transformers/all-MiniLM-L6-v2 : 1110a243fdf4706b3f48f1d95db1a4f5529b4d41
 #   distilroberta-base                     : fb53ab8802853c8e4fbdbcd0529f21fc6f459b2b
 #
-# Pre-populate offline cache before running experiments:
+# Pre-populate offline cache:
 #   huggingface-cli download sentence-transformers/all-MiniLM-L6-v2 --revision 1110a243fdf4706b3f48f1d95db1a4f5529b4d41
 #   huggingface-cli download distilroberta-base --revision fb53ab8802853c8e4fbdbcd0529f21fc6f459b2b
-#
-# Note: BM25 retrieval in scripts/run_all_experiments.py is implemented in pure NumPy/Python
-# (rank-bm25 is not required in this environment).
 
-# Core Scientific & ML
-numpy==2.5.2
-scipy==1.17.1
-pandas==3.0.3
-scikit-learn==1.8.0
-xgboost==2.1.4
-
-# NLP & Transformers (CPU-only PyTorch wheel)
-torch==2.13.0
-transformers==4.57.6
-sentence-transformers==2.7.0
-huggingface-hub==0.36.2
-tokenizers==0.22.2
-
-# Explainability & Visualization
-shap==0.49.1
+Flask-Cors==4.0.2
+Flask==3.1.3
+Jinja2==3.1.6
+MarkupSafe==3.0.3
+PyYAML==6.0.3
+Pygments==2.20.0
+RapidFuzz==3.14.5
+Werkzeug==3.1.8
+annotated-doc==0.0.4
+annotated-types==0.7.0
+anyio==4.13.0
+beautifulsoup4==4.15.0
+blinker==1.9.0
+certifi==2026.5.20
+cffi==2.0.0
+charset-normalizer==3.4.7
+click==8.4.1
+cloudpickle==3.1.2
+colorama==0.4.6
+contourpy==1.3.3
+cryptography==49.0.0
+cycler==0.12.1
+dbgpu==2025.12
+defusedxml==0.7.1
+distro==1.9.0
+et_xmlfile==2.0.0
+filelock==3.29.0
+fonttools==4.63.0
+fsspec==2026.4.0
+google-auth==2.55.0
+google-genai==2.8.0
+h11==0.16.0
+hf-xet==1.5.0
+httpcore==1.0.9
+httpx==0.28.1
+huggingface_hub==0.36.2
+idna==3.16
+itsdangerous==2.2.0
+joblib==1.5.3
+kiwisolver==1.5.0
+llvmlite==0.47.0
+lxml==6.0.2
+markdown-it-py==4.2.0
 matplotlib==3.10.9
-
-# Document & PDF Verification
-pdfplumber==0.11.10
+mdurl==0.1.2
+mpmath==1.3.0
+networkx==3.6.1
+numba==0.65.1
+numpy==2.5.2
+nvidia-ml-py==13.610.43
+opencv-python==5.0.0.93
+openpyxl==3.1.5
+oracledb==26.0.1
+packaging==26.2
+pandas==3.0.3
 pdfminer.six==20260107
+pdfplumber==0.11.10
+pillow==12.2.0
+psutil==7.2.2
+pyasn1==0.6.3
+pyasn1_modules==0.4.2
+pycparser==3.0
+pydantic==2.13.4
+pydantic_core==2.46.4
+pyparsing==3.3.2
+pypdfium2==5.10.1
+python-dateutil==2.9.0.post0
 python-docx==1.2.0
-
-# Optional Web Demo
-flask==3.1.3
-flask-cors==4.0.2
+python-pptx==1.0.2
+regex==2026.5.9
+requests==2.34.2
+rich==15.0.0
+safetensors==0.7.0
+scikit-learn==1.8.0
+scipy==1.17.1
+seaborn==0.13.2
+sentence-transformers==2.7.0
+setuptools==81.0.0
+shap==0.49.1
+shellingham==1.5.4
+six==1.17.0
+slicer==0.0.8
+sniffio==1.3.1
+soupsieve==2.8.4
+sympy==1.14.0
+tenacity==9.1.4
+thefuzz==0.22.1
+threadpoolctl==3.6.0
+tokenizers==0.22.2
+torch==2.13.0
+torchvision==0.28.0
+tqdm==4.67.3
+transformers==4.57.6
+typer==0.25.1
+typing-inspection==0.4.2
+typing_extensions==4.15.0
+tzdata==2026.2
+urllib3==2.7.0
+watchdog==6.0.0
+websockets==16.0
+whichllm==0.5.12
+xgboost==2.1.4
+xlsxwriter==3.2.9
+youtube-transcript-api==1.2.4
