@@ -149,7 +149,7 @@ python scripts/verify_consistency.py
 
 - **CPU**: Intel(R) Core(TM) Ultra 5 125U (12 physical / 14 logical cores)
 - **RAM**: 16.59 GB
-- **OS**: Windows 11 (`CPU-only`, `pytorch_cuda_available: false`)
+- **OS**: Windows 11 (`Windows-11-10.0.26300-SP0`, `CPU-only`, `pytorch_cuda_available: false`)
 - **Software**: `Python 3.13.7`, `PyTorch 2.13.0+cpu`, `XGBoost 2.1.4`, `scikit-learn 1.8.0`, `transformers 4.57.6`, `sentence-transformers 2.7.0`
 - **Random Seed**: `42`
 
