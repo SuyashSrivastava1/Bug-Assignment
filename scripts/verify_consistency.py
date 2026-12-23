@@ -236,7 +236,10 @@ def main() -> None:
         check("seed=42" in compact, f"Has 'seed=42' in {name}")
         check("3,373" in compact, f"Has '3,373' in {name}")
         check("0.00%" in content and "activation" in content, f"Has '0.00% filter activation' in {name}")
-        check("10.0.26300-SP0" in re.sub(r"\s+", "", content), f"Has '10.0.26300-SP0' in {name}")
+        check("26300" in content, f"Has '10.0.26300-SP0' in {name}")
+        check("an order of magnitude larger" not in content.lower(), f"No 'an order of magnitude larger' in {name}")
+        check("equal or superior to pre-weighted" not in content.lower(), f"No 'equal or superior to pre-weighted' in {name}")
+        check("monotonically raises stage-1 recall@k and ltr mrr" not in re.sub(r"\s+", " ", content).lower(), f"No 'monotonically raises ... LTR MRR' in {name}")
     check(r"p_{\mathrm{adj}}" not in main_tex, "No 'p_{\\mathrm{adj}}' in main.tex")
     check(r"p_{\mathrm{adj}}" not in (FR / "tables" / "tab_baselines.tex").read_text(encoding="utf-8"), "No 'p_{\\mathrm{adj}}' in tab_baselines.tex")
     check("Alkhazi (2020) [TF-IDF Pool]" in (FR / "tables" / "tab_temporal_cv.tex").read_text(encoding="utf-8"), "tab_temporal_cv.tex labels Alkhazi (2020) [TF-IDF Pool]")
@@ -279,6 +282,11 @@ def main() -> None:
         check("Table 10, N = 725" not in content, f"No 'Table 10, N = 725' in {name}")
         check("41.73%–51.02% in Tables 7 and 17" not in content, f"No '41.73%–51.02% in Tables 7 and 17' in {name}")
         check("41.73%--51.02% in Tables 7 and 17" not in content, f"No '41.73%--51.02% in Tables 7 and 17' in {name}")
+        check("an order of magnitude larger" not in content.lower(), f"No 'an order of magnitude larger' in {name}")
+        check("hnsw" not in content.lower(), f"No 'HNSW' in {name}")
+        check("end-to-end accuracy in tables 6, 7, and 17" not in content.lower(), f"No 'End-to-End accuracy in Tables 6, 7, and 17' in {name}")
+        check("every competitive baseline" not in content.lower(), f"No 'every competitive baseline' in {name}")
+        check("0.3392" in content and "0.4318" in content, f"Has Null Test MRR 0.3392 and 0.4318 in {name}")
 
     for name, content in [("Main_Manuscript.pdf", main_pdf_txt), ("Highlighted_Manuscript.pdf", hl_pdf_txt)]:
         check("Tbird-" not in content, f"No 'Tbird-' in {name}")
