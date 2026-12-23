@@ -1,0 +1,45 @@
+# Exact Tested Environment Lock File (Access-2026-58588)
+#
+# Tested Runtime:
+#   Python : 3.13.7
+#   OS     : Windows-11-10.0.26300-SP0 (CPU-only, pytorch_cuda_available=false)
+#   CPU    : Intel(R) Core(TM) Ultra 5 125U (12P / 14L cores, 16.59 GB RAM)
+#   Seed   : 42
+#
+# Exact HuggingFace Model Revisions (cached locally; local_files_only=True):
+#   sentence-transformers/all-MiniLM-L6-v2 : 1110a243fdf4706b3f48f1d95db1a4f5529b4d41
+#   distilroberta-base                     : fb53ab8802853c8e4fbdbcd0529f21fc6f459b2b
+#
+# Pre-populate offline cache before running experiments:
+#   huggingface-cli download sentence-transformers/all-MiniLM-L6-v2 --revision 1110a243fdf4706b3f48f1d95db1a4f5529b4d41
+#   huggingface-cli download distilroberta-base --revision fb53ab8802853c8e4fbdbcd0529f21fc6f459b2b
+#
+# Note: BM25 retrieval in scripts/run_all_experiments.py is implemented in pure NumPy/Python
+# (rank-bm25 is not required in this environment).
+
+# Core Scientific & ML
+numpy==2.5.2
+scipy==1.17.1
+pandas==3.0.3
+scikit-learn==1.8.0
+xgboost==2.1.4
+
+# NLP & Transformers (CPU-only PyTorch wheel)
+torch==2.13.0
+transformers==4.57.6
+sentence-transformers==2.7.0
+huggingface-hub==0.36.2
+tokenizers==0.22.2
+
+# Explainability & Visualization
+shap==0.49.1
+matplotlib==3.10.9
+
+# Document & PDF Verification
+pdfplumber==0.11.10
+pdfminer.six==20260107
+python-docx==1.2.0
+
+# Optional Web Demo
+flask==3.1.3
+flask-cors==4.0.2

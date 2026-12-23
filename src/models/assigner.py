@@ -143,15 +143,20 @@ class BugAssigner:
     best_dev, rankings, weights, signals = assigner.assign(new_bug, k=20)
     """
 
-    def __init__(self, alpha: float = 0.5):
+    def __init__(self, alpha: float = 0.5, model_name: str = "all-MiniLM-L6-v2"):
         self.alpha: float = float(alpha)
-        # Semantic embeddings using SentenceTransformers (prefer local cache offline)
+        self.model_name: str = model_name
+        # Strict offline loading: never silently download weights over the network.
         try:
-            self._dense_model = SentenceTransformer("all-MiniLM-L6-v2", local_files_only=True)
-        except TypeError:
-            self._dense_model = SentenceTransformer("all-MiniLM-L6-v2")
-        except Exception:
-            self._dense_model = SentenceTransformer("all-MiniLM-L6-v2")
+            self._dense_model = SentenceTransformer(self.model_name, local_files_only=True)
+        except Exception as exc:
+            raise FileNotFoundError(
+                f"Pretrained SentenceTransformer weights for '{self.model_name}' were not found "
+                f"in the local HuggingFace cache (local_files_only=True). Pre-populate the cache "
+                f"before running offline experiments, e.g.:\n"
+                f"  huggingface-cli download sentence-transformers/all-MiniLM-L6-v2 "
+                f"--revision 1110a243fdf4706b3f48f1d95db1a4f5529b4d41"
+            ) from exc
         self._sparse_model = TfidfVectorizer(
             stop_words="english",
             max_df=0.8,

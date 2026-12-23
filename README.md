@@ -111,10 +111,19 @@ All metrics below are taken verbatim from [`results/canonical_results.json`](res
 
 ## Reproducing the Paper
 
-### 1. Install Dependencies
+### 1. Install Dependencies & Prepare Offline Model Cache
+
+Install dependencies using either the flexible specification (`requirements.txt`) or the exact tested environment lock file (`requirements-lock.txt`):
 
 ```bash
-pip install -r requirements.txt
+pip install -r requirements-lock.txt
+```
+
+Pre-populate the local HuggingFace cache with the exact model revisions used in our experiments (both `BugAssigner` and `TransformerBugClassifier` enforce `local_files_only=True` and raise `FileNotFoundError` rather than silently downloading weights):
+
+```bash
+huggingface-cli download sentence-transformers/all-MiniLM-L6-v2 --revision 1110a243fdf4706b3f48f1d95db1a4f5529b4d41
+huggingface-cli download distilroberta-base --revision fb53ab8802853c8e4fbdbcd0529f21fc6f459b2b
 ```
 
 ### 2. Run the Canonical Benchmark Suite

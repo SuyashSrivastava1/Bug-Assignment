@@ -1,0 +1,79 @@
+name: Public Repository Reproducibility CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  verify-public-repo:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install CPU-only PyTorch and dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install numpy pandas scipy scikit-learn xgboost==2.1.4 transformers sentence-transformers>=2.7,<3.0 shap matplotlib pdfplumber python-docx
+
+      - name: Verify required model and script imports
+        run: |
+          python -c "from src.models.assigner import BugAssigner"
+          python -c "from src.models.ltr_data_builder import LTRDataBuilder"
+          python -c "from src.models.alkhazi_ltr import AlkhaziLTRBaseline"
+          python -c "from src.models.transformer_classifier import TransformerBugClassifier"
+          python -c "import scripts.run_all_experiments"
+          python -c "import scripts.run_latency_benchmark"
+          python -c "import scripts.verify_consistency"
+
+      - name: Verify CLI startup (--help)
+        run: |
+          python scripts/run_all_experiments.py --help
+          python scripts/run_latency_benchmark.py --help
+
+      - name: Verify offline model loading & Alkhazi strict timestamp isolation (no weight downloads)
+        run: |
+          python -c "
+          from src.models.bug import Bug
+          from src.models.assigner import BugAssigner
+          from src.models.alkhazi_ltr import AlkhaziLTRBaseline
+          from src.models.transformer_classifier import TransformerBugClassifier
+
+          # 1. Missing local cache must raise FileNotFoundError (no silent download)
+          for fn in [
+              lambda: BugAssigner(model_name='nonexistent-ci-model-58588'),
+              lambda: TransformerBugClassifier(model_name='nonexistent-ci-roberta-58588').load('nonexistent_dir_58588'),
+          ]:
+              try:
+                  fn()
+                  raise AssertionError('Expected FileNotFoundError')
+              except FileNotFoundError:
+                  pass
+
+          # 2. Real AlkhaziLTRBaseline.train() and rank_test_bugs() strict timestamp isolation
+          b0 = Bug('100', 'segfault in layout parser', 'critical', 'Core', 'App', created_at=1000.0, closed_at=1500.0, fix_time_hours=12.0)
+          b1 = Bug('200', 'segfault in layout parser socket', 'critical', 'Net', 'NetP', created_at=2000.0, closed_at=2000.0, fix_time_hours=80.0)
+          b2 = Bug('201', 'segfault in layout parser socket', 'critical', 'UI', 'App', created_at=2000.0, closed_at=2500.0, fix_time_hours=90.0)
+          b3 = Bug('300', 'segfault in layout parser socket', 'critical', 'Core', 'App', created_at=3000.0, closed_at=3500.0, fix_time_hours=20.0)
+          res = {'100': 1, '200': 2, '201': 1, '300': 3}
+          alk = AlkhaziLTRBaseline(k=5)
+          alk.fit([b0, b1, b2, b3], res)
+          alk.train()
+          q = Bug('999', 'segfault in layout parser socket', 'critical', 'Net', 'NetP', created_at=2000.0)
+          ranks = alk.rank_test_bugs([q])
+          assert ranks == [[1]], f'Expected [[1]], got {ranks}'
+          print('CI offline-loading & Alkhazi strict-timestamp checks PASSED')
+          "
+
+      - name: Run public-clone artifact & source-import verification
+        run: |
+          python scripts/verify_consistency.py --public-clone-only

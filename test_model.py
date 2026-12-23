@@ -578,15 +578,62 @@ def _run_equal_ts_order_check(swap_eq_order: bool) -> dict:
     cand_ids_eval = [d.id for d, _ in (cand_eval or [])]
     _, _, _, _, cm_d2_eval = a._get_temporal_stats(devs[1], q_eval, bug_idx=None)
 
-    # 4. AlkhaziLTRBaseline: strict timestamp isolation on training & evaluation paths
+    # 4. AlkhaziLTRBaseline: exercise the REAL train() and rank_test_bugs() paths
+    #    (NO manual similarity masking in the test — verify internal masking directly!)
     alk = _TAlkhazi(k=5)
     alk.fit(hist, res)
-    sims_b = (alk._train_tfidf[idx_eq_b:idx_eq_b+1] @ alk._train_tfidf.T).toarray()[0]
-    sims_b[alk._train_created_arr >= b_eq_b.created_at] = -1.0
-    tk_b = _np.argsort(sims_b)[-5:][::-1]
-    alk_X_b = alk._extract_features_for_bug(b_eq_b, idx_eq_b, sims_b, tk_b, [1, 2, 3])
-    # dev2 (row 1) has only b_eq_a at t=2000 -> exp=0, c30=0, c90=0, comp_cnt=0, prod_cnt=0
-    # dev1 (row 0) has b_early at t=1000 (mod='Core', prod='App') -> exp=1, prod_cnt=1, comp_cnt=0 (b_eq_b is 'UI')
+
+    captured_train_calls: list[dict] = []
+    _orig_extract = alk._extract_features_for_bug
+
+    def _spy_extract(bug, bug_idx, sims, top_k_indices, cand_ids):
+        X_mat = _orig_extract(bug, bug_idx, sims, top_k_indices, cand_ids)
+        captured_train_calls.append({
+            "bug_id": bug.id,
+            "created_at": bug.created_at,
+            "cand_ids": list(cand_ids),
+            "sims_at_eq_a": float(sims[idx_eq_a]),
+            "sims_at_eq_b": float(sims[idx_eq_b]),
+            "sims_at_late": float(sims[3]),
+            "X": X_mat.tolist(),
+        })
+        return X_mat
+
+    alk._extract_features_for_bug = _spy_extract
+    alk.train()
+    alk._extract_features_for_bug = _orig_extract
+
+    # Verify real rank_test_bugs() on an eval-time query at t=2000 (no cand_pools -> uses internal TF-IDF pool + mask)
+    captured_eval_calls: list[dict] = []
+
+    def _spy_eval_extract(bug, bug_idx, sims, top_k_indices, cand_ids):
+        X_mat = _orig_extract(bug, bug_idx, sims, top_k_indices, cand_ids)
+        captured_eval_calls.append({
+            "bug_id": bug.id,
+            "cand_ids": list(cand_ids),
+            "sims_at_eq_a": float(sims[idx_eq_a]),
+            "sims_at_eq_b": float(sims[idx_eq_b]),
+            "sims_at_late": float(sims[3]),
+            "X": X_mat.tolist(),
+        })
+        return X_mat
+
+    alk._extract_features_for_bug = _spy_eval_extract
+    alk_eval_ranks = alk.rank_test_bugs([q_eval])
+    alk._extract_features_for_bug = _orig_extract
+
+    # Also verify training-vs-eval feature consistency for identical query timestamp t=2000
+    alk_train_b = [c for c in captured_train_calls if c["bug_id"] == "201"]
+    # Evaluate dev1, dev2, dev3 via real rank_test_bugs(cand_pools=[[1,2,3]]) to check features for excluded devs
+    captured_eval_all: list[list[list[float]]] = []
+    def _spy_eval_all(bug, bug_idx, sims, top_k_indices, cand_ids):
+        X_mat = _orig_extract(bug, bug_idx, sims, top_k_indices, cand_ids)
+        captured_eval_all.append(X_mat.tolist())
+        return X_mat
+    alk._extract_features_for_bug = _spy_eval_all
+    alk.rank_test_bugs([q_eval], cand_pools=[[1, 2, 3]])
+    alk._extract_features_for_bug = _orig_extract
+
     return {
         "ltr_groups": list(grp_ltr),
         "ltr_X": X_ltr.tolist(),
@@ -598,7 +645,10 @@ def _run_equal_ts_order_check(swap_eq_order: bool) -> dict:
         "rec_d1": rec_d1_tr,
         "rec_d2": rec_d2_tr,
         "cm_d2_eval": cm_d2_eval,
-        "alk_X_b": alk_X_b.tolist(),
+        "alk_train_b": alk_train_b,
+        "alk_eval_calls": captured_eval_calls,
+        "alk_eval_ranks": alk_eval_ranks,
+        "alk_eval_all_X": captured_eval_all[0] if captured_eval_all else [],
     }
 
 _ord1 = _run_equal_ts_order_check(swap_eq_order=False)
@@ -624,11 +674,58 @@ test("Equal-TS: recency includes strictly earlier bug for dev1 (c30=1, c90=1)",
      f"Got {_ord1['rec_d1']}")
 test("Equal-TS: LTRDataBuilder only emits strictly-prior candidate row (group=[1])",
      _ord1["ltr_groups"] == [1], f"Got {_ord1['ltr_groups']}")
-test("Equal-TS: Alkhazi features exclude equal-time dev2 (exp=0, comp=0, prod=0, c30=0) and later dev3",
-     _ord1["alk_X_b"][1][10] == 0.0 and _ord1["alk_X_b"][1][6] == 0.0 and _ord1["alk_X_b"][1][9] == 0.0 and _ord1["alk_X_b"][1][11] == 0.0 and _ord1["alk_X_b"][2][10] == 0.0,
-     f"Got dev2={_ord1['alk_X_b'][1]}, dev3={_ord1['alk_X_b'][2]}")
+test("Equal-TS: real Alkhazi.train() masks equal/future sims and admits only prior dev1",
+     len(_ord1["alk_train_b"]) == 1
+     and _ord1["alk_train_b"][0]["cand_ids"] == [1]
+     and _ord1["alk_train_b"][0]["sims_at_eq_a"] < 0.0
+     and _ord1["alk_train_b"][0]["sims_at_eq_b"] < 0.0
+     and _ord1["alk_train_b"][0]["sims_at_late"] < 0.0,
+     f"Got {_ord1['alk_train_b']}")
+test("Equal-TS: real Alkhazi.rank_test_bugs() masks equal/future sims and returns only prior dev1",
+     len(_ord1["alk_eval_calls"]) == 1
+     and _ord1["alk_eval_calls"][0]["cand_ids"] == [1]
+     and _ord1["alk_eval_calls"][0]["sims_at_eq_a"] < 0.0
+     and _ord1["alk_eval_calls"][0]["sims_at_eq_b"] < 0.0
+     and _ord1["alk_eval_calls"][0]["sims_at_late"] < 0.0
+     and _ord1["alk_eval_ranks"] == [[1]],
+     f"Got calls={_ord1['alk_eval_calls']}, ranks={_ord1['alk_eval_ranks']}")
+test("Equal-TS: real Alkhazi eval features exclude equal-time dev2 and later dev3",
+     len(_ord1["alk_eval_all_X"]) == 3
+     and _ord1["alk_eval_all_X"][1][10] == 0.0
+     and _ord1["alk_eval_all_X"][1][6] == 0.0
+     and _ord1["alk_eval_all_X"][1][9] == 0.0
+     and _ord1["alk_eval_all_X"][1][11] == 0.0
+     and _ord1["alk_eval_all_X"][2][10] == 0.0,
+     f"Got dev2={_ord1['alk_eval_all_X'][1] if len(_ord1['alk_eval_all_X'])>1 else None}")
 test("Equal-TS: Results completely invariant to bug-ID ordering of equal-time bugs",
      _ord1 == _ord2, f"Order1 != Order2")
+
+# Strict Offline Model Loading Regression Tests (no silent network fallback)
+section("Strict Offline Model Loading Tests (local_files_only=True)")
+from src.models.transformer_classifier import TransformerBugClassifier as _TTransClf
+
+try:
+    _TAssigner(model_name="nonexistent-local-model-xyz-58588")
+    test("OfflineLoad: BugAssigner raises FileNotFoundError on missing cache", False, "No exception raised")
+except FileNotFoundError as _exc:
+    test("OfflineLoad: BugAssigner raises FileNotFoundError on missing cache",
+         "local_files_only=True" in str(_exc), f"Unexpected message: {_exc}")
+
+try:
+    _tclf_missing = _TTransClf(model_name="nonexistent-local-roberta-xyz-58588")
+    _tclf_missing.load("nonexistent_checkpoint_dir_xyz_58588")
+    test("OfflineLoad: TransformerBugClassifier.load() raises FileNotFoundError on missing dir", False, "No exception raised")
+except FileNotFoundError as _exc:
+    test("OfflineLoad: TransformerBugClassifier.load() raises FileNotFoundError on missing dir",
+         "not found" in str(_exc).lower(), f"Unexpected message: {_exc}")
+
+try:
+    _tclf_fit_missing = _TTransClf(model_name="nonexistent-local-roberta-xyz-58588")
+    _tclf_fit_missing.fit([_TBug(1, "crash", "critical", "core")], {1: 1}, epochs=1)
+    test("OfflineLoad: TransformerBugClassifier.fit() raises FileNotFoundError on missing HF cache", False, "No exception raised")
+except FileNotFoundError as _exc:
+    test("OfflineLoad: TransformerBugClassifier.fit() raises FileNotFoundError on missing HF cache",
+         "local_files_only=True" in str(_exc), f"Unexpected message: {_exc}")
 
 # ===========================================================================
 # Summary
