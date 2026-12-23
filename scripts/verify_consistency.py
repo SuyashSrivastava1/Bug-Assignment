@@ -141,13 +141,21 @@ def main() -> None:
         ]:
             check(marker in content, f"Email-order marker '{marker}' present in {name}")
 
-    # 2. LaTeX logs: 0 errors, 0 undefined refs/cites, 0 '??' in PDFs
+    # 2. LaTeX logs: 0 errors, 0 undefined refs/cites, 0 prose Overfull \hbox > 5pt, 0 '??' in PDFs
     for log_name in ["main.log", "Highlighted_Manuscript.log"]:
         log = (FR / log_name).read_text(encoding="utf-8", errors="replace").splitlines()
         errs = [ln for ln in log if ln.startswith("! ")]
         undef = [ln for ln in log if "undefined" in ln.lower() and ("reference" in ln.lower() or "citation" in ln.lower())]
         check(len(errs) == 0, f"{log_name}: 0 LaTeX errors (found {len(errs)})")
         check(len(undef) == 0, f"{log_name}: 0 undefined refs/cites (found {len(undef)})")
+        if log_name == "main.log":
+            prose_overfull = [
+                ln for ln in log
+                if (m := re.search(r"Overfull \\hbox \((\d+\.\d+)pt too wide\) in paragraph at lines (\d+)--(\d+)", ln))
+                and float(m.group(1)) > 5.0
+                and int(m.group(2)) > 170
+            ]
+            check(len(prose_overfull) == 0, f"main.log: 0 prose Overfull \\hbox > 5pt (found {len(prose_overfull)}: {prose_overfull})")
     check("??" not in main_pdf_txt, "Main_Manuscript.pdf: 0 '??' unresolved refs")
     check("??" not in hl_pdf_txt, "Highlighted_Manuscript.pdf: 0 '??' unresolved refs")
 
@@ -299,8 +307,19 @@ def main() -> None:
         check("overtaking alkhazi et al. on 5-fold" not in content.lower(), f"No unlabeled 'overtaking alkhazi et al. on 5-fold' in {name}")
         check("added empirical benchmarks across all four" not in content.lower(), f"No dropped-DistilRoBERTa 'added empirical benchmarks across all four' in {name}")
         check("all 52 remaining references print active dois" not in content.lower(), f"No false 'all 52 remaining references' in {name}")
+        check("48 crossref-assigned dois" not in content.lower(), f"No '48 Crossref-assigned DOIs' in {name}")
         check("complete doi coverage" not in content.lower(), f"No false 'complete DOI coverage' in {name}")
         check("rigorous empirical isolation" not in content.lower(), f"No 'rigorous empirical isolation' in {name}")
+
+    # Balanced parentheses check on every paragraph of Response_to_Reviewers.docx
+    resp_doc_obj = docx.Document(str(FR / "Response_to_Reviewers.docx"))
+    unbalanced_paras = [
+        (idx, p.text[:80])
+        for idx, p in enumerate(resp_doc_obj.paragraphs)
+        if p.text.startswith("Author response:") or p.text.startswith("Author action:")
+        if p.text.count("(") != p.text.count(")")
+    ]
+    check(len(unbalanced_paras) == 0, f"Response_to_Reviewers.docx: all Author paragraphs have balanced parens (found {len(unbalanced_paras)}: {unbalanced_paras})")
 
     for name, author_txt in [("Response_to_Reviewers.docx", resp_docx_author), ("Response_to_Reviewers.pdf", resp_pdf_author)]:
         check("zero-leakage" not in author_txt.lower(), f"No 'zero-leakage' in {name} author text")
@@ -312,6 +331,7 @@ def main() -> None:
         check("semantically orthogonal" not in compact_m, f"No 'semantically orthogonal' in {name}")
         check("do not by themselves show improved ranking" in compact_m, f"Has TreeSHAP caveat in {name}")
         check("scale-dependent augmentation" in compact_m, f"Has Section I scale-dependent SPW framing in {name}")
+        check("48.98%–58.27%" in content or "48.98%--58.27%" in content or "58.27%" in content, f"Has '58.27%' in {name}")
         compact_ns = re.sub(r"\s+", "", content)
         for sname in ["run_all_experiments.py", "generate_latex_artifacts.py", "verify_consistency.py", "parse_msr2013.py", "base.py", "assigner.py"]:
             check(sname in compact_ns, f"{name} mentions script {sname}")
