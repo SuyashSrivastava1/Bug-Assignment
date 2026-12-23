@@ -19,6 +19,7 @@ matplotlib>=3.8
 flask>=3.0
 flask-cors>=4.0
 
-# Document Verification
+# Document Verification & Hardware Telemetry
 python-docx>=1.1
 pdfplumber>=0.11
+psutil>=5.9

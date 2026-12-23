@@ -383,7 +383,7 @@ else:
         _builder = LTRDataBuilder(assigner_eval)
         _X_tr, _y_tr, _grp_tr, _fnames_tr = _builder.build_training_data(train_bugs, all_resolutions, k=20)
         _trainer = LTRTrainer()
-        _trainer.train(_X_tr, _y_tr, _grp_tr, _fnames_tr)
+        _trainer.train(_X_tr, _y_tr, _grp_tr)
         _trainer.save_model(str(_tmp_ltr_path))
         assigner_eval.load_ltr_model(str(_tmp_ltr_path))
         info(f"Loaded temporary trained LTR model from {_tmp_ltr_path}")
