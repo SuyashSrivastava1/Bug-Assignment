@@ -173,12 +173,15 @@ class BugAssigner:
         # Vectorized temporal index arrays for O(log m) zero-leakage lookups
         self._has_timestamps: bool = False
         self._default_fix_time: float = 24.0
+        self._hist_created_arr: np.ndarray = np.empty(0, dtype=np.float64)
         self._dev_idx_arr: dict[int, np.ndarray] = {}
         self._dev_created_arr: dict[int, np.ndarray] = {}
         self._dev_closed_ts_sorted: dict[int, np.ndarray] = {}
         self._dev_closed_ft_cumsum: dict[int, np.ndarray] = {}
         self._dev_comp_first_idx: dict[int, dict[str, int]] = {}
         self._dev_first_comp_idx_sorted: dict[int, np.ndarray] = {}
+        self._dev_comp_first_ts: dict[int, dict[str, float]] = {}
+        self._dev_first_comp_ts_sorted: dict[int, np.ndarray] = {}
 
         # Pre-encode the 6 prototype sentences once at init time.
         # Shape: (6, embedding_dim) — reused for every assign() call.
@@ -245,8 +248,12 @@ class BugAssigner:
             self._dev_bug_indices[dev_id].append(idx)
             self._dev_components[dev_id].add(bug.module)
 
-        # Build vectorized temporal index arrays for O(log m) zero-leakage lookups
+        # Build vectorized temporal index arrays for O(log m) strict timestamp lookups
         self._has_timestamps = any(getattr(b, "created_at", 0.0) > 0.0 for b in historical_bugs)
+        self._hist_created_arr = np.array(
+            [getattr(b, "created_at", 0.0) for b in historical_bugs],
+            dtype=np.float64,
+        )
         valid_fts = [
             getattr(b, "fix_time_hours", 24.0)
             for b in historical_bugs
@@ -260,17 +267,25 @@ class BugAssigner:
         self._dev_closed_ft_cumsum = {}
         self._dev_comp_first_idx = {}
         self._dev_first_comp_idx_sorted = {}
+        self._dev_comp_first_ts = {}
+        self._dev_first_comp_ts_sorted = {}
 
         for dev_id, indices in self._dev_bug_indices.items():
-            idx_arr = np.array(indices, dtype=np.int32)
+            if self._has_timestamps:
+                ordered_pairs = sorted(
+                    (float(getattr(historical_bugs[i], "created_at", 0.0)), i)
+                    for i in indices
+                )
+                created_arr = np.array([p[0] for p in ordered_pairs], dtype=np.float64)
+                idx_arr = np.array([p[1] for p in ordered_pairs], dtype=np.int32)
+            else:
+                idx_arr = np.array(indices, dtype=np.int32)
+                created_arr = np.zeros(len(indices), dtype=np.float64)
             self._dev_idx_arr[dev_id] = idx_arr
-            self._dev_created_arr[dev_id] = np.array(
-                [getattr(historical_bugs[i], "created_at", 0.0) for i in indices],
-                dtype=np.float64,
-            )
+            self._dev_created_arr[dev_id] = created_arr
 
             closed_pairs = sorted(
-                (getattr(historical_bugs[i], "closed_at", 0.0), getattr(historical_bugs[i], "fix_time_hours", 24.0))
+                (float(getattr(historical_bugs[i], "closed_at", 0.0)), float(getattr(historical_bugs[i], "fix_time_hours", 24.0)))
                 for i in indices
             )
             self._dev_closed_ts_sorted[dev_id] = np.array([p[0] for p in closed_pairs], dtype=np.float64)
@@ -279,13 +294,19 @@ class BugAssigner:
             cumsum[1:] = np.cumsum(ft_vals)
             self._dev_closed_ft_cumsum[dev_id] = cumsum
 
-            first_comp: dict[str, int] = {}
+            first_comp_idx: dict[str, int] = {}
+            first_comp_ts: dict[str, float] = {}
             for i in indices:
                 mod = historical_bugs[i].module
-                if mod not in first_comp:
-                    first_comp[mod] = i
-            self._dev_comp_first_idx[dev_id] = first_comp
-            self._dev_first_comp_idx_sorted[dev_id] = np.array(sorted(first_comp.values()), dtype=np.int32)
+                ts_i = float(getattr(historical_bugs[i], "created_at", 0.0))
+                if mod not in first_comp_idx or i < first_comp_idx[mod]:
+                    first_comp_idx[mod] = i
+                if mod not in first_comp_ts or ts_i < first_comp_ts[mod]:
+                    first_comp_ts[mod] = ts_i
+            self._dev_comp_first_idx[dev_id] = first_comp_idx
+            self._dev_first_comp_idx_sorted[dev_id] = np.array(sorted(first_comp_idx.values()), dtype=np.int32)
+            self._dev_comp_first_ts[dev_id] = first_comp_ts
+            self._dev_first_comp_ts_sorted[dev_id] = np.array(sorted(first_comp_ts.values()), dtype=np.float64)
 
         if self._dev_bug_indices:
             self._active_developers = [d for d in developers if d.id in self._dev_bug_indices]
@@ -393,17 +414,15 @@ class BugAssigner:
             comp_match = bug.module in self._dev_components.get(dev.id, set())
             return valid_indices, float(dev.experience), float(dev.fix_time), float(dev.domain_skill), comp_match
 
-        if bug_idx is not None:
-            cut = int(np.searchsorted(idx_arr, bug_idx, side="left"))
-            cutoff_pos = bug_idx
-            query_ts = getattr(bug, "created_at", 0.0)
-        elif getattr(bug, "created_at", 0.0) > 0.0:
-            query_ts = bug.created_at
+        query_ts = float(getattr(bug, "created_at", 0.0))
+        use_strict_ts = query_ts > 0.0
+        if use_strict_ts:
             cut = int(np.searchsorted(self._dev_created_arr[dev.id], query_ts, side="left"))
-            cutoff_pos = int(idx_arr[cut]) if cut < len(idx_arr) else len(self._historical_bugs)
+        elif bug_idx is not None:
+            cut = int(np.searchsorted(idx_arr, bug_idx, side="left"))
+            query_ts = 0.0
         else:
             cut = len(idx_arr)
-            cutoff_pos = len(self._historical_bugs)
             query_ts = float("inf")
 
         valid_indices = idx_arr[:cut]
@@ -416,11 +435,17 @@ class BugAssigner:
         else:
             ft = self._default_fix_time
 
-        first_comp_sorted = self._dev_first_comp_idx_sorted[dev.id]
-        n_comps = int(np.searchsorted(first_comp_sorted, cutoff_pos, side="left"))
-        ds = min(100.0, 50.0 + n_comps * 10.0)
-        comp_match = self._dev_comp_first_idx[dev.id].get(bug.module, 10**9) < cutoff_pos
+        if use_strict_ts:
+            first_comp_ts_sorted = self._dev_first_comp_ts_sorted[dev.id]
+            n_comps = int(np.searchsorted(first_comp_ts_sorted, query_ts, side="left"))
+            comp_match = self._dev_comp_first_ts[dev.id].get(bug.module, float("inf")) < query_ts
+        else:
+            cutoff_pos = bug_idx if bug_idx is not None else len(self._historical_bugs)
+            first_comp_sorted = self._dev_first_comp_idx_sorted[dev.id]
+            n_comps = int(np.searchsorted(first_comp_sorted, cutoff_pos, side="left"))
+            comp_match = self._dev_comp_first_idx[dev.id].get(bug.module, 10**9) < cutoff_pos
 
+        ds = min(100.0, 50.0 + n_comps * 10.0)
         return valid_indices, exp, ft, ds, comp_match
 
     def _get_recency_features(
@@ -438,16 +463,16 @@ class BugAssigner:
         if idx_arr is None or len(idx_arr) == 0:
             return 0.0, 0.0, 3650.0
 
-        query_ts = getattr(bug, "created_at", 0.0)
-        if bug_idx is None and query_ts <= 0.0:
-            query_ts = float("inf")
-
-        if bug_idx is not None:
-            cut = int(np.searchsorted(idx_arr, bug_idx, side="left"))
-        elif query_ts < float("inf"):
+        query_ts = float(getattr(bug, "created_at", 0.0))
+        if self._has_timestamps and query_ts > 0.0:
             cut = int(np.searchsorted(self._dev_created_arr[dev_id], query_ts, side="left"))
+        elif bug_idx is not None:
+            cut = int(np.searchsorted(idx_arr, bug_idx, side="left"))
+            if query_ts <= 0.0:
+                query_ts = float("inf")
         else:
             cut = len(idx_arr)
+            query_ts = float("inf")
 
         if cut <= 0:
             return 0.0, 0.0, 3650.0
@@ -538,8 +563,14 @@ class BugAssigner:
         sim_sparse = cosine_similarity(new_sparse, self._historical_sparse)[0]
         similarities = (sim_dense * w_dense) + (sim_sparse * w_sparse)
 
-        if bug_idx is not None:
-            similarities[bug_idx:] = -1.0  # Prevent self-retrieval AND future-retrieval
+        if self._has_timestamps and getattr(bug, "created_at", 0.0) > 0.0:
+            similarities = similarities.copy()
+            similarities[self._hist_created_arr >= bug.created_at] = -1.0
+            if bug_idx is not None:
+                similarities[bug_idx] = -1.0
+        elif bug_idx is not None:
+            similarities = similarities.copy()
+            similarities[bug_idx:] = -1.0  # Fallback when timestamps are unavailable
 
         top_k_indices = similarities.argsort()[-k:][::-1]
 
@@ -702,8 +733,14 @@ class BugAssigner:
         sim_sparse = cosine_similarity(new_sparse, self._historical_sparse)[0]
         similarities = (sim_dense * w_dense) + (sim_sparse * w_sparse)
 
-        if bug_idx is not None:
-            similarities[bug_idx:] = -1.0  # Prevent self-retrieval AND future-retrieval
+        if self._has_timestamps and getattr(new_bug, "created_at", 0.0) > 0.0:
+            similarities = similarities.copy()
+            similarities[self._hist_created_arr >= new_bug.created_at] = -1.0
+            if bug_idx is not None:
+                similarities[bug_idx] = -1.0
+        elif bug_idx is not None:
+            similarities = similarities.copy()
+            similarities[bug_idx:] = -1.0  # Fallback when timestamps are unavailable
 
         top_k_indices = similarities.argsort()[-k:][::-1]
 

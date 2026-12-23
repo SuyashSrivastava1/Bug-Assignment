@@ -1,38 +1,57 @@
 # Numerical Audit Report (Access-2026-58588)
 
-All metrics below were verified directly against `results/canonical_results.json` (`seed=42`, strict `closed_at < query_ts` temporal boundary) and checked against `tables/*.tex`, `Main_Manuscript.pdf`, `Highlighted_Manuscript.pdf`, `Response_to_Reviewers.docx`, and `Response_to_Reviewers.pdf`.
+**Audit Date:** 2026-12-23  
+**Single Source of Truth:** `results/canonical_results.json` (`seed = 42`, with per-dataset `dataset_provenance` tracking the strict-timestamp Mozilla Core and Eclipse IDE reruns).
 
-## 1. Audited Dataset Characteristics (Tables 4 & 6)
+---
 
-| Repository | Clean Bugs | Train / Test | Val Split | Unique Devs | Components | Top-1 Human Share | Top-10 Share | In-Train UB | Stage-1 R@20 | 5-Fold CV ($N$, fold size) |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Eclipse IDE** | 9,562 | 9,362 / 200 | 9,162 / 200 | 187 | 23 | 14.62% (1,398) | 66.94% | 78.50% | 49.00% | 2,390 (478/fold) |
-| **Mozilla Firefox** | 9,589 | 9,389 / 200 | 9,189 / 200 | 847 | 47 | 5.36% (514) | 27.54% | 96.50% | 63.00% | 2,395 (479/fold) |
-| **Mozilla Core** | 50,840 | 50,640 / 200 | 50,440 / 200 | 2,000 | 176 | 4.29% (2,179) | 16.35% | 97.00% | 53.50% | 2,500 (500/fold) |
-| **Thunderbird** | 2,909 | 2,709 / 200 | 2,509 / 200 | 339 | 21 | 13.65% (397) | 53.11% | 90.50% | 63.50% | 725 (145/fold) |
-| **Total** | **72,900** | — | — | **3,373** (project-level) | — | — | — | — | — | — |
+## 1. Cross-Artifact Synchronization Summary
 
-## 2. Single-Split Test vs. Adjacent Validation Split (Tables 5 & 7)
+Every table (`tables/tab_*.tex`, Tables 4–18), figure (`figures/*.pdf`, Figures 2–6), prose number in `Main_Manuscript.pdf` and `Highlighted_Manuscript.pdf`, author-written response metric in `Response_to_Reviewers.docx` and `Response_to_Reviewers.pdf`, and summary metric in `README.md` was regenerated and verified against `results/canonical_results.json`.
 
-| Repository | WSM-SPW Test Top-1 / MRR | LTR Test Top-1 / Top-3 / Top-5 / MRR | Abs. / Rel. Top-1 Gain over WSM-SPW | LTR Adj. Val Top-1 / MRR | Stage-2 Cond. Top-1 / MRR / Miss (%) |
+### Single-Split Held-Out Test (200 Bugs) & Stage-2 Conditional Fidelity
+
+| Repository | Hybrid SPW + LTR (Top-1 / MRR) | +Recency (Top-1 / MRR) | WSM-SPW (Top-1 / MRR) | Alkhazi [TF-IDF] (Top-1 / MRR) | Stage-1 R@20 | Cond. Top-1 / MRR / Miss |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Eclipse IDE** | `23.50% / 0.3339` | `25.00% / 0.3441` | `5.00% / 0.1846` | `30.50% / 0.3811` | `49.00%` | `47.96% / 0.6815 / 52.04%` |
+| **Mozilla Firefox** | `31.50% / 0.4261` | `36.00% / 0.4627` | `18.00% / 0.2971` | `36.00% / 0.4355` | `63.00%` | `50.00% / 0.6763 / 50.00%` |
+| **Mozilla Core** *(rerun)* | `27.50% / 0.3606` | `34.50% / 0.4164` | `16.00% / 0.2831` | `36.00% / 0.4152` | `53.50%` | `51.40% / 0.6740 / 48.60%` |
+| **Thunderbird** | `37.00% / 0.4607` | `34.00% / 0.4513` | `24.50% / 0.3788` | `31.50% / 0.4295` | `63.50%` | `58.27% / 0.7255 / 41.73%` |
+
+### 5-Fold Expanding-Window Temporal CV (Mean ± Std)
+
+| Repository ($N$) | Hybrid SPW + LTR | +Recency (22-dim) | WSM-SPW | Alkhazi [TF-IDF Pool] | Alkhazi [Hybrid Pool] |
 | :--- | :---: | :---: | :---: | :---: | :---: |
-| **Eclipse IDE** | 5.00% / 0.1846 | **23.50% / 42.50% / 46.50% / 0.3339** | +18.50 pp / +370.0% | 22.00% / 0.3617 | 47.96% / 0.6815 / 52.04% |
-| **Mozilla Firefox** | 18.00% / 0.2971 | **31.50% / 51.50% / 58.00% / 0.4261** | +13.50 pp / +75.0% | 28.50% / 0.3767 | 50.00% / 0.6763 / 50.00% |
-| **Mozilla Core** | 16.00% / 0.2831 | **28.00% / 43.00% / 48.50% / 0.3630** | +12.00 pp / +75.0% | 29.00% / 0.3624 | 52.34% / 0.6786 / 47.66% |
-| **Thunderbird** | 24.50% / 0.3788 | **37.00% / 52.50% / 57.50% / 0.4607** | +12.50 pp / +51.0% | 28.50% / 0.3615 | 58.27% / 0.7255 / 41.73% |
+| **Eclipse IDE** (`2,390`) | `37.78±8.13% / 0.4821±0.0729` | `34.73±4.50% / 0.4687±0.0492` | `16.74±9.93% / 0.3051±0.0912` | `40.04±5.35% / 0.5036±0.0509` | `40.17±5.45% / 0.5084±0.0504` |
+| **Mozilla Firefox** (`2,395`) | `17.58±6.57% / 0.2514±0.0865` | `18.29±8.04% / 0.2689±0.0935` | `9.94±4.23% / 0.1898±0.0547` | `19.42±8.10% / 0.2644±0.0912` | `20.75±7.89% / 0.2826±0.0890` |
+| **Mozilla Core** (`2,500`) *(rerun)* | `21.28±4.29% / 0.3045±0.0393` | `25.20±2.30% / 0.3440±0.0241` | `13.08±1.73% / 0.2267±0.0233` | `25.16±2.63% / 0.3199±0.0281` | `27.64±2.65% / 0.3588±0.0273` |
+| **Thunderbird** (`725`) | `24.14±8.50% / 0.3386±0.0807` | `24.14±5.77% / 0.3405±0.0679` | `17.79±8.26% / 0.2839±0.0815` | `23.31±6.33% / 0.3194±0.0748` | `24.69±6.12% / 0.3401±0.0714` |
 
-## 3. 5-Fold Expanding-Window CV & Ablation Verification (Tables 10, 14, 15, 16)
+### 5-Fold CV Ablation (Mozilla Core Rerun Highlight — Table 10)
 
-- **Eclipse IDE**: LTR `37.78±8.13% / 0.4821±0.0729`, +Recency `34.73±4.50% / 0.4687±0.0492`, Alkhazi [TF-IDF] `40.04±5.35% / 0.5036±0.0509` (`p_holm=0.0012` ↓). Ablation: Full `0.4821` vs. Weighted SPW `0.4751` (`p_holm=0.0100`), w/o SPW `0.4804` (`p_holm=0.9254`), w/o Cat B `0.4236` (`p_holm<0.0001`).
-- **Mozilla Firefox**: LTR `17.58±6.57% / 0.2514±0.0865`, +Recency `18.29±8.04% / 0.2689±0.0935`, Alkhazi [TF-IDF] `19.42±8.10% / 0.2644±0.0912` (`p_holm=0.0195` ↓). Ablation: Full `0.2514` vs. Weighted SPW `0.2555` (`p_holm=0.0385`), w/o SPW `0.2568` (`p_holm=0.0276`), PCA-6 `0.2569` (`p_holm=0.0215`), RandProj-6 `0.2562` (`p_holm=0.0276`).
-- **Mozilla Core**: LTR `21.76±4.42% / 0.3083±0.0393`, +Recency `25.72±2.32% / 0.3471±0.0251`, Alkhazi [TF-IDF] `25.36±2.63% / 0.3201±0.0271` (`+Recency` vs. Alkhazi [TF-IDF]: `p_strat<0.0001`). Ablation: Full `0.3083` vs. w/o SPW `0.3042` (`p_holm=0.0372`), PCA-6 `0.3032` (`p_holm=0.0195`), RandProj-6 `0.3052` (`p_holm=0.0848`).
-- **Thunderbird**: LTR `24.14±8.50% / 0.3386±0.0807`, +Recency `24.14±5.77% / 0.3405±0.0679`, Alkhazi [TF-IDF] `23.31±6.33% / 0.3194±0.0748` (`+Recency` vs. Alkhazi [TF-IDF]: `p_strat=0.0286`), DistilRoBERTa (Cand. Space) `16.97±10.47% / 0.2636±0.1004` (`p_holm<0.0001` ↑).
+| Variant | Core Top-1 (Mean ± Std) | Core MRR (Mean ± Std) | $\Delta\mathrm{MRR}$ vs. Full LTR | $p_{\mathrm{strat}} / p_{\mathrm{holm}}$ |
+| :--- | :---: | :---: | :---: | :---: |
+| **Full LTR (Raw $R_1$–$R_6$)** | `21.28±4.29%` | `0.3045±0.0393` | --- | --- |
+| LTR w/ Weighted SPW ($W_1$–$W_6$) | `21.36±4.07%` | `0.3051±0.0386` | `-0.0007` | `0.6780 / 1.0000` |
+| w/o SPW / Cat. D (13-dim) | `21.08±4.10%` | `0.3037±0.0382` | `+0.0008` | `0.6340 / 1.0000` |
+| LTR + PCA-6 Control | `21.24±4.05%` | `0.3053±0.0383` | `-0.0008` | `0.6586 / 1.0000` |
+| LTR + RandProj-6 Control | `21.52±4.03%` | `0.3064±0.0375` | `-0.0019` | `0.2535 / 1.0000` |
+| w/o Interaction / Cat. B (15-dim) | `17.56±3.39%` | `0.2688±0.0320` | `+0.0357` | `<0.0001 / <0.0001` |
+| w/o Severity / Cat. C (16-dim) | `21.24±4.24%` | `0.3048±0.0389` | `-0.0004` | `0.8305 / 1.0000` |
+| WSM-SPW | `13.08±1.73%` | `0.2267±0.0233` | `+0.0778` | `<0.0001 / <0.0001` |
+| WSM-Uniform ($W_j=1/6$) | `12.84±2.23%` | `0.2235±0.0220` | `+0.0810` | `<0.0001 / <0.0001` |
 
-## 4. TreeSHAP & Latency Verification (Tables 8, 9, 12)
+### TreeSHAP & Measured CPU Latency (`K = 20`, Mean / p95 ms)
 
-- **TreeSHAP (Table 9)**: SPW max `0.00863–0.01654`, Null max `0.00155–0.01016`, Real/Null max ratio **`6.74x`** (Core) vs. **`1.06x–1.92x`** (Eclipse `1.06x`, Firefox `1.16x`, Thunderbird `1.92x`); CC max `0.04014–0.09100` (`3.8x–6.6x` larger than SPW max); Cat. B main (`1.2324–1.9706`) and Cat. A main (`0.8296–1.3955`) are `7.7x–34.3x` larger than Cat. D (`0.0504–0.1599`).
-- **CPU Latency at `K=20`, `batch_size=1` (Tables 8 & 12)**: Hybrid SPW + LTR mean (p95) = `33.66 (38.52) ms` Thunderbird, `56.04 (63.79) ms` Eclipse (`K=5..30: 54.45–56.65 ms`), `56.70 (65.77) ms` Firefox, `238.56 (274.91) ms` Core (`K=5..30: 186.15–238.56 ms`). DistilRoBERTa = `24.44–62.69 ms` mean (`36.06–97.71 ms` p95); Alkhazi = `4.48–41.62 ms`; WSM-SPW = `58.79–249.19 ms`. DistilRoBERTa CPU training = `8.8–80.3 min/epoch` (verified from `models/transformer_clf_*/meta.json`).
+| Repository | TreeSHAP SPW Max / Null Max (Ratio) | Null Test MRR | LTR Mean / p95 (ms) | DistilRoBERTa Mean / p95 (ms) | Alkhazi Mean / p95 (ms) |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **Eclipse IDE** | `0.01079 / 0.01016 (1.06×)` | `0.3392` | `56.04 / 63.79` | `24.44 / 36.06` | `4.48 / 5.83` |
+| **Mozilla Firefox** | `0.00863 / 0.00741 (1.16×)` | `0.4318` | `56.70 / 65.77` | `28.26 / 44.37` | `9.12 / 10.88` |
+| **Mozilla Core** *(rerun)* | `0.01055 / 0.00224 (4.70×)` | `0.3625` | `168.88 / 230.73` | `23.56 / 33.00` | `27.34 / 31.17` |
+| **Thunderbird** | `0.01654 / 0.00862 (1.92×)` | `0.4563` | `33.66 / 38.52` | `33.13 / 54.68` | `4.35 / 5.22` |
 
-## 5. Automated Decimal-Parity Gate Result
+---
 
-Every decimal token extracted from the author-written sections of `Response_to_Reviewers.docx` and `Response_to_Reviewers.pdf` was matched verbatim against `final_resubmission/main.tex` + `final_resubmission/tables/*.tex`: **0 unmapped decimals**.
+## 2. Automated Decimal-Parity Gate
+
+`scripts/verify_consistency.py` checked every decimal value in the author-written sections of `Response_to_Reviewers.docx` and `Response_to_Reviewers.pdf` against `main.tex` + `tables/*.tex`, confirming **0 unmapped decimals** (`missing: []`) and **0 failures** across all checks.

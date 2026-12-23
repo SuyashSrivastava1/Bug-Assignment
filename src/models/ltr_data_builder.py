@@ -84,6 +84,8 @@ class LTRDataBuilder:
 
         dev_by_id = {d.id: d for d in self.assigner._active_developers}
         hist_bugs = self.assigner._historical_bugs
+        has_ts = getattr(self.assigner, "_has_timestamps", False)
+        hist_created = getattr(self.assigner, "_hist_created_arr", None)
 
         for start in range(0, n_train, batch_size):
             end = min(n_train, start + batch_size)
@@ -99,7 +101,11 @@ class LTRDataBuilder:
                     continue
 
                 sims = sims_batch[offset]
-                sims[bug_idx:] = -1.0  # Prevent self-retrieval AND future-retrieval
+                if has_ts and hist_created is not None and getattr(bug, "created_at", 0.0) > 0.0:
+                    sims[hist_created >= bug.created_at] = -1.0  # Strict t(h) < t(B_new)
+                    sims[bug_idx] = -1.0
+                else:
+                    sims[bug_idx:] = -1.0  # Fallback when timestamps are unavailable
 
                 if len(sims) <= k:
                     top_k_indices = np.argsort(sims)[::-1]

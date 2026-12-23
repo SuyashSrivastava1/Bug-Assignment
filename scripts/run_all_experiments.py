@@ -189,6 +189,9 @@ def evaluate_assigner_exact(
     for i, bug in enumerate(eval_bugs):
         actual = resolutions[bug.id]
         s = hybrid_sims[i]
+        if assigner._has_timestamps and getattr(bug, "created_at", 0.0) > 0.0:
+            s = s.copy()
+            s[assigner._hist_created_arr >= bug.created_at] = -1.0
         if len(s) <= k:
             top_k_idx = np.argsort(s)[::-1]
         else:

@@ -46,17 +46,17 @@ SBERT + Cosine (Val-Selected) & 22.50 & 39.00 & 44.50 & 0.3345 & 24.00 & 45.50 &
 kNN Majority Voting & 23.00 & 42.50 & 47.00 & 0.3365 & 25.00 & 42.00 & 53.50 & 0.3594$^{\dagger\uparrow}$ \\
 SVM (Candidate Space) & 26.50 & 40.00 & 43.50 & 0.3430 & 23.50 & 38.50 & 46.50 & 0.3375$^{\dagger\uparrow}$ \\
 SVM (Full Pool) & 26.00 & 36.50 & 41.00 & 0.3249 & 22.50 & 36.50 & 42.00 & 0.3205$^{\dagger\uparrow}$ \\
-Alkhazi et al. (2020) [TF-IDF Pool] & 36.50 & 45.50 & 49.00 & 0.4162 & 31.50 & 54.50 & 58.50 & 0.4295 \\
-Alkhazi et al. (2020) [Hybrid Pool] & 37.50 & 49.00 & 52.50 & 0.4400$^{\dagger\downarrow}$ & 32.00 & 55.50 & 62.00 & 0.4487 \\
+Alkhazi et al. (2020) [TF-IDF Pool] & 36.00 & 45.50 & 49.00 & 0.4152$^{*\downarrow}$ & 31.50 & 54.50 & 58.50 & 0.4295 \\
+Alkhazi et al. (2020) [Hybrid Pool] & 38.00 & 49.50 & 52.50 & 0.4418$^{\dagger\downarrow}$ & 32.00 & 55.50 & 62.00 & 0.4487 \\
 DistilRoBERTa (Dipongkor 2023, Full Pool) & 17.00 & 32.00 & 37.00 & 0.2768$^{*\uparrow}$ & 24.00 & 44.50 & 53.00 & 0.3801$^{\dagger\uparrow}$ \\
 DistilRoBERTa (Dipongkor 2023, Cand. Space) & 21.00 & 36.00 & 41.50 & 0.3044$^{*\uparrow}$ & 27.50 & 46.00 & 51.00 & 0.3873$^{\dagger\uparrow}$ \\
 WSM-Uniform ($W_j=1/6$) & 16.00 & 34.50 & 44.50 & 0.2754$^{\dagger\uparrow}$ & 22.00 & 48.50 & 55.50 & 0.3636$^{\dagger\uparrow}$ \\
 WSM-SPW & 16.00 & 37.50 & 45.00 & 0.2831$^{\dagger\uparrow}$ & 24.50 & 49.00 & 55.50 & 0.3788$^{\dagger\uparrow}$ \\
-\textbf{Hybrid SPW + LTR (Proposed)} & \textbf{28.00} & \textbf{43.00} & \textbf{48.50} & \textbf{0.3630} & \textbf{37.00} & \textbf{51.00} & \textbf{57.50} & \textbf{0.4607} \\
-Hybrid SPW + LTR + Recency (22-dim) & 34.00 & 48.00 & 52.00 & 0.4130 & 34.00 & 55.00 & 61.50 & 0.4513 \\
+\textbf{Hybrid SPW + LTR (Proposed)} & \textbf{27.50} & \textbf{43.00} & \textbf{48.50} & \textbf{0.3606} & \textbf{37.00} & \textbf{51.00} & \textbf{57.50} & \textbf{0.4607} \\
+Hybrid SPW + LTR + Recency (22-dim) & 34.50 & 48.50 & 51.50 & 0.4164 & 34.00 & 55.00 & 61.50 & 0.4513 \\
 \midrule
-Stage-2 Cond.\ (Hybrid SPW + LTR, $d^*\!\in C_i$) & 52.34 & 80.37 & 90.65 & 0.6786 & 58.27 & 80.31 & 90.55 & 0.7255 \\
-Stage-2 Cond.\ (+ Recency, $d^*\!\in C_i$) & 63.55 & 89.72 & 97.20 & 0.7719 & 53.54 & 86.61 & 96.85 & 0.7106 \\
+Stage-2 Cond.\ (Hybrid SPW + LTR, $d^*\!\in C_i$) & 51.40 & 80.37 & 90.65 & 0.6740 & 58.27 & 80.31 & 90.55 & 0.7255 \\
+Stage-2 Cond.\ (+ Recency, $d^*\!\in C_i$) & 64.49 & 90.65 & 96.26 & 0.7783 & 53.54 & 86.61 & 96.85 & 0.7106 \\
 \bottomrule
 \end{tabular}%
 }

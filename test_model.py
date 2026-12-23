@@ -507,6 +507,129 @@ test(
     f"Expected 10.0h (strictly < 2000.0), got {_ft_at_boundary}h",
 )
 
+# Comprehensive Equal-Timestamp Isolation Regression Suite (Both Bug-ID Orderings)
+import numpy as _np
+from src.models.ltr_data_builder import LTRDataBuilder as _TLTRBuilder
+from src.models.alkhazi_ltr import AlkhaziLTRBaseline as _TAlkhazi
+
+def _run_equal_ts_order_check(swap_eq_order: bool) -> dict:
+    # Earlier bug (t=1000, closed=1500, dev=1, mod='Core', prod='App')
+    b_early = _TBug(
+        id="100", description="segmentation fault in layout engine parser",
+        severity="critical", module="Core", product="App",
+        created_at=1000.0, closed_at=1500.0, fix_time_hours=12.0,
+    )
+    # Two equal-timestamp bugs at t=2000:
+    #   b_eq_a (dev=2, mod='Net', prod='NetProd')
+    #   b_eq_b (dev=1, mod='UI',  prod='App')
+    b_eq_a = _TBug(
+        id="200", description="segmentation fault in layout engine parser network socket",
+        severity="critical", module="Net", product="NetProd",
+        created_at=2000.0, closed_at=2000.0, fix_time_hours=80.0,
+    )
+    b_eq_b = _TBug(
+        id="201", description="segmentation fault in layout engine parser network socket",
+        severity="critical", module="UI", product="App",
+        created_at=2000.0, closed_at=2500.0, fix_time_hours=90.0,
+    )
+    # Later bug (t=3000, dev=3, mod='Core', prod='App')
+    b_late = _TBug(
+        id="300", description="segmentation fault in layout engine parser network socket",
+        severity="critical", module="Core", product="App",
+        created_at=3000.0, closed_at=3500.0, fix_time_hours=20.0,
+    )
+    eq_pair = [b_eq_b, b_eq_a] if swap_eq_order else [b_eq_a, b_eq_b]
+    hist = [b_early] + eq_pair + [b_late]
+    res = {"100": 1, "200": 2, "201": 1, "300": 3}
+    devs = [
+        _TDev(id=1, name="dev1", experience=2, fix_time=50.0, success_rate=100.0, workload=0.0, domain_skill=70.0),
+        _TDev(id=2, name="dev2", experience=1, fix_time=80.0, success_rate=100.0, workload=0.0, domain_skill=60.0),
+        _TDev(id=3, name="dev3", experience=1, fix_time=20.0, success_rate=100.0, workload=0.0, domain_skill=60.0),
+    ]
+
+    a = _TAssigner(alpha=0.5)
+    a.fit(hist, devs, res)
+
+    # 1. LTRDataBuilder: for b_eq_b (actual=dev1), only b_early (dev1) is strictly < 2000.0.
+    #    dev2 (from b_eq_a at t=2000) and dev3 (from b_late at t=3000) MUST NOT enter candidate pool.
+    builder = _TLTRBuilder(a)
+    X_ltr, y_ltr, grp_ltr, fnames_ltr = builder.build_training_data(hist, res, k=5, include_recency=True)
+    # Only b_eq_b (actual=dev1, prior candidate={dev1}) can be retained among equal-time bugs;
+    # b_early has 0 prior bugs, b_eq_a has actual=dev2 not in {dev1}, b_late has actual=dev3 not in {dev1, dev2}.
+    idx_eq_a = next(i for i, b in enumerate(hist) if b.id == "200")
+    idx_eq_b = next(i for i, b in enumerate(hist) if b.id == "201")
+
+    # 2. Candidate retrieval via _get_candidate_features_with_embedding (actual path)
+    cand_feats_b, _ = a._get_candidate_features_with_embedding(b_eq_b, k=5)
+    cand_ids_b = [d.id for d, _ in (cand_feats_b or [])]
+    cand_feats_a, _ = a._get_candidate_features_with_embedding(b_eq_a, k=5)
+    cand_ids_a = [d.id for d, _ in (cand_feats_a or [])]
+
+    # 3. Temporal stats & recency for dev1 and dev2 at t=2000 (both bug_idx and eval-time bug_idx=None)
+    vi_d1_tr, exp_d1_tr, ft_d1_tr, ds_d1_tr, cm_d1_tr = a._get_temporal_stats(devs[0], b_eq_a, bug_idx=idx_eq_a)
+    vi_d2_tr, exp_d2_tr, ft_d2_tr, ds_d2_tr, cm_d2_tr = a._get_temporal_stats(devs[1], b_eq_b, bug_idx=idx_eq_b)
+    rec_d1_tr = a._get_recency_features(1, b_eq_a, bug_idx=idx_eq_a)
+    rec_d2_tr = a._get_recency_features(2, b_eq_b, bug_idx=idx_eq_b)
+
+    # Eval-time query at t=2000 (not in hist)
+    q_eval = _TBug(id="999", description="segmentation fault in layout engine parser network socket",
+                   severity="critical", module="Net", product="NetProd", created_at=2000.0)
+    cand_eval, _ = a._get_candidate_features_with_embedding(q_eval, k=5)
+    cand_ids_eval = [d.id for d, _ in (cand_eval or [])]
+    _, _, _, _, cm_d2_eval = a._get_temporal_stats(devs[1], q_eval, bug_idx=None)
+
+    # 4. AlkhaziLTRBaseline: strict timestamp isolation on training & evaluation paths
+    alk = _TAlkhazi(k=5)
+    alk.fit(hist, res)
+    sims_b = (alk._train_tfidf[idx_eq_b:idx_eq_b+1] @ alk._train_tfidf.T).toarray()[0]
+    sims_b[alk._train_created_arr >= b_eq_b.created_at] = -1.0
+    tk_b = _np.argsort(sims_b)[-5:][::-1]
+    alk_X_b = alk._extract_features_for_bug(b_eq_b, idx_eq_b, sims_b, tk_b, [1, 2, 3])
+    # dev2 (row 1) has only b_eq_a at t=2000 -> exp=0, c30=0, c90=0, comp_cnt=0, prod_cnt=0
+    # dev1 (row 0) has b_early at t=1000 (mod='Core', prod='App') -> exp=1, prod_cnt=1, comp_cnt=0 (b_eq_b is 'UI')
+    return {
+        "ltr_groups": list(grp_ltr),
+        "ltr_X": X_ltr.tolist(),
+        "cand_ids_a": cand_ids_a,
+        "cand_ids_b": cand_ids_b,
+        "cand_ids_eval": cand_ids_eval,
+        "d1_stats": (len(vi_d1_tr), exp_d1_tr, ft_d1_tr, ds_d1_tr, cm_d1_tr),
+        "d2_stats": (len(vi_d2_tr), exp_d2_tr, ft_d2_tr, ds_d2_tr, cm_d2_tr),
+        "rec_d1": rec_d1_tr,
+        "rec_d2": rec_d2_tr,
+        "cm_d2_eval": cm_d2_eval,
+        "alk_X_b": alk_X_b.tolist(),
+    }
+
+_ord1 = _run_equal_ts_order_check(swap_eq_order=False)
+_ord2 = _run_equal_ts_order_check(swap_eq_order=True)
+
+test("Equal-TS: b_eq_b candidate pool excludes equal-time dev2 & later dev3 (order 1)",
+     _ord1["cand_ids_b"] == [1], f"Got {_ord1['cand_ids_b']}")
+test("Equal-TS: b_eq_a candidate pool includes earlier dev1 only (order 1)",
+     _ord1["cand_ids_a"] == [1], f"Got {_ord1['cand_ids_a']}")
+test("Equal-TS: eval-time query at t=2000 excludes equal-time & later bugs",
+     _ord1["cand_ids_eval"] == [1] and _ord1["cm_d2_eval"] is False,
+     f"Got cands={_ord1['cand_ids_eval']}, cm_d2={_ord1['cm_d2_eval']}")
+test("Equal-TS: dev2 has 0 exp, default ft, 50.0 domain_skill, False comp_match at t=2000",
+     _ord1["d2_stats"][0] == 0 and _ord1["d2_stats"][1] == 0.0 and _ord1["d2_stats"][3] == 50.0 and _ord1["d2_stats"][4] is False,
+     f"Got {_ord1['d2_stats']}")
+test("Equal-TS: dev1 has strictly earlier b_early (exp=1, ft=12.0, ds=60.0) at t=2000",
+     _ord1["d1_stats"][0] == 1 and _ord1["d1_stats"][1] == 1.0 and abs(_ord1["d1_stats"][2] - 12.0) < 1e-6 and _ord1["d1_stats"][3] == 60.0,
+     f"Got {_ord1['d1_stats']}")
+test("Equal-TS: recency excludes equal-time bug for dev2 (c30=0, c90=0, days=3650)",
+     _ord1["rec_d2"] == (0.0, 0.0, 3650.0), f"Got {_ord1['rec_d2']}")
+test("Equal-TS: recency includes strictly earlier bug for dev1 (c30=1, c90=1)",
+     _ord1["rec_d1"][0] == 1.0 and _ord1["rec_d1"][1] == 1.0 and _ord1["rec_d1"][2] > 0.0,
+     f"Got {_ord1['rec_d1']}")
+test("Equal-TS: LTRDataBuilder only emits strictly-prior candidate row (group=[1])",
+     _ord1["ltr_groups"] == [1], f"Got {_ord1['ltr_groups']}")
+test("Equal-TS: Alkhazi features exclude equal-time dev2 (exp=0, comp=0, prod=0, c30=0) and later dev3",
+     _ord1["alk_X_b"][1][10] == 0.0 and _ord1["alk_X_b"][1][6] == 0.0 and _ord1["alk_X_b"][1][9] == 0.0 and _ord1["alk_X_b"][1][11] == 0.0 and _ord1["alk_X_b"][2][10] == 0.0,
+     f"Got dev2={_ord1['alk_X_b'][1]}, dev3={_ord1['alk_X_b'][2]}")
+test("Equal-TS: Results completely invariant to bug-ID ordering of equal-time bugs",
+     _ord1 == _ord2, f"Order1 != Order2")
+
 # ===========================================================================
 # Summary
 # ===========================================================================
