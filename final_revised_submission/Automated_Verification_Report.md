@@ -1,13 +1,18 @@
 # Automated Verification Report (Access-2026-58588)
 
-- **Run timestamp (UTC):** `2026-12-23T17:38:04Z`
+- **Run timestamp (UTC):** `2026-12-23T18:26:38Z`
+- **Git commit SHA:** `90fb3774f943137cfe195ba822ee86bdc6774fdc`
+- **Environment:** `Windows-11-10.0.26300-SP0`, `Python 3.13.7`
+- **Command:** `python scripts/verify_consistency.py --submission-dir final_revised_submission --source-dir final_resubmission --response-docx final_revised_submission/Response_to_Reviewers.docx --response-pdf final_revised_submission/Response_to_Reviewers.pdf --report-path final_revised_submission/Automated_Verification_Report.md`
 - **Execution mode:** Full local submission workspace
+- **Verification scope:** Artifact-parity checks (JSON vs. LaTeX tables/figures/PDFs/README) and Python model source-import checks (`BugAssigner`, `LTRDataBuilder`, `AlkhaziLTRBaseline`, `TransformerBugClassifier`).
+- **Full experiment execution:** **Not executed** by this script (run `scripts/run_all_experiments.py` separately for computational reproduction).
 - **Submission dir (`--submission-dir`):** `final_revised_submission`
 - **Local source dir (`--source-dir`):** `final_resubmission`
 - **Response DOCX:** `final_revised_submission\Response_to_Reviewers.docx`
 - **Response PDF:** `final_revised_submission\Response_to_Reviewers.pdf`
-- **Total checks:** 565
-- **Passed:** 565
+- **Total checks:** 573
+- **Passed:** 573
 - **Failed:** 0
 - **Skipped:** 0
 
@@ -98,6 +103,14 @@
 - [PASS] [Group A] README.md matches Mozilla Core LTR (27.50% / 0.3606)
 - [PASS] [Group A] README.md matches Thunderbird LTR (37.00% / 0.4607)
 - [PASS] [Group A] Zero stale response_letter* files in workspace
+- [PASS] [Group A] src/models/assigner.py exists and is non-empty
+- [PASS] [Group A] Import src.models.assigner.BugAssigner succeeded
+- [PASS] [Group A] src/models/ltr_data_builder.py exists and is non-empty
+- [PASS] [Group A] Import src.models.ltr_data_builder.LTRDataBuilder succeeded
+- [PASS] [Group A] src/models/alkhazi_ltr.py exists and is non-empty
+- [PASS] [Group A] Import src.models.alkhazi_ltr.AlkhaziLTRBaseline succeeded
+- [PASS] [Group A] src/models/transformer_classifier.py exists and is non-empty
+- [PASS] [Group A] Import src.models.transformer_classifier.TransformerBugClassifier succeeded
 - [PASS] [Group B] No forbidden '0.3221' in final_revised_submission/Main_Manuscript.pdf
 - [PASS] [Group B] No forbidden 'VOLUME 11, 2023' in final_revised_submission/Main_Manuscript.pdf
 - [PASS] [Group B] No forbidden 'O(1)' in final_revised_submission/Main_Manuscript.pdf

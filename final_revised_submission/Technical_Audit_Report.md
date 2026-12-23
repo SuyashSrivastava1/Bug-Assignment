@@ -50,3 +50,13 @@
 - Cleaned `website/static/index.html` (removed obsolete leave/`>95%` workload filter claims and stale `26.00% / 0.4437` Eclipse benchmark figures).
 - Annotated legacy `scripts/run_hyperparameter_sensitivity.py` docstring.
 - Verified `0` stale `response_letter*` files anywhere in the workspace.
+
+---
+
+## 6. Public-Repository Tracking & Clean-Clone Verification
+
+- **Root Cause Fixed:** Commit `90fb3774` lacked `src/models/alkhazi_ltr.py` and `src/models/transformer_classifier.py` due to an unanchored `models/` rule in `.gitignore`. Anchoring `.gitignore` to `/models/` makes both original source modules trackable while keeping `/models/` checkpoints and caches ignored.
+- **Verification Scope Separation:**
+  - `Automated_Verification_Report.md` documents the **full local submission workspace** (including untracked local LaTeX sources in `final_resubmission/` and private `Response_to_Reviewers.docx`/`.pdf`).
+  - `Public_Clone_Verification_Report.md` documents a **genuinely fresh public clone** (`--public-clone-only`), verifying public artifact parity and model source imports while explicitly reporting unavailable local LaTeX sources and private response files as `SKIPPED`.
+- **Computational Reproduction Prerequisites:** Full end-to-end execution of `scripts/run_all_experiments.py` requires the cleaned CSV datasets under `data/` (tracked in the repository except raw Bugzilla dumps) and local HuggingFace caches for `all-MiniLM-L6-v2` and `distilroberta-base` (or `--skip-transformer` to skip DistilRoBERTa fine-tuning).

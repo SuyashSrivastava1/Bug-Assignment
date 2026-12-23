@@ -1,7 +1,13 @@
 # Change Log — Strict Temporal-Isolation & Reproducibility Revision (Access-2026-58588)
 
 **Date:** 2026-12-23  
-**Git Status:** All changes remain uncommitted in the local working tree for author review (no `git commit` or `git push`).
+**Git History & Status:** Prior temporal-isolation and Mozilla Core rerun changes were pushed in commit `90fb3774f943137cfe195ba822ee86bdc6774fdc`. A subsequent independent reproducibility audit identified that `.gitignore` contained an unanchored `models/` rule that excluded `src/models/alkhazi_ltr.py` and `src/models/transformer_classifier.py` from commit `90fb3774`. The follow-up reproducibility fix below corrects `.gitignore` to `/models/`, tracks both original modules, hardens missing-cache error handling, separates local full-workspace verification (`Automated_Verification_Report.md`) from clean-clone public verification (`Public_Clone_Verification_Report.md`), and validates imports and regression tests in a fresh clone.
+
+## 0. P0 Public-Repository Reproducibility Fix (Post-`90fb3774`)
+- `.gitignore`: Anchored `models/` → `/models/` so top-level checkpoints/caches remain ignored while `src/models/alkhazi_ltr.py` and `src/models/transformer_classifier.py` are tracked.
+- `src/models/alkhazi_ltr.py` & `src/models/transformer_classifier.py`: Added both original modules to Git tracking; added actionable `FileNotFoundError` / `RuntimeError` messages in `TransformerBugClassifier` when local HuggingFace weights or saved checkpoints are absent (no silent downloads).
+- `scripts/verify_consistency.py`: Added Group A Python model source-existence and import checks (`BugAssigner`, `LTRDataBuilder`, `AlkhaziLTRBaseline`, `TransformerBugClassifier`) plus commit SHA, environment, command, and explicit artifact-parity vs. full-experiment scope reporting.
+- `final_revised_submission/Public_Clone_Verification_Report.md`: Generated from a genuinely fresh Git clone in a separate temporary directory (`--public-clone-only`), keeping private response letters and untracked local LaTeX sources explicitly `SKIPPED` rather than counted as `PASS`.
 
 ## 1. Strict Timestamp-Based Temporal Isolation (`t(h) < t(B_new)`)
 - `src/models/assigner.py`: Added `self._hist_created_arr`, sorted per-developer `(created_at, idx)` arrays in `fit()`, replaced row-index component-first-occurrence structures with timestamp-based `_dev_comp_first_ts` / `_dev_first_comp_ts_sorted`, enforced `np.searchsorted(_dev_created_arr, query_ts, side="left")` in `_get_temporal_stats()` and `_get_recency_features()`, and masked `similarities[_hist_created_arr >= query_ts] = -1.0` in `_get_candidate_features_with_embedding()` and `assign()`.

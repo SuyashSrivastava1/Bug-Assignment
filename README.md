@@ -139,9 +139,19 @@ python scripts/generate_latex_artifacts.py
 
 ### 4. Verify Consistency & Artifacts
 
+In a public repository clone (checks `results/canonical_results.json` vs. `tables/*.tex`, `figures/*.pdf`, `README.md`, tracked `final_revised_submission/*.pdf`, and Python model source imports; explicitly marks private response letters and untracked local LaTeX sources as `SKIPPED`):
+
 ```bash
-python scripts/verify_consistency.py
+python scripts/verify_consistency.py --public-clone-only --report-path final_revised_submission/Public_Clone_Verification_Report.md
 ```
+
+In a full local submission workspace containing `final_resubmission/` and private `Response_to_Reviewers.docx`/`.pdf`:
+
+```bash
+python scripts/verify_consistency.py --submission-dir final_revised_submission --source-dir final_resubmission --response-docx final_revised_submission/Response_to_Reviewers.docx --response-pdf final_revised_submission/Response_to_Reviewers.pdf --report-path final_revised_submission/Automated_Verification_Report.md
+```
+
+> *Note on Pretrained Model Weights:* `BugAssigner` (`all-MiniLM-L6-v2`) and `TransformerBugClassifier` (`distilroberta-base`) load pretrained weights with `local_files_only=True` to avoid silent network downloads during offline benchmark runs. Pre-populate your local HuggingFace cache before running full training, or pass `--skip-transformer` to `scripts/run_all_experiments.py` to skip DistilRoBERTa fine-tuning.
 
 ---
 

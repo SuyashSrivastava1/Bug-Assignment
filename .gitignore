@@ -32,8 +32,8 @@ Thumbs.db
 # Archives
 *.zip
 
-# Large Binary Caches, Models & Uncleaned Raw Corpora
-models/
+# Large Binary Caches, Models & Uncleaned Raw Corpora (root-anchored so src/models/*.py stays tracked)
+/models/
 *.pkl
 *.npy
 *.npz

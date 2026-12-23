@@ -23,13 +23,18 @@ from __future__ import annotations
 
 import argparse
 import datetime
+import importlib
 import json
 import pathlib
+import platform
 import re
+import subprocess
 import sys
 import zipfile
 
 BASE = pathlib.Path(__file__).resolve().parent.parent
+if str(BASE) not in sys.path:
+    sys.path.insert(0, str(BASE))
 CANON = json.loads((BASE / "results" / "canonical_results.json").read_text(encoding="utf-8"))
 DS = CANON["datasets"]
 REPOS = ["Eclipse IDE", "Mozilla Firefox", "Mozilla Core", "Thunderbird"]
@@ -218,6 +223,23 @@ def audit_public_repository() -> str:
         skip_check("[Group A] README.md not found — skipped README metric parity check")
 
     check(len(list(BASE.rglob("response_letter*"))) == 0, "[Group A] Zero stale response_letter* files in workspace")
+
+    # Required Python model source presence & import integrity (no weight download)
+    for rel_path, mod_name, cls_name in [
+        ("src/models/assigner.py", "src.models.assigner", "BugAssigner"),
+        ("src/models/ltr_data_builder.py", "src.models.ltr_data_builder", "LTRDataBuilder"),
+        ("src/models/alkhazi_ltr.py", "src.models.alkhazi_ltr", "AlkhaziLTRBaseline"),
+        ("src/models/transformer_classifier.py", "src.models.transformer_classifier", "TransformerBugClassifier"),
+    ]:
+        p = BASE / rel_path
+        check(p.exists() and p.stat().st_size > 0, f"[Group A] {rel_path} exists and is non-empty")
+        try:
+            mod = importlib.import_module(mod_name)
+            has_cls = hasattr(mod, cls_name)
+            check(has_cls, f"[Group A] Import {mod_name}.{cls_name} succeeded")
+        except Exception as exc:
+            check(False, f"[Group A] Import {mod_name}.{cls_name} failed: {exc}")
+
     return all_tables_txt
 
 
@@ -540,11 +562,21 @@ def main() -> None:
         rp = pathlib.Path(args.report_path)
         rp.parent.mkdir(parents=True, exist_ok=True)
         run_ts = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        try:
+            git_sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=str(BASE), text=True).strip()
+        except Exception:
+            git_sha = "unavailable"
+        cmd_str = "python " + " ".join(sys.argv)
         lines = [
             "# Automated Verification Report (Access-2026-58588)",
             "",
             f"- **Run timestamp (UTC):** `{run_ts}`",
+            f"- **Git commit SHA:** `{git_sha}`",
+            f"- **Environment:** `{platform.platform()}`, `Python {sys.version.split()[0]}`",
+            f"- **Command:** `{cmd_str}`",
             f"- **Execution mode:** {mode_desc}",
+            "- **Verification scope:** Artifact-parity checks (JSON vs. LaTeX tables/figures/PDFs/README) and Python model source-import checks (`BugAssigner`, `LTRDataBuilder`, `AlkhaziLTRBaseline`, `TransformerBugClassifier`).",
+            "- **Full experiment execution:** **Not executed** by this script (run `scripts/run_all_experiments.py` separately for computational reproduction).",
             f"- **Submission dir (`--submission-dir`):** `{sub_dir}`",
             f"- **Local source dir (`--source-dir`):** `{src_dir}`",
             f"- **Response DOCX:** `{resp_docx}`",
