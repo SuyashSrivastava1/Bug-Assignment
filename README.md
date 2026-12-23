@@ -1,6 +1,7 @@
 # Hybrid Semantic Prototype Weighting and Learning-to-Rank for Automated Bug Assignment
 
 [![Python 3.13](https://img.shields.io/badge/Python-3.13.7-blue.svg)](https://www.python.org/downloads/)
+[![CI](https://github.com/SuyashSrivastava1/Bug-Assignment/actions/workflows/ci.yml/badge.svg)](https://github.com/SuyashSrivastava1/Bug-Assignment/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![IEEE Access](https://img.shields.io/badge/IEEE%20Access-Access--2026--58588-00629B.svg)](https://ieeeaccess.ieee.org/)
 [![Reproducibility](https://img.shields.io/badge/CPU--Only-seed%3D42-orange.svg)](#reproducing-the-paper)
@@ -113,17 +114,25 @@ All metrics below are taken verbatim from [`results/canonical_results.json`](res
 
 ### 1. Install Dependencies & Prepare Offline Model Cache
 
-Install dependencies using either the flexible specification (`requirements.txt`) or the exact tested environment lock file (`requirements-lock.txt`):
+Install dependencies using either the flexible specification (`requirements.txt`) or the complete transitive environment lock file (`requirements-lock.txt`, pinning all 104 tested direct and transitive packages for Python 3.13.7 CPU-only):
 
 ```bash
 pip install -r requirements-lock.txt
 ```
 
-Pre-populate the local HuggingFace cache with the exact model revisions used in our experiments (both `BugAssigner` and `TransformerBugClassifier` enforce `local_files_only=True` and raise `FileNotFoundError` rather than silently downloading weights):
+Pre-populate the local HuggingFace cache with the exact model revisions enforced in code (`src/models/assigner.py` and `src/models/transformer_classifier.py` pass these commit SHAs with `local_files_only=True` and raise `FileNotFoundError` rather than silently downloading weights):
 
 ```bash
 huggingface-cli download sentence-transformers/all-MiniLM-L6-v2 --revision 1110a243fdf4706b3f48f1d95db1a4f5529b4d41
 huggingface-cli download distilroberta-base --revision fb53ab8802853c8e4fbdbcd0529f21fc6f459b2b
+```
+
+To run the unit, temporal-isolation, pinned-revision, and Eclipse LTR accuracy test suite in a fresh clone (automatically trains a temporary strictly-prior LTR model in a temporary directory if `models/ltr_ranker.json` is not present):
+
+```bash
+python test_model.py --unit-only   # Fast offline unit, pinned-revision & temporal-isolation checks
+python test_model.py --quick       # Includes 200-bug Eclipse LTR evaluation
+python test_model.py               # Includes full 1,912-bug Eclipse LTR evaluation
 ```
 
 ### 2. Run the Canonical Benchmark Suite
