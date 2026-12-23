@@ -132,6 +132,32 @@ PROTOTYPE_NAMES = [
 # BugAssigner
 # ---------------------------------------------------------------------------
 
+def load_offline_sentence_transformer(model_name: str = "all-MiniLM-L6-v2") -> SentenceTransformer:
+    """
+    Load a SentenceTransformer strictly from the local HuggingFace cache with zero
+    network access (compatible with sentence-transformers 2.7.x and 3.x+).
+    """
+    from pathlib import Path
+    from huggingface_hub import snapshot_download
+
+    local_path = Path(model_name)
+    if local_path.is_dir():
+        return SentenceTransformer(str(local_path))
+
+    repo_id = model_name if "/" in model_name else f"sentence-transformers/{model_name}"
+    try:
+        snapshot_dir = snapshot_download(repo_id=repo_id, local_files_only=True)
+    except Exception as exc:
+        raise FileNotFoundError(
+            f"Pretrained SentenceTransformer weights for '{repo_id}' were not found "
+            f"in the local HuggingFace cache (local_files_only=True). Pre-populate the cache "
+            f"before running offline experiments, e.g.:\n"
+            f"  huggingface-cli download sentence-transformers/all-MiniLM-L6-v2 "
+            f"--revision 1110a243fdf4706b3f48f1d95db1a4f5529b4d41"
+        ) from exc
+    return SentenceTransformer(snapshot_dir)
+
+
 class BugAssigner:
     """
     Trains on historical bug-resolution data and assigns new bugs to developers.
@@ -146,17 +172,8 @@ class BugAssigner:
     def __init__(self, alpha: float = 0.5, model_name: str = "all-MiniLM-L6-v2"):
         self.alpha: float = float(alpha)
         self.model_name: str = model_name
-        # Strict offline loading: never silently download weights over the network.
-        try:
-            self._dense_model = SentenceTransformer(self.model_name, local_files_only=True)
-        except Exception as exc:
-            raise FileNotFoundError(
-                f"Pretrained SentenceTransformer weights for '{self.model_name}' were not found "
-                f"in the local HuggingFace cache (local_files_only=True). Pre-populate the cache "
-                f"before running offline experiments, e.g.:\n"
-                f"  huggingface-cli download sentence-transformers/all-MiniLM-L6-v2 "
-                f"--revision 1110a243fdf4706b3f48f1d95db1a4f5529b4d41"
-            ) from exc
+        # Strict offline loading via local HuggingFace snapshot (zero network fallback)
+        self._dense_model = load_offline_sentence_transformer(self.model_name)
         self._sparse_model = TfidfVectorizer(
             stop_words="english",
             max_df=0.8,

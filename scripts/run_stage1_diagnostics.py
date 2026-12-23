@@ -53,15 +53,8 @@ LEGACY_TABLE2_PARAPHRASES = [
 
 
 def compute_prototype_similarity_matrix(sentences: list[str]) -> dict:
-    try:
-        model = SentenceTransformer("all-MiniLM-L6-v2", local_files_only=True)
-    except Exception as exc:
-        raise FileNotFoundError(
-            "Pretrained SentenceTransformer weights for 'all-MiniLM-L6-v2' were not found "
-            "in the local HuggingFace cache (local_files_only=True). Pre-populate the cache "
-            "via: huggingface-cli download sentence-transformers/all-MiniLM-L6-v2 "
-            "--revision 1110a243fdf4706b3f48f1d95db1a4f5529b4d41"
-        ) from exc
+    from src.models.assigner import load_offline_sentence_transformer
+    model = load_offline_sentence_transformer("all-MiniLM-L6-v2")
     emb = model.encode(sentences, show_progress_bar=False)
     sim = cosine_similarity(emb)
     off_mask = ~np.eye(6, dtype=bool)
