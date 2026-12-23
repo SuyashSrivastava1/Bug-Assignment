@@ -452,7 +452,9 @@ def write_tab_ablation(data: dict, tab_dir: Path) -> None:
                 lines.append(f"{ds_col} & {label} & \\textbf{{{t1_str}}} & \\textbf{{{mrr_str}}} & --- & --- \\\\")
             else:
                 dm = sig[vkey]["delta_mrr"]
-                d_str = f"{dm['observed_diff']:+.4f} [{dm['ci_95_low']:+.4f}, {dm['ci_95_high']:+.4f}]"
+                def _nz(x: float) -> float:
+                    return 0.0 if abs(x) < 1e-12 else x
+                d_str = f"{_nz(dm['observed_diff']):+.4f} [{_nz(dm['ci_95_low']):+.4f}, {_nz(dm['ci_95_high']):+.4f}]"
                 p_str = f"{fmt_p(dm['p_value_two_tailed'])} / {fmt_p(dm['p_value_holm_two_tailed'])}"
                 lines.append(f"{ds_col} & {label} & {t1_str} & {mrr_str} & {d_str} & {p_str} \\\\")
         lines.append(r"\midrule")
@@ -466,7 +468,7 @@ def write_tab_shap(data: dict, tab_dir: Path) -> None:
     lines = [
         r"\begin{table*}[t]",
         r"\centering",
-        r"\caption{Contextualized TreeSHAP interaction analysis across all four repositories: (Panel~A) top-5 SPW-to-candidate interaction strengths $\Phi_{j,k}$, and (Panel~B) scale comparison against main effects, candidate--candidate interactions, and a query-group-shuffled $R_1$--$R_6$ null baseline.}",
+        r"\caption{Contextualized TreeSHAP interaction analysis across all four repositories: (Panel~A) top-5 SPW-to-candidate interaction strengths $\Phi_{j,k}$, and (Panel~B) scale comparison against main effects, candidate--candidate interactions, and a query-group-shuffled $R_1$--$R_6$ null baseline. Category main effects (Cat.~A--D) report the sum of per-feature mean $|\phi_i|$ across features in each category.}",
         r"\label{tab:shap_interactions}",
         r"\renewcommand{\arraystretch}{1.14}",
         r"\resizebox{\textwidth}{!}{%",
@@ -606,7 +608,7 @@ def write_tab_temporal_cv(data: dict, tab_dir: Path) -> None:
         n_models = len(cv_models) + (1 if "DistilRoBERTa (Cand Space)" in summ else 0)
         models_here = list(cv_models)
         if "DistilRoBERTa (Cand Space)" in summ:
-            models_here.append(("DistilRoBERTa", "DistilRoBERTa (Cand Space)", False))
+            models_here.append(("DistilRoBERTa (Cand. Space)", "DistilRoBERTa (Cand Space)", False))
 
         for idx, (label, mkey, is_prop) in enumerate(models_here):
             n_fmt = f"{pooled_n:,}".replace(",", "{,}")
@@ -647,6 +649,7 @@ def write_tab_temporal_cv_top35(data: dict, tab_dir: Path) -> None:
         r"\label{tab:temporal_cv_top35}",
         r"\renewcommand{\arraystretch}{1.12}",
         r"\resizebox{\textwidth}{!}{%",
+        r"\setlength{\tabcolsep}{4.5pt}",
         r"\begin{tabular}{@{}ll ccccc c@{}}",
         r"\toprule",
         r"\textbf{Repository} & \textbf{Model} & \textbf{Fold 1} & \textbf{Fold 2} & \textbf{Fold 3} & \textbf{Fold 4} & \textbf{Fold 5} & \textbf{Mean $\pm$ Std (Top-3 / Top-5)} \\",
@@ -669,7 +672,7 @@ def write_tab_temporal_cv_top35(data: dict, tab_dir: Path) -> None:
         pooled_n = cv["fold_stratified_cv_significance"]["total_N"]
         models_here = list(cv_models)
         if "DistilRoBERTa (Cand Space)" in summ:
-            models_here.append(("DistilRoBERTa", "DistilRoBERTa (Cand Space)", False))
+            models_here.append(("DistilRoBERTa (Cand. Space)", "DistilRoBERTa (Cand Space)", False))
         n_models = len(models_here)
 
         for idx, (label, mkey, is_prop) in enumerate(models_here):
@@ -677,7 +680,7 @@ def write_tab_temporal_cv_top35(data: dict, tab_dir: Path) -> None:
             ds_col = rf"\multirow{{{n_models}}}{{*}}{{\shortstack[l]{{{ds_name}\\($N={n_fmt}$)}}}}" if idx == 0 else ""
             fcells = [f"{pf[mkey][fi]['top3']:.2f} / {pf[mkey][fi]['top5']:.2f}" for fi in range(5)]
             s = summ[mkey]
-            ms = f"{s['top3_mean']:.2f}$\\pm${s['top3_std']:.2f} / {s['top5_mean']:.2f}$\\pm${s['top5_std']:.2f}"
+            ms = f"{s['top3_mean']:.2f}$\\pm${s['top3_std']:.2f}\\,/\\,{s['top5_mean']:.2f}$\\pm${s['top5_std']:.2f}"
             if is_prop:
                 lines.append(f"{ds_col} & \\textbf{{{label}}} & " + " & ".join(f"\\textbf{{{c}}}" for c in fcells) + f" & \\textbf{{{ms}}} \\\\")
             else:

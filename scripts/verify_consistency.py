@@ -180,15 +180,20 @@ def main() -> None:
             check(val_str in resp_docx_txt, f"Response_to_Reviewers.docx contains {repo} metric {val_str}")
             check(val_str in resp_pdf_txt, f"Response_to_Reviewers.pdf contains {repo} metric {val_str}")
 
-    # 4. DOI check in main.bbl and Main_Manuscript.pdf References
+    # 4. DOI & official URL check in references.bib, main.bbl, and Main_Manuscript.pdf References
+    bib_txt = (FR / "references.bib").read_text(encoding="utf-8")
+    check("10.5555/" not in bib_txt, "references.bib has 0 invalid 10.5555/ pseudo-DOIs")
+    check("10.5555/" not in bbl_txt, "main.bbl has 0 invalid 10.5555/ pseudo-DOIs")
+    check("10.5555/" not in main_pdf_txt, "Main_Manuscript.pdf has 0 invalid 10.5555/ pseudo-DOIs")
+    check("438--440" in bbl_txt and "438" in main_pdf_txt and "440" in main_pdf_txt, "Ref. [49] prints pp. 438-440")
     bibitems = bbl_txt.split(r"\bibitem")[1:]
     check(len(bibitems) == 53, f"main.bbl has 53 bibitems (found {len(bibitems)})")
     for idx, it in enumerate(bibitems, 1):
-        has_id = ("10." in it)
-        check(has_id, f"main.bbl [{idx}] contains DOI / 10. identifier")
+        has_id = ("10." in it or "https://" in it)
+        check(has_id, f"main.bbl [{idx}] contains DOI / 10. / https:// identifier")
     pdf_ref_txt = "\n".join(main_pages[16:])
     pdf_dois = re.findall(r"10\.\d{4,9}/[^\s,;]+", pdf_ref_txt)
-    check(len(pdf_dois) >= 52, f"Main_Manuscript.pdf References contain >=52 DOIs (found {len(pdf_dois)})")
+    check(len(pdf_dois) >= 48, f"Main_Manuscript.pdf References contain >=48 Crossref DOIs (found {len(pdf_dois)})")
 
     # 5. Exact keyword match across Main_Manuscript.pdf, Highlighted_Manuscript.pdf, Response_to_Reviewers.docx
     def norm_kw(txt: str) -> str:
@@ -214,6 +219,9 @@ def main() -> None:
         "anonymous_review_artifact.zip", "https://github.com/ Assignment",
         "PASTE_YOUR", "ANONYMOUS_REPO_URL",
         "32.4--129.6", "32.4-129.6", "23.8--44.2", "23.8-44.2",
+        "14.5--78", "14.5-78",
+        "3,373 unique human developers", "2022--2026", "2022-2026", "2022–2026",
+        "-0.0000",
     ]
     import zipfile
     with zipfile.ZipFile(FR / "Response_to_Reviewers.docx", "r") as zf:
@@ -290,6 +298,9 @@ def main() -> None:
         check("against every competitive" not in content.lower(), f"No 'against every competitive' in {name}")
         check("overtaking alkhazi et al. on 5-fold" not in content.lower(), f"No unlabeled 'overtaking alkhazi et al. on 5-fold' in {name}")
         check("added empirical benchmarks across all four" not in content.lower(), f"No dropped-DistilRoBERTa 'added empirical benchmarks across all four' in {name}")
+        check("all 52 remaining references print active dois" not in content.lower(), f"No false 'all 52 remaining references' in {name}")
+        check("complete doi coverage" not in content.lower(), f"No false 'complete DOI coverage' in {name}")
+        check("rigorous empirical isolation" not in content.lower(), f"No 'rigorous empirical isolation' in {name}")
 
     for name, author_txt in [("Response_to_Reviewers.docx", resp_docx_author), ("Response_to_Reviewers.pdf", resp_pdf_author)]:
         check("zero-leakage" not in author_txt.lower(), f"No 'zero-leakage' in {name} author text")
@@ -298,8 +309,15 @@ def main() -> None:
 
     for name, content in [("Main_Manuscript.pdf", main_pdf_txt), ("Highlighted_Manuscript.pdf", hl_pdf_txt)]:
         compact_m = re.sub(r"\s+", " ", content).lower()
+        check("semantically orthogonal" not in compact_m, f"No 'semantically orthogonal' in {name}")
         check("do not by themselves show improved ranking" in compact_m, f"Has TreeSHAP caveat in {name}")
         check("scale-dependent augmentation" in compact_m, f"Has Section I scale-dependent SPW framing in {name}")
+        compact_ns = re.sub(r"\s+", "", content)
+        for sname in ["run_all_experiments.py", "generate_latex_artifacts.py", "verify_consistency.py", "parse_msr2013.py", "base.py", "assigner.py"]:
+            check(sname in compact_ns, f"{name} mentions script {sname}")
+
+    for tname in ["tab_temporal_cv.tex", "tab_temporal_cv_top35.tex"]:
+        check("DistilRoBERTa (Cand. Space)" in (FR / "tables" / tname).read_text(encoding="utf-8"), f"{tname} uses DistilRoBERTa (Cand. Space)")
 
     for repo in ["Eclipse IDE", "Mozilla Firefox", "Mozilla Core", "Thunderbird"]:
         check(len(DS[repo]["single_split_holm_family_keys"]) == 13, f"{repo}: 13 Holm-Bonferroni baselines in canonical_results.json")
