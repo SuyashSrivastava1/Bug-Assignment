@@ -8,13 +8,16 @@ end-to-end on (component: summary) -> developer_id over the training split.
 
 from __future__ import annotations
 
+import hashlib
 import json
-import time
 import random
+import time
+from datetime import datetime, timezone
 from pathlib import Path
 
 import numpy as np
 import torch
+import transformers
 from torch.utils.data import Dataset, DataLoader
 from transformers import (
     AutoTokenizer,
@@ -55,6 +58,40 @@ PINNED_TRANSFORMER_REVISIONS: dict[str, str] = {
     "distilroberta-base": "fb53ab8802853c8e4fbdbcd0529f21fc6f459b2b",
 }
 
+CHECKPOINT_SCHEMA_VERSION: int = 2
+
+REQUIRED_CACHE_KEYS: tuple[str, ...] = (
+    "schema_version",
+    "model_name",
+    "revision",
+    "data_hash",
+    "train_bug_ids_hash",
+    "n_train",
+    "num_classes",
+    "class_ids_hash",
+    "epochs",
+    "batch_size",
+    "lr",
+    "seed",
+    "max_length",
+    "tokenizer_identity",
+)
+
+
+def _sha256_json(obj) -> str:
+    payload = json.dumps(obj, separators=(",", ":"), sort_keys=True).encode("utf-8")
+    return hashlib.sha256(payload).hexdigest()
+
+
+def compute_bug_ids_hash(bugs: list) -> str:
+    """Deterministic SHA-256 over the ordered training bug IDs."""
+    return _sha256_json([str(b.id) for b in bugs])
+
+
+def compute_class_ids_hash(class_ids: list[int]) -> str:
+    """Deterministic SHA-256 over the ordered developer class IDs."""
+    return _sha256_json([int(c) for c in class_ids])
+
 
 class TransformerBugClassifier:
     """Fine-tuned distilroberta-base multi-class bug assignment classifier."""
@@ -66,7 +103,7 @@ class TransformerBugClassifier:
         revision: str | None = None,
     ) -> None:
         self.model_name = model_name
-        self.max_length = max_length
+        self.max_length = int(max_length)
         self.revision = (
             revision if revision is not None else PINNED_TRANSFORMER_REVISIONS.get(model_name)
         )
@@ -74,11 +111,192 @@ class TransformerBugClassifier:
         self.model = None
         self.class_ids: list[int] = []
         self.class_to_idx: dict[int, int] = {}
+        self.checkpoint_meta: dict | None = None
         self.device = torch.device("cpu")
 
     @staticmethod
     def _format_text(bug) -> str:
         return f"{bug.module}: {bug.description}"
+
+    def _build_expected_cache_spec(
+        self,
+        train_bugs: list,
+        train_dev_ids: list[int],
+        data_hash: str,
+        epochs: int,
+        batch_size: int,
+        lr: float,
+        seed: int,
+    ) -> dict:
+        return {
+            "schema_version": CHECKPOINT_SCHEMA_VERSION,
+            "model_name": self.model_name,
+            "revision": self.revision,
+            "data_hash": data_hash,
+            "train_bug_ids_hash": compute_bug_ids_hash(train_bugs),
+            "n_train": len(train_bugs),
+            "num_classes": len(train_dev_ids),
+            "class_ids_hash": compute_class_ids_hash(train_dev_ids),
+            "epochs": int(epochs),
+            "batch_size": int(batch_size),
+            "lr": float(lr),
+            "seed": int(seed),
+            "max_length": int(self.max_length),
+        }
+
+    @staticmethod
+    def validate_checkpoint_meta(
+        meta: dict,
+        expected: dict,
+        label_classes: list[int] | None = None,
+    ) -> tuple[bool, list[str]]:
+        """
+        Validate a saved checkpoint's meta.json against an expected training spec.
+        Returns (is_valid, list_of_mismatch_reasons).
+        """
+        if not isinstance(meta, dict):
+            return False, ["meta.json is not a JSON object"]
+
+        reasons: list[str] = []
+        for key in REQUIRED_CACHE_KEYS:
+            if key not in meta:
+                reasons.append(f"missing required key '{key}'")
+
+        if reasons:
+            return False, reasons
+
+        # Validate tokenizer_identity structure & base-model provenance
+        tok_id = meta.get("tokenizer_identity")
+        if not isinstance(tok_id, dict) or not tok_id.get("class_name"):
+            reasons.append("invalid or missing tokenizer_identity")
+        else:
+            if "model_name" in expected and tok_id.get("model_name") != expected["model_name"]:
+                reasons.append(
+                    f"tokenizer_identity.model_name mismatch: {tok_id.get('model_name')!r} != {expected['model_name']!r}"
+                )
+            if "revision" in expected and tok_id.get("revision") != expected["revision"]:
+                reasons.append(
+                    f"tokenizer_identity.revision mismatch: {tok_id.get('revision')!r} != {expected['revision']!r}"
+                )
+
+        # Compare every expected provenance/hyperparameter field
+        for key, exp_val in expected.items():
+            actual_val = meta.get(key)
+            if key == "lr":
+                try:
+                    if abs(float(actual_val) - float(exp_val)) > 1e-12:
+                        reasons.append(f"lr mismatch: {actual_val!r} != {exp_val!r}")
+                except (TypeError, ValueError):
+                    reasons.append(f"lr invalid: {actual_val!r}")
+            else:
+                if actual_val != exp_val:
+                    reasons.append(f"{key} mismatch: {actual_val!r} != {exp_val!r}")
+
+        # Cross-check label_classes.json against recorded class_ids_hash & num_classes
+        if label_classes is not None:
+            try:
+                int_classes = [int(x) for x in label_classes]
+            except (TypeError, ValueError):
+                reasons.append("label_classes.json contains non-integer class IDs")
+            else:
+                if len(int_classes) != meta.get("num_classes"):
+                    reasons.append(
+                        f"label_classes length {len(int_classes)} != num_classes {meta.get('num_classes')}"
+                    )
+                if compute_class_ids_hash(int_classes) != meta.get("class_ids_hash"):
+                    reasons.append("label_classes.json hash does not match meta.json class_ids_hash")
+
+        return len(reasons) == 0, reasons
+
+    def _try_load_cached_checkpoint(self, save_path: Path, expected: dict) -> dict | None:
+        """
+        Attempt to validate and load a cached fine-tuned checkpoint from save_path.
+        Returns loaded meta dict if valid, or None if missing/corrupted/incompatible.
+        """
+        meta_file = save_path / "meta.json"
+        classes_file = save_path / "label_classes.json"
+        if not meta_file.exists() or not classes_file.exists():
+            return None
+        try:
+            with open(meta_file, "r", encoding="utf-8") as f:
+                meta = json.load(f)
+            with open(classes_file, "r", encoding="utf-8") as f:
+                saved_classes = json.load(f)
+        except (OSError, ValueError, TypeError):
+            return None
+
+        is_valid, _reasons = self.validate_checkpoint_meta(
+            meta, expected, label_classes=saved_classes
+        )
+        if not is_valid:
+            return None
+
+        try:
+            self.load(save_path, expected_meta=expected)
+        except (FileNotFoundError, ValueError, OSError):
+            return None
+        return meta
+
+    def _load_pretrained_base(self, num_labels: int) -> None:
+        """
+        Operation 1: Load pretrained base tokenizer & classification model strictly
+        from the pinned HuggingFace revision in the local cache (local_files_only=True).
+        """
+        try:
+            self.tokenizer = AutoTokenizer.from_pretrained(
+                self.model_name,
+                revision=self.revision,
+                local_files_only=True,
+            )
+            self.model = AutoModelForSequenceClassification.from_pretrained(
+                self.model_name,
+                revision=self.revision,
+                num_labels=num_labels,
+                local_files_only=True,
+            )
+        except OSError as exc:
+            rev_flag = f" --revision {self.revision}" if self.revision else ""
+            raise FileNotFoundError(
+                f"Pretrained weights for '{self.model_name}' (revision={self.revision!r}) were not found in the local "
+                f"HuggingFace cache (local_files_only=True). Pre-download via:\n"
+                f"  huggingface-cli download {self.model_name}{rev_flag}\n"
+                f"or run with --skip-transformer."
+            ) from exc
+
+    def _extract_tokenizer_identity(self) -> dict:
+        return {
+            "class_name": type(self.tokenizer).__name__,
+            "model_name": self.model_name,
+            "revision": self.revision,
+            "name_or_path": str(getattr(self.tokenizer, "name_or_path", self.model_name)),
+            "vocab_size": int(getattr(self.tokenizer, "vocab_size", 0) or 0),
+            "pad_token_id": (
+                int(self.tokenizer.pad_token_id)
+                if getattr(self.tokenizer, "pad_token_id", None) is not None
+                else None
+            ),
+        }
+
+    def _extract_model_config(self) -> dict:
+        cfg = getattr(self.model, "config", None)
+        if cfg is None:
+            return {}
+        keys = (
+            "model_type",
+            "architectures",
+            "hidden_size",
+            "num_hidden_layers",
+            "num_attention_heads",
+            "vocab_size",
+            "max_position_embeddings",
+            "num_labels",
+        )
+        out = {}
+        for k in keys:
+            val = getattr(cfg, k, None)
+            if val is not None:
+                out[k] = val
+        return out
 
     def fit(
         self,
@@ -91,48 +309,34 @@ class TransformerBugClassifier:
         lr: float = 5e-5,
         seed: int = 42,
     ) -> dict:
-        """Fine-tune distilroberta-base on train_bugs (or load cached if data_hash matches)."""
+        """Fine-tune distilroberta-base on train_bugs (or load cached if full provenance matches)."""
+        train_dev_ids = sorted({resolutions[b.id] for b in train_bugs if b.id in resolutions})
+        expected_spec = self._build_expected_cache_spec(
+            train_bugs=train_bugs,
+            train_dev_ids=train_dev_ids,
+            data_hash=data_hash,
+            epochs=epochs,
+            batch_size=batch_size,
+            lr=lr,
+            seed=seed,
+        )
+
         if save_dir is not None:
-            save_path = Path(save_dir)
-            meta_file = save_path / "meta.json"
-            if meta_file.exists():
-                with open(meta_file, "r", encoding="utf-8") as f:
-                    meta = json.load(f)
-                if meta.get("data_hash") == data_hash and meta.get("epochs") == epochs:
-                    self.load(save_path)
-                    return meta
+            cached_meta = self._try_load_cached_checkpoint(Path(save_dir), expected_spec)
+            if cached_meta is not None:
+                return cached_meta
 
         random.seed(seed)
         np.random.seed(seed)
         torch.manual_seed(seed)
 
-        train_dev_ids = sorted({resolutions[b.id] for b in train_bugs if b.id in resolutions})
         self.class_ids = train_dev_ids
         self.class_to_idx = {did: idx for idx, did in enumerate(train_dev_ids)}
 
         texts = [self._format_text(b) for b in train_bugs]
         labels = [self.class_to_idx[resolutions[b.id]] for b in train_bugs]
 
-        try:
-            self.tokenizer = AutoTokenizer.from_pretrained(
-                self.model_name,
-                revision=self.revision,
-                local_files_only=True,
-            )
-            self.model = AutoModelForSequenceClassification.from_pretrained(
-                self.model_name,
-                revision=self.revision,
-                num_labels=len(self.class_ids),
-                local_files_only=True,
-            )
-        except OSError as exc:
-            rev_flag = f" --revision {self.revision}" if self.revision else ""
-            raise FileNotFoundError(
-                f"Pretrained weights for '{self.model_name}' (revision={self.revision!r}) were not found in the local "
-                f"HuggingFace cache (local_files_only=True). Pre-download via:\n"
-                f"  huggingface-cli download {self.model_name}{rev_flag}\n"
-                f"or run with --skip-transformer."
-            ) from exc
+        self._load_pretrained_base(num_labels=len(self.class_ids))
         self.model.to(self.device)
 
         encodings = [
@@ -180,17 +384,16 @@ class TransformerBugClassifier:
 
         train_time_s = round(time.perf_counter() - t0, 2)
         meta = {
-            "model_name": self.model_name,
-            "num_classes": len(self.class_ids),
-            "n_train": len(train_bugs),
-            "epochs": epochs,
-            "batch_size": batch_size,
-            "lr": lr,
-            "seed": seed,
-            "data_hash": data_hash,
+            **expected_spec,
+            "tokenizer_identity": self._extract_tokenizer_identity(),
+            "torch_version": torch.__version__,
+            "transformers_version": transformers.__version__,
+            "model_config": self._extract_model_config(),
+            "trained_at_utc": datetime.now(timezone.utc).isoformat(),
             "epoch_losses": epoch_losses,
             "train_time_s": train_time_s,
         }
+        self.checkpoint_meta = meta
 
         if save_dir is not None:
             self.save(save_dir, meta)
@@ -206,20 +409,61 @@ class TransformerBugClassifier:
         with open(save_path / "meta.json", "w", encoding="utf-8") as f:
             json.dump(meta, f, indent=2)
 
-    def load(self, save_dir: str | Path) -> None:
+    def load(self, save_dir: str | Path, expected_meta: dict | None = None) -> dict:
+        """
+        Operation 2: Load a previously fine-tuned local checkpoint from save_dir and
+        validate its provenance metadata against this instance's base model/revision
+        (and optional expected_meta). Never falls back to untrained base weights.
+        """
         save_path = Path(save_dir)
-        if not save_path.exists() or not (save_path / "label_classes.json").exists():
+        classes_file = save_path / "label_classes.json"
+        meta_file = save_path / "meta.json"
+        if not save_path.exists() or not classes_file.exists():
             raise FileNotFoundError(
                 f"Saved TransformerBugClassifier checkpoint not found at '{save_path}'. "
                 f"Train the classifier first or run with --skip-transformer."
             )
+        if not meta_file.exists():
+            raise ValueError(
+                f"Saved TransformerBugClassifier checkpoint at '{save_path}' is missing required 'meta.json' provenance metadata."
+            )
+
+        try:
+            with open(classes_file, "r", encoding="utf-8") as f:
+                saved_classes = json.load(f)
+            with open(meta_file, "r", encoding="utf-8") as f:
+                meta = json.load(f)
+        except (OSError, ValueError, TypeError) as exc:
+            raise ValueError(
+                f"Corrupted checkpoint metadata in '{save_path}': {exc}"
+            ) from exc
+
+        check_spec = {
+            "schema_version": CHECKPOINT_SCHEMA_VERSION,
+            "model_name": self.model_name,
+            "revision": self.revision,
+            "max_length": self.max_length,
+        }
+        if expected_meta:
+            check_spec.update(expected_meta)
+
+        is_valid, reasons = self.validate_checkpoint_meta(
+            meta, check_spec, label_classes=saved_classes
+        )
+        if not is_valid:
+            raise ValueError(
+                f"Incompatible or corrupted Transformer checkpoint at '{save_path}': "
+                + "; ".join(reasons)
+            )
+
         self.tokenizer = AutoTokenizer.from_pretrained(str(save_path), local_files_only=True)
         self.model = AutoModelForSequenceClassification.from_pretrained(str(save_path), local_files_only=True)
         self.model.to(self.device)
         self.model.eval()
-        with open(save_path / "label_classes.json", "r", encoding="utf-8") as f:
-            self.class_ids = [int(x) for x in json.load(f)]
+        self.class_ids = [int(x) for x in saved_classes]
         self.class_to_idx = {did: idx for idx, did in enumerate(self.class_ids)}
+        self.checkpoint_meta = meta
+        return meta
 
     def predict_logits(self, bugs: list, batch_size: int = 32) -> np.ndarray:
         """Return (len(bugs), num_classes) logits matrix via single forward pass per bug."""

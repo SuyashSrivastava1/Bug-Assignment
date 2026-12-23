@@ -59,9 +59,11 @@ jobs:
           python scripts/run_all_experiments.py --help
           python scripts/run_latency_benchmark.py --help
 
-      - name: Verify pinned model revisions, strict offline loading, and Alkhazi temporal isolation
+      - name: Verify pinned revisions (MiniLM, Tokenizer & Transformer Model), checkpoint metadata, and Alkhazi temporal isolation
         run: |
           python -c "
+          import json, tempfile
+          from pathlib import Path
           from unittest.mock import patch
           from src.models.bug import Bug
           from src.models.assigner import (
@@ -73,6 +75,9 @@ jobs:
           from src.models.transformer_classifier import (
               TransformerBugClassifier,
               PINNED_TRANSFORMER_REVISIONS,
+              CHECKPOINT_SCHEMA_VERSION,
+              compute_bug_ids_hash,
+              compute_class_ids_hash,
           )
 
           # 1. Verify pinned default revisions match documentation
@@ -83,9 +88,7 @@ jobs:
           # 2. Verify snapshot_download receives exact pinned revision & local_files_only=True
           seen = {}
           def _fake_snap(repo_id, revision=None, local_files_only=False):
-              seen['repo_id'] = repo_id
-              seen['revision'] = revision
-              seen['local_files_only'] = local_files_only
+              seen.update(repo_id=repo_id, revision=revision, local_files_only=local_files_only)
               raise OSError('simulated cache miss')
           with patch('huggingface_hub.snapshot_download', side_effect=_fake_snap):
               try:
@@ -99,18 +102,52 @@ jobs:
               'local_files_only': True,
           }, f'Unexpected snapshot_download args: {seen}'
 
-          # 3. Verify missing local cache raises FileNotFoundError without network fallback
-          for fn in [
-              lambda: BugAssigner(model_name='nonexistent-ci-model-58588'),
-              lambda: TransformerBugClassifier(model_name='nonexistent-ci-roberta-58588').load('nonexistent_dir_58588'),
-          ]:
+          # 3. Verify BOTH AutoTokenizer.from_pretrained AND AutoModelForSequenceClassification.from_pretrained
+          seen_tok, seen_mod = {}, {}
+          class _DummyTok:
+              pad_token_id = 1
+              vocab_size = 50265
+              name_or_path = 'distilroberta-base'
+          def _tok_fail(m, revision=None, local_files_only=False, **kw):
+              seen_tok.update(model=m, revision=revision, local_files_only=local_files_only)
+              raise OSError('miss')
+          with patch('src.models.transformer_classifier.AutoTokenizer.from_pretrained', side_effect=_tok_fail):
               try:
-                  fn()
+                  TransformerBugClassifier().fit([Bug(id=1, description='crash', severity='critical', module='Core')], {1: 1}, epochs=1)
                   raise AssertionError('Expected FileNotFoundError')
               except FileNotFoundError:
                   pass
+          assert seen_tok == {'model': 'distilroberta-base', 'revision': 'fb53ab8802853c8e4fbdbcd0529f21fc6f459b2b', 'local_files_only': True}
 
-          # 4. Real AlkhaziLTRBaseline.train() and rank_test_bugs() strict timestamp isolation
+          def _mod_fail(m, revision=None, num_labels=None, local_files_only=False, **kw):
+              seen_mod.update(model=m, revision=revision, num_labels=num_labels, local_files_only=local_files_only)
+              raise OSError('miss')
+          with patch('src.models.transformer_classifier.AutoTokenizer.from_pretrained', return_value=_DummyTok()), \
+               patch('src.models.transformer_classifier.AutoModelForSequenceClassification.from_pretrained', side_effect=_mod_fail):
+              try:
+                  TransformerBugClassifier().fit([Bug(id=1, description='crash', severity='critical', module='Core')], {1: 1}, epochs=1)
+                  raise AssertionError('Expected FileNotFoundError')
+              except FileNotFoundError:
+                  pass
+          assert seen_mod == {'model': 'distilroberta-base', 'revision': 'fb53ab8802853c8e4fbdbcd0529f21fc6f459b2b', 'num_labels': 1, 'local_files_only': True}
+
+          # 4. Verify Transformer checkpoint metadata validation rejects mismatches & corruption
+          b_list = [Bug(id=1, description='crash', severity='critical', module='Core')]
+          meta = {
+              'schema_version': CHECKPOINT_SCHEMA_VERSION,
+              'model_name': 'distilroberta-base',
+              'revision': 'fb53ab8802853c8e4fbdbcd0529f21fc6f459b2b',
+              'data_hash': 'h1', 'train_bug_ids_hash': compute_bug_ids_hash(b_list),
+              'n_train': 1, 'num_classes': 1, 'class_ids_hash': compute_class_ids_hash([1]),
+              'epochs': 3, 'batch_size': 16, 'lr': 5e-5, 'seed': 42, 'max_length': 64,
+              'tokenizer_identity': {'class_name': 'RobertaTokenizerFast', 'model_name': 'distilroberta-base', 'revision': 'fb53ab8802853c8e4fbdbcd0529f21fc6f459b2b'},
+          }
+          ok, _ = TransformerBugClassifier.validate_checkpoint_meta(meta, {'revision': 'fb53ab8802853c8e4fbdbcd0529f21fc6f459b2b', 'seed': 42, 'lr': 5e-5, 'max_length': 64, 'data_hash': 'h1'}, [1])
+          assert ok
+          bad, _ = TransformerBugClassifier.validate_checkpoint_meta(meta, {'seed': 99}, [1])
+          assert not bad
+
+          # 5. Real AlkhaziLTRBaseline.train() and rank_test_bugs() strict timestamp isolation
           b0 = Bug(id='100', description='segfault in layout parser', severity='critical', module='Core', product='App', created_at=1000.0, closed_at=1500.0, fix_time_hours=12.0)
           b1 = Bug(id='200', description='segfault in layout parser socket', severity='critical', module='Net', product='NetP', created_at=2000.0, closed_at=2000.0, fix_time_hours=80.0)
           b2 = Bug(id='201', description='segfault in layout parser socket', severity='critical', module='UI', product='App', created_at=2000.0, closed_at=2500.0, fix_time_hours=90.0)
@@ -122,8 +159,13 @@ jobs:
           q = Bug(id='999', description='segfault in layout parser socket', severity='critical', module='Net', product='NetP', created_at=2000.0)
           ranks = alk.rank_test_bugs([q])
           assert ranks == [[1]], f'Expected [[1]], got {ranks}'
-          print('CI pinned-revision, offline-loading & Alkhazi strict-timestamp checks PASSED')
+          print('CI pinned-revision, metadata-validation & Alkhazi strict-timestamp checks PASSED')
           "
+
+      - name: Prepare pinned MiniLM cache and run test_model.py --unit-only
+        run: |
+          python -c "from huggingface_hub import snapshot_download; snapshot_download('sentence-transformers/all-MiniLM-L6-v2', revision='1110a243fdf4706b3f48f1d95db1a4f5529b4d41')"
+          python test_model.py --unit-only
 
       - name: Run public-clone artifact & source-import verification
         run: |

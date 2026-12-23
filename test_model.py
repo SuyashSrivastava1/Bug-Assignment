@@ -333,15 +333,44 @@ else:
 
 section("4. Accuracy Evaluation — Train / Test Split on Eclipse Dataset")
 
+import tempfile as _tempfile
+from src.models.ltr_data_builder import LTRDataBuilder as _Section4LTRBuilder
+from src.models.ltr_trainer import LTRTrainer as _Section4LTRTrainer
+
+
+def train_isolated_temp_ltr_assigner(
+    train_bugs: list,
+    train_devs: list,
+    resolutions: dict,
+    k: int = 20,
+) -> tuple[BugAssigner, _tempfile.TemporaryDirectory, Path]:
+    """
+    Fit BugAssigner and train a fresh temporary LTR checkpoint strictly on
+    train_bugs inside an isolated tempfile.TemporaryDirectory().
+
+    Never loads or mutates ignored local checkpoints such as models/ltr_ranker.json.
+    """
+    assigner_eval = BugAssigner()
+    assigner_eval.fit(train_bugs, train_devs, resolutions)
+
+    tmp_ltr_dir = _tempfile.TemporaryDirectory(prefix="bug_assign_test_ltr_")
+    tmp_ltr_path = Path(tmp_ltr_dir.name) / "ltr_ranker_temp.json"
+
+    builder = _Section4LTRBuilder(assigner_eval)
+    X_tr, y_tr, grp_tr, _fnames_tr = builder.build_training_data(train_bugs, resolutions, k=k)
+    trainer = _Section4LTRTrainer()
+    trainer.train(X_tr, y_tr, grp_tr)
+    trainer.save_model(str(tmp_ltr_path))
+    assigner_eval.load_ltr_model(str(tmp_ltr_path))
+    return assigner_eval, tmp_ltr_dir, tmp_ltr_path
+
+
 if args.unit_only:
     skip("Accuracy evaluation", "--unit-only flag set")
 elif csv_bugs is None:
     skip("Accuracy evaluation", "CSV dataset not available")
 else:
     from src.loaders.base import build_developers, build_developers_for_subset
-    from src.models.ltr_data_builder import LTRDataBuilder
-    from src.models.ltr_trainer import LTRTrainer
-    import tempfile
 
     all_bugs = csv_bugs
     all_devs, all_resolutions = build_developers(csv_dev_stats)
@@ -367,26 +396,12 @@ else:
     info(f"Test set              : {n_test:,} bugs")
     info(f"Training dev pool     : {len(train_devs):,} unique developers")
 
-    # Fit strictly on training bugs and training developer pool (no test leakage)
-    assigner_eval = BugAssigner()
-    assigner_eval.fit(train_bugs, train_devs, all_resolutions)
-
-    ltr_model_path = Path("models") / "ltr_ranker.json"
-    _tmp_ltr_dir = None
-    if ltr_model_path.exists():
-        info(f"Loading existing LTR checkpoint: {ltr_model_path}")
-        assigner_eval.load_ltr_model(str(ltr_model_path))
-    else:
-        info("No saved models/ltr_ranker.json found — training temporary LTR model strictly on train_bugs...")
-        _tmp_ltr_dir = tempfile.TemporaryDirectory(prefix="bug_assign_test_ltr_")
-        _tmp_ltr_path = Path(_tmp_ltr_dir.name) / "ltr_ranker_temp.json"
-        _builder = LTRDataBuilder(assigner_eval)
-        _X_tr, _y_tr, _grp_tr, _fnames_tr = _builder.build_training_data(train_bugs, all_resolutions, k=20)
-        _trainer = LTRTrainer()
-        _trainer.train(_X_tr, _y_tr, _grp_tr)
-        _trainer.save_model(str(_tmp_ltr_path))
-        assigner_eval.load_ltr_model(str(_tmp_ltr_path))
-        info(f"Loaded temporary trained LTR model from {_tmp_ltr_path}")
+    # Always train an isolated temporary LTR model strictly on train_bugs (never load models/ltr_ranker.json)
+    info("Training fresh temporary LTR model strictly on train_bugs (ignoring any local models/ltr_ranker.json)...")
+    assigner_eval, _tmp_ltr_dir, _tmp_ltr_path = train_isolated_temp_ltr_assigner(
+        train_bugs, train_devs, all_resolutions, k=20
+    )
+    info(f"Loaded temporary trained LTR model from {_tmp_ltr_path}")
 
     # -----------------------------------------------------------------------
     # Evaluate
@@ -754,24 +769,60 @@ test("PinnedRev: load_offline_sentence_transformer passes pinned revision & loca
      _st_rev_ok, f"Got {_seen_st_kwargs}")
 
 _seen_tr_tok: dict = {}
-def _fake_tok_from_pretrained(model_name, revision=None, local_files_only=False, **kwargs):
+def _fake_tok_fail(model_name, revision=None, local_files_only=False, **kwargs):
     _seen_tr_tok["model_name"] = model_name
     _seen_tr_tok["revision"] = revision
     _seen_tr_tok["local_files_only"] = local_files_only
-    raise OSError("simulated missing revision")
+    raise OSError("simulated missing tokenizer revision")
 
-with _mock_patch("src.models.transformer_classifier.AutoTokenizer.from_pretrained", side_effect=_fake_tok_from_pretrained):
+with _mock_patch("src.models.transformer_classifier.AutoTokenizer.from_pretrained", side_effect=_fake_tok_fail):
     try:
         _TTransClf().fit([_TBug(1, "crash", "critical", "core")], {1: 1}, epochs=1)
-        _tr_rev_ok = False
+        _tr_tok_ok = False
     except FileNotFoundError:
-        _tr_rev_ok = (
+        _tr_tok_ok = (
             _seen_tr_tok.get("model_name") == "distilroberta-base"
             and _seen_tr_tok.get("revision") == "fb53ab8802853c8e4fbdbcd0529f21fc6f459b2b"
             and _seen_tr_tok.get("local_files_only") is True
         )
-test("PinnedRev: TransformerBugClassifier.fit() passes pinned revision & local_files_only=True",
-     _tr_rev_ok, f"Got {_seen_tr_tok}")
+test("PinnedRev: AutoTokenizer.from_pretrained receives pinned revision & local_files_only=True",
+     _tr_tok_ok, f"Got {_seen_tr_tok}")
+
+# Separate test that lets AutoTokenizer succeed and verifies AutoModelForSequenceClassification.from_pretrained
+_seen_tr_model: dict = {}
+class _DummyTok:
+    pad_token_id = 1
+    vocab_size = 50265
+    name_or_path = "distilroberta-base"
+
+def _fake_tok_ok(model_name, revision=None, local_files_only=False, **kwargs):
+    return _DummyTok()
+
+def _fake_model_fail(model_name, revision=None, num_labels=None, local_files_only=False, **kwargs):
+    _seen_tr_model["model_name"] = model_name
+    _seen_tr_model["revision"] = revision
+    _seen_tr_model["num_labels"] = num_labels
+    _seen_tr_model["local_files_only"] = local_files_only
+    raise OSError("simulated missing model revision")
+
+with _mock_patch("src.models.transformer_classifier.AutoTokenizer.from_pretrained", side_effect=_fake_tok_ok), \
+     _mock_patch("src.models.transformer_classifier.AutoModelForSequenceClassification.from_pretrained", side_effect=_fake_model_fail):
+    try:
+        _TTransClf().fit(
+            [_TBug(1, "crash", "critical", "core"), _TBug(2, "hang", "normal", "ui")],
+            {1: 10, 2: 20},
+            epochs=1,
+        )
+        _tr_mod_ok = False
+    except FileNotFoundError:
+        _tr_mod_ok = (
+            _seen_tr_model.get("model_name") == "distilroberta-base"
+            and _seen_tr_model.get("revision") == "fb53ab8802853c8e4fbdbcd0529f21fc6f459b2b"
+            and _seen_tr_model.get("num_labels") == 2
+            and _seen_tr_model.get("local_files_only") is True
+        )
+test("PinnedRev: AutoModelForSequenceClassification.from_pretrained receives pinned revision & local_files_only=True",
+     _tr_mod_ok, f"Got {_seen_tr_model}")
 
 try:
     _TAssigner(model_name="nonexistent-local-model-xyz-58588")
@@ -795,6 +846,203 @@ try:
 except FileNotFoundError as _exc:
     test("OfflineLoad: TransformerBugClassifier.fit() raises FileNotFoundError on missing HF cache",
          "local_files_only=True" in str(_exc), f"Unexpected message: {_exc}")
+
+# ===========================================================================
+# Checkpoint Provenance & Cache Validation Regression Tests (Phases 1 & 3)
+# ===========================================================================
+section("Checkpoint Provenance & Cache Invalidation Tests")
+import json as _json
+import os as _os
+from src.models.transformer_classifier import (
+    CHECKPOINT_SCHEMA_VERSION as _TR_SCHEMA_VER,
+    compute_bug_ids_hash as _compute_bug_ids_hash,
+    compute_class_ids_hash as _compute_class_ids_hash,
+)
+
+# 1. Stale models/ltr_ranker.json rejection test (Phase 1)
+_orig_cwd = _os.getcwd()
+with _tempfile.TemporaryDirectory(prefix="stale_ltr_test_") as _stale_ws:
+    _stale_models_dir = Path(_stale_ws) / "models"
+    _stale_models_dir.mkdir(parents=True, exist_ok=True)
+    _stale_ckpt = _stale_models_dir / "ltr_ranker.json"
+    _stale_payload = '{"stale": "corrupted_not_xgboost_model"}'
+    _stale_ckpt.write_text(_stale_payload, encoding="utf-8")
+
+    _stale_descs = [
+        "null pointer exception in editor toolbar widget",
+        "layout rendering deadlock in browser css parser",
+        "memory leak in network socket connection pool",
+        "crash on startup when loading workspace preferences",
+        "ui freeze during syntax highlighting of java source",
+        "database index corruption after concurrent transaction",
+        "editor autocomplete menu fails on generic classes",
+        "css flexbox alignment glitch in dark theme panel",
+        "socket timeout error during tls certificate handshake",
+        "workspace preferences dialog ignores font size change",
+        "java compiler incremental build drops annotation cache",
+        "transaction rollback fails on locked sqlite table",
+    ]
+    _stale_bugs = [
+        _TBug(id=f"sb{i}", description=_stale_descs[i], severity="critical" if i % 2 == 0 else "normal",
+              module="UI" if i % 2 == 0 else "Core", created_at=float(1000 + i * 100), closed_at=float(1050 + i * 100), fix_time_hours=8.0)
+        for i in range(len(_stale_descs))
+    ]
+    _stale_res = {b.id: (1 if i % 2 == 0 else 2) for i, b in enumerate(_stale_bugs)}
+    _stale_devs = [
+        _TDev(id=1, name="dev1", experience=6, fix_time=8.0, success_rate=100.0, workload=0.0, domain_skill=70.0),
+        _TDev(id=2, name="dev2", experience=6, fix_time=8.0, success_rate=100.0, workload=0.0, domain_skill=70.0),
+    ]
+    _loaded_paths: list[str] = []
+    _orig_load_ltr = BugAssigner.load_ltr_model
+    def _spy_load_ltr(self_obj, path_arg):
+        _loaded_paths.append(str(path_arg))
+        return _orig_load_ltr(self_obj, path_arg)
+
+    try:
+        _os.chdir(_stale_ws)
+        with _mock_patch.object(BugAssigner, "load_ltr_model", autospec=True, side_effect=_spy_load_ltr):
+            _iso_assigner, _iso_tmp_dir, _iso_tmp_path = train_isolated_temp_ltr_assigner(
+                _stale_bugs, _stale_devs, _stale_res, k=5
+            )
+            _iso_ok = (
+                len(_loaded_paths) == 1
+                and Path(_loaded_paths[0]).resolve() == _iso_tmp_path.resolve()
+                and Path(_loaded_paths[0]).resolve() != _stale_ckpt.resolve()
+                and _stale_ckpt.read_text(encoding="utf-8") == _stale_payload
+                and _iso_assigner._ltr_model is not None
+                and _iso_assigner._use_ltr is True
+            )
+            _iso_tmp_dir.cleanup()
+    finally:
+        _os.chdir(_orig_cwd)
+
+test("StaleLTR: train_isolated_temp_ltr_assigner ignores stale models/ltr_ranker.json & trains fresh temp LTR",
+     _iso_ok, f"Loaded paths={_loaded_paths}")
+
+# 2. Transformer checkpoint cache hit/miss/corruption tests (Phase 3)
+_tr_bugs = [
+    _TBug(id=101, description="crash in layout parser", severity="critical", module="Core", created_at=100.0),
+    _TBug(id=102, description="hang in ui toolbar", severity="normal", module="UI", created_at=200.0),
+]
+_tr_res = {101: 10, 102: 20}
+_tr_classes = [10, 20]
+_tr_base_meta = {
+    "schema_version": _TR_SCHEMA_VER,
+    "model_name": "distilroberta-base",
+    "revision": "fb53ab8802853c8e4fbdbcd0529f21fc6f459b2b",
+    "data_hash": "hash_abc123",
+    "train_bug_ids_hash": _compute_bug_ids_hash(_tr_bugs),
+    "n_train": 2,
+    "num_classes": 2,
+    "class_ids_hash": _compute_class_ids_hash(_tr_classes),
+    "epochs": 3,
+    "batch_size": 16,
+    "lr": 5e-5,
+    "seed": 42,
+    "max_length": 64,
+    "tokenizer_identity": {
+        "class_name": "RobertaTokenizerFast",
+        "model_name": "distilroberta-base",
+        "revision": "fb53ab8802853c8e4fbdbcd0529f21fc6f459b2b",
+        "name_or_path": "distilroberta-base",
+        "vocab_size": 50265,
+        "pad_token_id": 1,
+    },
+    "torch_version": "2.13.0",
+    "transformers_version": "4.57.6",
+    "model_config": {"model_type": "roberta", "num_labels": 2},
+    "trained_at_utc": "2026-12-23T00:00:00+00:00",
+    "epoch_losses": [0.5],
+    "train_time_s": 1.0,
+}
+
+def _write_fake_tr_ckpt(ckpt_dir: Path, meta_obj, classes_obj=_tr_classes) -> None:
+    ckpt_dir.mkdir(parents=True, exist_ok=True)
+    with open(ckpt_dir / "label_classes.json", "w", encoding="utf-8") as f:
+        _json.dump(classes_obj, f)
+    if isinstance(meta_obj, str):
+        (ckpt_dir / "meta.json").write_text(meta_obj, encoding="utf-8")
+    else:
+        with open(ckpt_dir / "meta.json", "w", encoding="utf-8") as f:
+            _json.dump(meta_obj, f)
+
+class _StubLoadedModel:
+    def to(self, dev): return self
+    def eval(self): return self
+
+with _tempfile.TemporaryDirectory(prefix="tr_cache_tests_") as _tr_tmp:
+    _ckpt_dir = Path(_tr_tmp) / "ckpt_match"
+    _write_fake_tr_ckpt(_ckpt_dir, _tr_base_meta)
+
+    # 2a. Matching configuration loads saved fine-tuned model (without calling _load_pretrained_base)
+    _retrain_called = [False]
+    def _fail_if_retrain(*a, **kw):
+        _retrain_called[0] = True
+        raise RuntimeError("should not retrain on valid cache hit")
+
+    _clf_hit = _TTransClf(model_name="distilroberta-base", max_length=64)
+    with _mock_patch.object(_TTransClf, "_load_pretrained_base", side_effect=_fail_if_retrain), \
+         _mock_patch("src.models.transformer_classifier.AutoTokenizer.from_pretrained", return_value=_DummyTok()), \
+         _mock_patch("src.models.transformer_classifier.AutoModelForSequenceClassification.from_pretrained", return_value=_StubLoadedModel()):
+        _returned_meta = _clf_hit.fit(
+            _tr_bugs, _tr_res, save_dir=_ckpt_dir, data_hash="hash_abc123",
+            epochs=3, batch_size=16, lr=5e-5, seed=42,
+        )
+    test("TrCache: matching config loads cached fine-tuned model without retraining",
+         (not _retrain_called[0]) and _returned_meta.get("data_hash") == "hash_abc123" and _clf_hit.class_ids == [10, 20],
+         f"retrain={_retrain_called[0]}, class_ids={_clf_hit.class_ids}")
+
+    # 2b-2f. Mismatched provenance fields reject cache and trigger retraining from pinned base
+    _mismatch_cases = [
+        ("different base revision", {"revision": "0000000000000000000000000000000000000000"}, {}),
+        ("different data_hash", {}, {"data_hash": "hash_different_999"}),
+        ("different seed", {}, {"seed": 99}),
+        ("different learning rate", {}, {"lr": 1e-4}),
+        ("different max_length", {"max_length": 128}, {}),
+    ]
+    for _label, _init_over, _fit_over in _mismatch_cases:
+        _retrain_hit = [False]
+        def _mark_retrain(*a, **kw):
+            _retrain_hit[0] = True
+            raise RuntimeError("retrain_triggered")
+
+        _clf_m = _TTransClf(
+            model_name="distilroberta-base",
+            max_length=_init_over.get("max_length", 64),
+            revision=_init_over.get("revision", None),
+        )
+        _fit_kw = dict(save_dir=_ckpt_dir, data_hash="hash_abc123", epochs=3, batch_size=16, lr=5e-5, seed=42)
+        _fit_kw.update(_fit_over)
+        with _mock_patch.object(_TTransClf, "_load_pretrained_base", side_effect=_mark_retrain):
+            try:
+                _clf_m.fit(_tr_bugs, _tr_res, **_fit_kw)
+            except RuntimeError:
+                pass
+        test(f"TrCache: {_label} rejects cached checkpoint and triggers retrain",
+             _retrain_hit[0], f"retrain_hit={_retrain_hit[0]}")
+
+    # 2g. Corrupted checkpoint metadata is rejected by both load() (ValueError) and fit() (retrain)
+    _corrupt_dir = Path(_tr_tmp) / "ckpt_corrupt"
+    _write_fake_tr_ckpt(_corrupt_dir, "{not valid json!!!")
+    _corrupt_load_rejected = False
+    try:
+        _TTransClf().load(_corrupt_dir)
+    except ValueError:
+        _corrupt_load_rejected = True
+    test("TrCache: corrupted meta.json raises ValueError on load()",
+         _corrupt_load_rejected, "Expected ValueError on corrupted meta.json")
+
+    _corrupt_fit_retrain = [False]
+    def _mark_corrupt_retrain(*a, **kw):
+        _corrupt_fit_retrain[0] = True
+        raise RuntimeError("retrain_triggered")
+    with _mock_patch.object(_TTransClf, "_load_pretrained_base", side_effect=_mark_corrupt_retrain):
+        try:
+            _TTransClf().fit(_tr_bugs, _tr_res, save_dir=_corrupt_dir, data_hash="hash_abc123", epochs=3, batch_size=16, lr=5e-5, seed=42)
+        except RuntimeError:
+            pass
+    test("TrCache: corrupted meta.json is rejected in fit() and triggers retrain",
+         _corrupt_fit_retrain[0], "Expected corrupted cache to trigger retrain")
 
 # ===========================================================================
 # Summary
