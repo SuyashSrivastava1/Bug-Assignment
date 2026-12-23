@@ -350,18 +350,21 @@ def run_split_suite(
     sims_dense = cosine_similarity(eval_dense, assigner._historical_dense)
     sims_sparse = cosine_similarity(eval_sparse, assigner._historical_sparse)
 
-    tfidf_best, tfidf_lbl, tfidf_all = evaluate_tfidf_variants(
+    tfidf_best, tfidf_lbl, tfidf_all, r_tfidf_best = evaluate_tfidf_variants(
         train_bugs, val_bugs_for_ir, eval_bugs, resolutions,
-        dev_indices_full, dev_indices_sub, sims_sparse, assigner_sub,
+        dev_indices_full, dev_indices_sub, sims_sparse, assigner_sub, return_raw=True,
     )
-    bm25_best, bm25_lbl, bm25_all = evaluate_bm25_variants(
+    bm25_best, bm25_lbl, bm25_all, r_bm25_best = evaluate_bm25_variants(
         train_bugs, val_bugs_for_ir, eval_bugs, resolutions,
-        dev_indices_full, dev_indices_sub, train_sub_for_ir,
+        dev_indices_full, dev_indices_sub, train_sub_for_ir, return_raw=True,
     )
-    sbert_best, sbert_lbl, sbert_all = evaluate_sbert_variants(
+    sbert_best, sbert_lbl, sbert_all, r_sbert_best = evaluate_sbert_variants(
         assigner, eval_dense, sims_dense, train_bugs, val_bugs_for_ir, eval_bugs, resolutions,
-        dev_indices_full, dev_indices_sub, assigner_sub,
+        dev_indices_full, dev_indices_sub, assigner_sub, return_raw=True,
     )
+    m_tfidf_raw = _metrics_with_lists(r_tfidf_best, eval_bugs, resolutions)
+    m_bm25_raw = _metrics_with_lists(r_bm25_best, eval_bugs, resolutions)
+    m_sbert_raw = _metrics_with_lists(r_sbert_best, eval_bugs, resolutions)
 
     # 4. kNN Majority Voting (with raw lists for significance tests)
     r_knn = []
@@ -417,6 +420,9 @@ def run_split_suite(
         "WSM-SPW": m_wsm_spw,
         "WSM-Uniform": m_wsm_uni,
         "Most-Frequent-Developer": m_pop,
+        "TF-IDF + Cosine": m_tfidf_raw,
+        "BM25": m_bm25_raw,
+        "SBERT + Cosine": m_sbert_raw,
         "kNN Majority Voting": m_knn,
         "SVM (Candidate Space)": m_svm_cand,
         "SVM (Full Pool)": m_svm_full,

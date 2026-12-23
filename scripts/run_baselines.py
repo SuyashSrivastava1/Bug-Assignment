@@ -149,15 +149,18 @@ def evaluate_tfidf_variants(
     dev_indices_sub: dict[int, list[int]],
     sims_sparse_test: np.ndarray,
     assigner_sub: BugAssigner | None = None,
-) -> tuple[dict, str, dict]:
+    return_raw: bool = False,
+) -> tuple:
     """Evaluate TF-IDF Max, Top-5 Sum, and Concatenated Profile; select strongest on val."""
     t0 = time.perf_counter()
     variants_test = {}
     variants_val_mrr = {}
+    rankings_by_label: dict[str, list[list[int]]] = {}
 
     # (a1) Max & (a2) Top-5 Sum on test
     for mode, label in [("max", "Max"), ("top5_sum", "Top-5 Sum")]:
         r_test = _score_bug_aggregation(sims_sparse_test, dev_indices_full, mode)
+        rankings_by_label[label] = r_test
         m_test = compute_ranking_metrics(r_test, test_bugs, resolutions)
         m_test.pop("rr_list", None)
         variants_test[label] = m_test
@@ -169,6 +172,7 @@ def evaluate_tfidf_variants(
     X_q = prof_vec.transform([b.description for b in test_bugs])
     sims_prof = cosine_similarity(X_q, X_prof)
     r_prof = [[dev_ids[j] for j in np.argsort(sims_prof[i])[::-1]] for i in range(len(test_bugs))]
+    rankings_by_label["Concatenated Profile"] = r_prof
     m_prof = compute_ranking_metrics(r_prof, test_bugs, resolutions)
     m_prof.pop("rr_list", None)
     variants_test["Concatenated Profile"] = m_prof
@@ -197,6 +201,8 @@ def evaluate_tfidf_variants(
     best_metrics = dict(variants_test[best_label])
     best_metrics["selected_variant"] = best_label
     best_metrics["latency_ms"] = elapsed_ms
+    if return_raw:
+        return best_metrics, best_label, variants_test, rankings_by_label[best_label]
     return best_metrics, best_label, variants_test
 
 
@@ -237,7 +243,8 @@ def evaluate_bm25_variants(
     dev_indices_full: dict[int, list[int]],
     dev_indices_sub: dict[int, list[int]],
     train_sub_bugs: list,
-) -> tuple[dict, str, dict]:
+    return_raw: bool = False,
+) -> tuple:
     """Evaluate BM25 Max, Top-5 Sum, and Concatenated Profile; select strongest on val."""
     t0 = time.perf_counter()
     train_texts = [b.description for b in train_bugs]
@@ -245,8 +252,10 @@ def evaluate_bm25_variants(
     bm25_test = _compute_bm25_scores(train_texts, test_texts)
 
     variants_test = {}
+    rankings_by_label: dict[str, list[list[int]]] = {}
     for mode, label in [("max", "Max"), ("top5_sum", "Top-5 Sum")]:
         r_test = _score_bug_aggregation(bm25_test, dev_indices_full, mode)
+        rankings_by_label[label] = r_test
         m_test = compute_ranking_metrics(r_test, test_bugs, resolutions)
         m_test.pop("rr_list", None)
         variants_test[label] = m_test
@@ -254,6 +263,7 @@ def evaluate_bm25_variants(
     dev_ids, prof_docs = _build_dev_profile_docs(train_bugs, dev_indices_full)
     bm25_prof = _compute_bm25_scores(prof_docs, test_texts)
     r_prof = [[dev_ids[j] for j in np.argsort(bm25_prof[i])[::-1]] for i in range(len(test_bugs))]
+    rankings_by_label["Concatenated Profile"] = r_prof
     m_prof = compute_ranking_metrics(r_prof, test_bugs, resolutions)
     m_prof.pop("rr_list", None)
     variants_test["Concatenated Profile"] = m_prof
@@ -279,6 +289,8 @@ def evaluate_bm25_variants(
     best_metrics = dict(variants_test[best_label])
     best_metrics["selected_variant"] = best_label
     best_metrics["latency_ms"] = elapsed_ms
+    if return_raw:
+        return best_metrics, best_label, variants_test, rankings_by_label[best_label]
     return best_metrics, best_label, variants_test
 
 
@@ -293,13 +305,16 @@ def evaluate_sbert_variants(
     dev_indices_full: dict[int, list[int]],
     dev_indices_sub: dict[int, list[int]],
     assigner_sub: BugAssigner | None = None,
-) -> tuple[dict, str, dict]:
+    return_raw: bool = False,
+) -> tuple:
     """Evaluate SBERT Max, Top-5 Sum, Centroid Profile, and Concatenated Profile."""
     t0 = time.perf_counter()
     variants_test = {}
+    rankings_by_label: dict[str, list[list[int]]] = {}
 
     for mode, label in [("max", "Max"), ("top5_sum", "Top-5 Sum")]:
         r_test = _score_bug_aggregation(sims_dense_test, dev_indices_full, mode)
+        rankings_by_label[label] = r_test
         m_test = compute_ranking_metrics(r_test, test_bugs, resolutions)
         m_test.pop("rr_list", None)
         variants_test[label] = m_test
@@ -317,6 +332,7 @@ def evaluate_sbert_variants(
     centroids_mat = np.vstack(centroids)
     sims_cent = cosine_similarity(test_dense, centroids_mat)
     r_cent = [[dev_ids[j] for j in np.argsort(sims_cent[i])[::-1]] for i in range(len(test_bugs))]
+    rankings_by_label["Centroid Profile"] = r_cent
     m_cent = compute_ranking_metrics(r_cent, test_bugs, resolutions)
     m_cent.pop("rr_list", None)
     variants_test["Centroid Profile"] = m_cent
@@ -329,6 +345,7 @@ def evaluate_sbert_variants(
     prof_emb = assigner_full._dense_model.encode(concat_docs, show_progress_bar=False)
     sims_concat = cosine_similarity(test_dense, prof_emb)
     r_concat = [[dev_ids[j] for j in np.argsort(sims_concat[i])[::-1]] for i in range(len(test_bugs))]
+    rankings_by_label["Concatenated Profile"] = r_concat
     m_concat = compute_ranking_metrics(r_concat, test_bugs, resolutions)
     m_concat.pop("rr_list", None)
     variants_test["Concatenated Profile"] = m_concat
@@ -366,6 +383,8 @@ def evaluate_sbert_variants(
     best_metrics = dict(variants_test[best_label])
     best_metrics["selected_variant"] = best_label
     best_metrics["latency_ms"] = elapsed_ms
+    if return_raw:
+        return best_metrics, best_label, variants_test, rankings_by_label[best_label]
     return best_metrics, best_label, variants_test
 
 

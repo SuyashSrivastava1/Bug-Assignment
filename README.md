@@ -17,8 +17,8 @@ Official replication package for **IEEE Access Manuscript ID: `Access-2026-58588
 Automated bug assignment routes incoming issue reports to qualified developers in large software repositories. This repository implements a **two-stage CPU-only bug assignment pipeline**:
 
 1. **Stage-1 Hybrid Candidate Retrieval (`K = 20`)**: Combines dense semantic similarity (`all-MiniLM-L6-v2` Sentence-BERT) and sparse lexical matching (`TF-IDF`) to retrieve the top-20 most relevant historical bugs and extract their resolving developers.
-2. **Semantic Prototype Weighting (SPW)**: Projects each bug report onto 6 domain-expert prototype embeddings (*crash/hang*, *security/auth*, *performance/memory*, *UI/layout*, *build/config*, *regression/API*) to capture semantic bug-type context.
-3. **Zero-Leakage Feature Engineering (19-dim)**: Constructs strictly chronological developer-profile, bug-developer interaction, severity, and SPW features using only bugs resolved prior to the query timestamp.
+2. **Semantic Prototype Weighting (SPW)**: Projects each bug report onto 6 domain-expert prototype embeddings (*experience*, *fix time/urgency*, *fix reliability*, *workload/low-priority capacity*, *module/domain expertise*, *historical similarity*) to capture semantic bug-type context.
+3. **Strictly-Prior Feature Engineering (19-dim)**: Constructs strictly chronological developer-profile, bug-developer interaction, severity, and SPW features using only bugs resolved prior to the query timestamp.
 4. **Stage-2 Learning-to-Rank Reranker**: Reranks the candidate developer pool using **XGBoost LambdaMART** (`rank:ndcg`).
 5. **Interpretability & Artifact Generation**: Computes **TreeSHAP** feature attributions and programmatically generates all manuscript tables (`tables/*.tex`) and figures (`figures/*.pdf`) directly from `results/canonical_results.json`.
 
@@ -102,7 +102,7 @@ All metrics below are taken verbatim from [`results/canonical_results.json`](res
 
 ### Key Empirical Findings
 
-- **Consistent Gains Over Neural & Classical Baselines**: `Hybrid SPW + LTR` outperforms `WSM-SPW`, `kNN Majority Voting`, `SVM (Candidate Space)`, and `DistilRoBERTa (Candidate Space)` across all four repositories in both single-split and 5-fold temporal CV.
+- **Consistent Gains Over Neural & Classical Baselines**: `Hybrid SPW + LTR` outperforms `WSM-SPW`, `kNN Majority Voting`, `SVM (Candidate Space)`, and `DistilRoBERTa (Candidate Space)` across all four repositories on the 200-bug single splits and in 5-fold temporal CV (with DistilRoBERTa evaluated in 5-fold CV on Thunderbird).
 - **Comparison with Alkhazi et al. (2020)**: `Hybrid SPW + LTR` achieves the highest Top-1 and MRR on **Thunderbird** (`37.00% / 0.4607` single-split; `24.14% / 0.3386` 5-fold CV) and higher Top-3/Top-5 on **Mozilla Firefox** (`51.50% / 58.00%` vs. `50.00% / 56.50%`), while Alkhazi et al. (2020) leads in Top-1 on Eclipse IDE, Mozilla Firefox, and Mozilla Core due to strong recency and activity-frequency weighting in TF-IDF candidate pools.
 - **SPW Ablation & Controls**: Adding the 6-dimensional SPW feature block yields a statistically significant improvement on the largest repository, **Mozilla Core** (`+0.0041` MRR, `p_strat = 0.0124`, `p_holm = 0.0372` in 5-fold CV; `0.3083` vs. `0.3042` w/o SPW and `0.3032` PCA-6), while remaining statistically neutral against 13-dim, PCA-6, and RandProj-6 controls on the smaller repositories.
 - **CPU-Only Inference Latency (`K = 20`)**: End-to-end mean latency per bug is `33.66 ms` (Thunderbird), `56.70 ms` (Mozilla Firefox), `60.23 ms` (Eclipse IDE), and `238.56 ms` (Mozilla Core).

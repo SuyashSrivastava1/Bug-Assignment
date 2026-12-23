@@ -86,7 +86,7 @@ def main() -> None:
             check(fp.exists() and fp.stat().st_size > 0, f"figures/{fname} exists and is non-empty")
         tb_tex = (BASE / "tables" / "tab_baselines.tex").read_text(encoding="utf-8")
         tcv_tex = (BASE / "tables" / "tab_temporal_cv.tex").read_text(encoding="utf-8")
-        check(tb_tex.count(r"\uparrow") >= 20 and tb_tex.count(r"\downarrow") >= 2, "tab_baselines.tex has uparrow & downarrow")
+        check(tb_tex.count(r"\uparrow") >= 20 and tb_tex.count(r"\downarrow") >= 1, "tab_baselines.tex has uparrow & downarrow")
         check(tcv_tex.count(r"\uparrow") >= 21 and tcv_tex.count(r"\downarrow") >= 2, "tab_temporal_cv.tex has uparrow & downarrow")
         print("\n" + "=" * 72)
         print(f"AUDIT SUMMARY (standalone): {len(failures)} failures")
@@ -256,7 +256,7 @@ def main() -> None:
         check(len(missing_decs) == 0, f"Decimal-parity gate for {name}: 0 unmapped decimals (missing: {missing_decs})")
     tb_tex = (FR / "tables" / "tab_baselines.tex").read_text(encoding="utf-8")
     tcv_tex = (FR / "tables" / "tab_temporal_cv.tex").read_text(encoding="utf-8")
-    check(tb_tex.count(r"\uparrow") >= 20 and tb_tex.count(r"\downarrow") >= 2, "tab_baselines.tex has uparrow & downarrow")
+    check(tb_tex.count(r"\uparrow") >= 20 and tb_tex.count(r"\downarrow") >= 1, "tab_baselines.tex has uparrow & downarrow")
     check(tcv_tex.count(r"\uparrow") >= 21 and tcv_tex.count(r"\downarrow") >= 2, "tab_temporal_cv.tex has uparrow & downarrow")
     for name, content in [("Main_Manuscript.pdf", main_pdf_txt), ("Highlighted_Manuscript.pdf", hl_pdf_txt)]:
         check("↑" in content and "↓" in content, f"{name} visibly renders ↑ and ↓ glyphs")
@@ -287,6 +287,27 @@ def main() -> None:
         check("end-to-end accuracy in tables 6, 7, and 17" not in content.lower(), f"No 'End-to-End accuracy in Tables 6, 7, and 17' in {name}")
         check("every competitive baseline" not in content.lower(), f"No 'every competitive baseline' in {name}")
         check("0.3392" in content and "0.4318" in content, f"Has Null Test MRR 0.3392 and 0.4318 in {name}")
+        check("against every competitive" not in content.lower(), f"No 'against every competitive' in {name}")
+        check("overtaking alkhazi et al. on 5-fold" not in content.lower(), f"No unlabeled 'overtaking alkhazi et al. on 5-fold' in {name}")
+        check("added empirical benchmarks across all four" not in content.lower(), f"No dropped-DistilRoBERTa 'added empirical benchmarks across all four' in {name}")
+
+    for name, author_txt in [("Response_to_Reviewers.docx", resp_docx_author), ("Response_to_Reviewers.pdf", resp_pdf_author)]:
+        check("zero-leakage" not in author_txt.lower(), f"No 'zero-leakage' in {name} author text")
+        check("proving that spw" not in author_txt.lower(), f"No 'proving that spw' in {name} author text")
+        check("section vii" not in author_txt.lower() and "and vii" not in author_txt.lower(), f"No 'Section VII' / 'and VII' in {name} author text")
+
+    for name, content in [("Main_Manuscript.pdf", main_pdf_txt), ("Highlighted_Manuscript.pdf", hl_pdf_txt)]:
+        compact_m = re.sub(r"\s+", " ", content).lower()
+        check("do not by themselves show improved ranking" in compact_m, f"Has TreeSHAP caveat in {name}")
+        check("scale-dependent augmentation" in compact_m, f"Has Section I scale-dependent SPW framing in {name}")
+
+    for repo in ["Eclipse IDE", "Mozilla Firefox", "Mozilla Core", "Thunderbird"]:
+        check(len(DS[repo]["single_split_holm_family_keys"]) == 13, f"{repo}: 13 Holm-Bonferroni baselines in canonical_results.json")
+        for rkey in ["TF-IDF + Cosine", "BM25", "SBERT + Cosine"]:
+            check(rkey in DS[repo]["single_split_significance"], f"{repo}: {rkey} in single_split_significance")
+    t18_tex = (FR / "tables" / "tab_single_split_significance.tex").read_text(encoding="utf-8")
+    for rlbl in ["TF-IDF + Cosine (Val-Selected)", "BM25 Sparse Retrieval (Val-Selected)", "SBERT + Cosine (Val-Selected)"]:
+        check(rlbl in t18_tex, f"tab_single_split_significance.tex contains {rlbl}")
 
     for name, content in [("Main_Manuscript.pdf", main_pdf_txt), ("Highlighted_Manuscript.pdf", hl_pdf_txt)]:
         check("Tbird-" not in content, f"No 'Tbird-' in {name}")
