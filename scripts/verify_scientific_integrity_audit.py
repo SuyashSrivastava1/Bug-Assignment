@@ -23,7 +23,8 @@ Design guarantees:
 - Strict privacy & provenance:
   * Never writes local absolute machine paths into JSON output; local MSR 2013
     archives are labeled `external_local_msr2013_archive (path redacted)` while
-    preserving exact SHA-256 digests of all 7 local MSR JSON inputs.
+    preserving exact SHA-256 digests of all 8 local MSR JSON inputs (including
+    `bug_status.json` alongside `resolution.json`).
   * Records verifier script version & SHA-256, audited source snapshot SHA,
     live git HEAD SHA, whether the working tree was dirty (checked BEFORE writing
     any output file), and the first-stage audit report SHA-256.
@@ -48,7 +49,7 @@ import re
 import subprocess
 import sys
 import tempfile
-from collections import Counter
+from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
 
@@ -62,9 +63,13 @@ from src.loaders.base import build_developers, build_developers_for_subset
 from src.loaders.csv_loader import load as csv_load
 from src.models.transformer_classifier import compute_bug_ids_hash, compute_class_ids_hash
 
-VERIFIER_VERSION = "2.2.0-edge-audited-fail-closed"
+VERIFIER_VERSION = "2.3.0-joint-status-resolution-fail-closed"
 AUDITED_SOURCE_SNAPSHOT_SHA = "7c556c2b5d14dd1d39810eb78732c6d5c0d7df6a"
 REDACTED_MSR_LABEL = "external_local_msr2013_archive (path redacted)"
+
+CLOSED_BUG_STATUSES = frozenset({"RESOLVED", "VERIFIED", "CLOSED"})
+OPEN_BUG_STATUSES = frozenset({"UNCONFIRMED", "NEW", "ASSIGNED", "REOPENED"})
+VALID_BUG_STATUSES = CLOSED_BUG_STATUSES | OPEN_BUG_STATUSES
 
 DS_ORDER = ["Eclipse IDE", "Mozilla Firefox", "Mozilla Core", "Thunderbird"]
 DS_KEYS = ["eclipse", "firefox", "core", "thunderbird"]
@@ -445,6 +450,172 @@ def has_direct_non_fixed_relabeling_only_after_fixed(states_upper: list[str]) ->
     )
 
 
+def parse_status_history(
+    raw_history: Any,
+    utc_offset: float = 0.0,
+) -> tuple[str, list[float], list[str]]:
+    """
+    Validate and chronologically sort a bug's raw `bug_status.json` event history.
+
+    Returns (status, whens_local, states_upper):
+      - "ok"         : non-empty valid chronological event timeline of recognized Bugzilla statuses
+      - "missing"    : None or empty list
+      - "incomplete" : missing 'when'/'what', None/NaN timestamp, or empty status string ''
+      - "malformed"  : wrong container/field types or unrecognized Bugzilla status string
+
+    Never substitutes CSV Changed, closed_at, or reports.current_status.
+    """
+    st_flag, whens, states = parse_resolution_history(raw_history, utc_offset=utc_offset)
+    if st_flag != "ok":
+        return (st_flag, [], [])
+    for s in states:
+        if s == "":
+            return ("incomplete", [], [])
+        if s not in VALID_BUG_STATUSES:
+            return ("malformed", [], [])
+    return ("ok", whens, states)
+
+
+def evaluate_status_as_of_query(
+    status_whens: list[float],
+    status_states: list[str],
+    query_ts: float,
+) -> str:
+    """
+    Evaluate a historical bug's observable `bug_status` strictly before `query_ts`
+    (`when < query_ts`).
+
+    Returns one of:
+      - "closed"    : latest observable timestamp < query_ts has only closed/resolved statuses
+                      (subset of {"RESOLVED", "VERIFIED", "CLOSED"})
+      - "open"      : no event < query_ts, OR latest observable timestamp has only open statuses
+                      (subset of {"UNCONFIRMED", "NEW", "ASSIGNED", "REOPENED"})
+      - "ambiguous" : multiple events share the latest observable timestamp < query_ts mixing
+                      closed and open statuses (e.g., {"RESOLVED", "REOPENED"}) or unrecognized values;
+                      JSON array order is NEVER treated as authoritative.
+
+    Events occurring at `when == query_ts` are strictly unavailable at `query_ts`.
+    """
+    if not status_whens:
+        return "open"
+    pos = bisect.bisect_left(status_whens, query_ts)
+    if pos <= 0:
+        return "open"
+    t_last = status_whens[pos - 1]
+    lo = bisect.bisect_left(status_whens, t_last)
+    vals = set(status_states[lo:pos])
+    if vals <= CLOSED_BUG_STATUSES:
+        return "closed"
+    if vals <= OPEN_BUG_STATUSES:
+        return "open"
+    return "ambiguous"
+
+
+def evaluate_joint_resolution_status_as_of_query(
+    res_whens: list[float],
+    res_states: list[str],
+    status_whens: list[float],
+    status_states: list[str],
+    query_ts: float,
+) -> str:
+    """
+    Reconstruct joint historical eligibility strictly before `query_ts` (`when < query_ts`)
+    using BOTH `resolution.json` AND `bug_status.json`:
+
+      - If EITHER stream is "ambiguous" at its latest observable timestamp < query_ts
+        (conflicting equal-timestamp events), returns "ambiguous" regardless of JSON array order.
+      - Otherwise returns "fixed" iff unambiguous resolution == "FIXED" AND
+        unambiguous bug_status in {"RESOLVED", "VERIFIED", "CLOSED"}.
+      - Otherwise returns "not_fixed" (covering open/REOPENED status with stale FIXED resolution,
+        cleared/non-FIXED resolution with stale RESOLVED status, and pre-fix or exact-boundary queries).
+
+    Simultaneous cross-stream events at the same timestamp T are evaluated order-independently
+    because both streams apply strictly prior `when < query_ts`.
+    """
+    r_state = evaluate_resolution_as_of_query(res_whens, res_states, query_ts)
+    s_state = evaluate_status_as_of_query(status_whens, status_states, query_ts)
+    if r_state == "ambiguous" or s_state == "ambiguous":
+        return "ambiguous"
+    return "fixed" if (r_state == "fixed" and s_state == "closed") else "not_fixed"
+
+
+def is_joint_fixed_as_of_query(
+    res_whens: list[float],
+    res_states: list[str],
+    status_whens: list[float],
+    status_states: list[str],
+    query_ts: float,
+) -> bool:
+    """Return True iff the unambiguous joint (resolution, bug_status) state strictly before `query_ts` is eligible."""
+    return (
+        evaluate_joint_resolution_status_as_of_query(
+            res_whens, res_states, status_whens, status_states, query_ts
+        )
+        == "fixed"
+    )
+
+
+def classify_same_ts_status_events(
+    status_whens: list[float],
+    status_states: list[str],
+) -> tuple[bool, bool, bool]:
+    """
+    Inspect a bug's sorted `bug_status` history for equal-timestamp ties.
+    Returns (has_identical_tie, has_same_class_tie, has_conflicting_closed_vs_open_tie):
+      - identical tie        : multiple entries at timestamp `w` with the exact same status string
+      - same_class tie       : distinct strings at `w` all within OPEN_BUG_STATUSES or all within CLOSED_BUG_STATUSES
+      - conflicting tie      : distinct strings at `w` mixing closed and open statuses (or unrecognized status)
+    """
+    by_ts: dict[float, set[str]] = {}
+    counts: dict[float, int] = {}
+    for w, st in zip(status_whens, status_states):
+        counts[w] = counts.get(w, 0) + 1
+        by_ts.setdefault(w, set()).add(st)
+    has_identical = False
+    has_same_class = False
+    has_conflicting = False
+    for w, cnt in counts.items():
+        if cnt > 1:
+            vals = by_ts[w]
+            if len(vals) == 1:
+                has_identical = True
+            elif vals <= CLOSED_BUG_STATUSES or vals <= OPEN_BUG_STATUSES:
+                has_same_class = True
+            else:
+                has_conflicting = True
+    return (has_identical, has_same_class, has_conflicting)
+
+
+def find_joint_vs_res_only_discrepant_intervals(
+    res_whens: list[float],
+    res_states: list[str],
+    status_whens: list[float],
+    status_states: list[str],
+) -> list[tuple[float, float, str, str]]:
+    """
+    Return exact intervals (t_start, t_end, res_only_state, joint_state) on which
+    `evaluate_resolution_as_of_query` and `evaluate_joint_resolution_status_as_of_query`
+    disagree for any query timestamp `t_start < query_ts <= t_end`.
+    """
+    all_ts = sorted(set(res_whens) | set(status_whens))
+    if not all_ts:
+        return []
+    ivs: list[tuple[float, float, str, str]] = []
+    for idx_t, t in enumerate(all_ts):
+        t_next = all_ts[idx_t + 1] if idx_t + 1 < len(all_ts) else float("inf")
+        # Probe strictly inside (t, t_next)
+        probe = t + 0.5 if not math.isfinite(t_next) else 0.5 * (t + t_next)
+        if probe <= t:
+            probe = math.nextafter(t, float("inf"))
+        r_only = evaluate_resolution_as_of_query(res_whens, res_states, probe)
+        j_st = evaluate_joint_resolution_status_as_of_query(
+            res_whens, res_states, status_whens, status_states, probe
+        )
+        if r_only != j_st:
+            ivs.append((t, t_next, r_only, j_st))
+    return ivs
+
+
 def evaluate_stage1_as_of_query_recall(
     sims: np.ndarray,
     tr_bugs: list,
@@ -452,6 +623,7 @@ def evaluate_stage1_as_of_query_recall(
     resolutions: dict,
     dev_set: set,
     res_parsed: list[tuple[str, list[float], list[str]]] | None = None,
+    status_parsed: list[tuple[str, list[float], list[str]]] | None = None,
     last_fixed_scalar: np.ndarray | None = None,
     assign_local: np.ndarray | None = None,
     k: int = 20,
@@ -459,7 +631,8 @@ def evaluate_stage1_as_of_query_recall(
     """
     Compute Stage-1 Top-K recall and unclosed/not-fixed slot diagnostics under:
       1) Conservative CSV Changed basis (`closed_at < query_ts`)
-      2) Exact as-of-query MSR resolution-state basis (`latest(when < query_ts) == "FIXED"`),
+      2) Exact as-of-query MSR joint (resolution.json + bug_status.json) basis when
+         `status_parsed` is provided (or resolution-only if `status_parsed is None`),
          never substituting CSV Changed for missing/incomplete/malformed histories and
          excluding conflicting equal-timestamp ambiguous states with explicit accounting.
     Shared by both live local-cache diagnostics and synthetic regression tests.
@@ -472,11 +645,36 @@ def evaluate_stage1_as_of_query_recall(
 
     unc_slots = q_unc = rec_orig = rec_closed = 0
     has_msr = res_parsed is not None
-    unfx_slots = ambig_slots = unas_slots = q_unfx = q_ambig = q_unas = rec_asof = 0
+    use_joint = has_msr and (status_parsed is not None)
+    unfx_slots = ambig_slots = unas_slots = q_unfx = q_ambig = q_unas = rec_asof = rec_res_only = 0
     slots_changed_vs_scalar = 0
-    excl_invalid_tr = 0
+    slots_changed_vs_res_only = 0
+    excl_invalid_res_tr = 0
+    excl_invalid_status_tr = 0
+    excl_invalid_joint_tr = 0
     if has_msr:
-        excl_invalid_tr = sum(1 for st, _, _ in res_parsed if st != "ok")
+        excl_invalid_res_tr = sum(1 for st, _, _ in res_parsed if st != "ok")
+        if use_joint:
+            excl_invalid_status_tr = sum(1 for st, _, _ in status_parsed if st != "ok")
+            excl_invalid_joint_tr = sum(
+                1 for j in range(n_tr) if (res_parsed[j][0] != "ok" or status_parsed[j][0] != "ok")
+            )
+        else:
+            excl_invalid_joint_tr = excl_invalid_res_tr
+
+    def _eval_train_bug(j: int, tq: float) -> tuple[bool, str, str]:
+        """Return (is_valid_history, effective_state, res_only_state)."""
+        r_flag, rw, rs = res_parsed[j]
+        if r_flag != "ok":
+            return (False, "invalid", "invalid")
+        r_only = evaluate_resolution_as_of_query(rw, rs, tq)
+        if not use_joint:
+            return (True, r_only, r_only)
+        s_flag, sw, ss = status_parsed[j]
+        if s_flag != "ok":
+            return (False, "invalid", r_only)
+        j_st = evaluate_joint_resolution_status_as_of_query(rw, rs, sw, ss, tq)
+        return (True, j_st, r_only)
 
     for i, tb in enumerate(te_bugs):
         tq = float(tb.created_at)
@@ -494,18 +692,21 @@ def evaluate_stage1_as_of_query_recall(
                 unc_slots += 1
                 h_unc = True
             if has_msr:
-                st_flag, w_list, s_list = res_parsed[idx]
-                if st_flag != "ok":
+                is_valid, asof_state, r_only_state = _eval_train_bug(int(idx), tq)
+                if not is_valid:
                     unfx_slots += 1
                     h_fx = True
+                    if use_joint and r_only_state == "fixed":
+                        slots_changed_vs_res_only += 1
                 else:
-                    asof_state = evaluate_resolution_as_of_query(w_list, s_list, tq)
                     if asof_state == "ambiguous":
                         ambig_slots += 1
                         h_ambig = True
                     elif asof_state != "fixed":
                         unfx_slots += 1
                         h_fx = True
+                    if use_joint and (asof_state == "fixed") != (r_only_state == "fixed"):
+                        slots_changed_vs_res_only += 1
                     if last_fixed_scalar is not None and not np.isnan(last_fixed_scalar[idx]):
                         scalar_elig = bool(last_fixed_scalar[idx] < tq)
                         asof_elig = (asof_state == "fixed")
@@ -541,18 +742,17 @@ def evaluate_stage1_as_of_query_recall(
                 q_ambig += 1
             if h_as:
                 q_unas += 1
-            # True as-of-query resolution-state mask: only unambiguously "fixed" bugs are eligible;
+            # True as-of-query eligibility mask: only unambiguously "fixed" bugs are eligible;
             # missing/incomplete/malformed AND conflicting equal-ts "ambiguous" bugs are excluded!
-            asof_inelig_mask = np.array(
-                [
-                    not (
-                        (res_parsed[j][0] == "ok")
-                        and evaluate_resolution_as_of_query(res_parsed[j][1], res_parsed[j][2], tq) == "fixed"
-                    )
-                    for j in range(n_tr)
-                ],
-                dtype=bool,
-            )
+            asof_inelig_mask = np.zeros(n_tr, dtype=bool)
+            res_only_inelig_mask = np.zeros(n_tr, dtype=bool)
+            for j in range(n_tr):
+                is_valid, eff_st, r_only_st = _eval_train_bug(j, tq)
+                if (not is_valid) or eff_st != "fixed":
+                    asof_inelig_mask[j] = True
+                if r_only_st != "fixed":
+                    res_only_inelig_mask[j] = True
+
             s_fx = sims[i].copy()
             s_fx[(tr_cr >= tq) | asof_inelig_mask] = -1.0
             c_fx = {
@@ -562,6 +762,16 @@ def evaluate_stage1_as_of_query_recall(
             }
             if actual in c_fx:
                 rec_asof += 1
+
+            s_ro = sims[i].copy()
+            s_ro[(tr_cr >= tq) | res_only_inelig_mask] = -1.0
+            c_ro = {
+                resolutions.get(tr_bugs[idx].id)
+                for idx in np.argsort(s_ro)[-k_eff:][::-1]
+                if s_ro[idx] >= 0 and resolutions.get(tr_bugs[idx].id) in dev_set
+            }
+            if actual in c_ro:
+                rec_res_only += 1
 
     entry: dict[str, Any] = {
         "status": "verified_read_only",
@@ -575,15 +785,21 @@ def evaluate_stage1_as_of_query_recall(
     }
     if has_msr:
         entry["exact_msr_as_of_query_fixed_basis"] = {
-            "excluded_invalid_resolution_train_bugs": excl_invalid_tr,
+            "eligibility_mode": "joint_resolution_and_bug_status" if use_joint else "resolution_only",
+            "excluded_invalid_resolution_train_bugs": excl_invalid_res_tr,
+            "excluded_invalid_status_train_bugs": excl_invalid_status_tr,
+            "excluded_invalid_joint_train_bugs": excl_invalid_joint_tr,
             "topk_slots_not_fixed_as_of_query": {"numerator": unfx_slots, "denominator": n_te * k_eff, "pct": round(unfx_slots / max(n_te * k_eff, 1) * 100.0, 2)},
             "queries_with_ge1_not_fixed_as_of_query": {"numerator": q_unfx, "denominator": n_te, "pct": round(q_unfx / max(n_te, 1) * 100.0, 2)},
             "topk_slots_ambiguous_equal_ts": {"numerator": ambig_slots, "denominator": n_te * k_eff, "pct": round(ambig_slots / max(n_te * k_eff, 1) * 100.0, 2)},
             "queries_with_ge1_ambiguous_equal_ts": {"numerator": q_ambig, "denominator": n_te, "pct": round(q_ambig / max(n_te, 1) * 100.0, 2)},
+            "topk_slots_eligibility_changed_vs_resolution_only": slots_changed_vs_res_only,
             "topk_slots_eligibility_changed_vs_last_fixed_scalar": slots_changed_vs_scalar,
             "topk_slots_future_final_assignee": {"numerator": unas_slots, "denominator": n_te * k_eff, "pct": round(unas_slots / max(n_te * k_eff, 1) * 100.0, 2)},
             "queries_with_ge1_future_final_assignee": {"numerator": q_unas, "denominator": n_te, "pct": round(q_unas / max(n_te, 1) * 100.0, 2)},
             "recall_at_20_strict_as_of_query_fixed": {"numerator": rec_asof, "denominator": n_te, "pct": round(rec_asof / max(n_te, 1) * 100.0, 2)},
+            "recall_at_20_resolution_only_as_of_query": {"numerator": rec_res_only, "denominator": n_te, "pct": round(rec_res_only / max(n_te, 1) * 100.0, 2)},
+            "delta_r20_joint_vs_resolution_only_pp": round((rec_asof - rec_res_only) / max(n_te, 1) * 100.0, 2),
             "delta_r20_as_of_query_fixed_pp": round((rec_asof - rec_orig) / max(n_te, 1) * 100.0, 2),
         }
     return entry
@@ -942,17 +1158,23 @@ def verify_c1_unclosed_temporal_leakage(
             },
         }
 
-    # Optional MSR 2013 as-of-query resolution-state & CSV-verified final assigned_to checks
+    # Optional MSR 2013 joint as-of-query (resolution.json + bug_status.json) & CSV-verified final assigned_to checks
     msr_stats: dict[str, Any] = {
         "status": "conditional_unavailable_raw_msr2013_not_supplied",
         "verified": False,
         "required_when_supplied_passed": True,
-        "explanation": "Raw MSR 2013 JSONs not supplied; as-of-query FIXED resolution-state and assigned_to rates are conditional and unverified in this run.",
+        "explanation": "Raw MSR 2013 JSONs not supplied; joint as-of-query FIXED+status and assigned_to rates are conditional and unverified in this run.",
         "datasets": {},
     }
-    asof_state_by_key: dict[str, tuple[list[tuple[str, list[float], list[str]]], np.ndarray, np.ndarray]] = {}
+    asof_state_by_key: dict[str, tuple[
+        list[tuple[str, list[float], list[str]]],
+        list[tuple[str, list[float], list[str]]],
+        np.ndarray,
+        np.ndarray,
+        dict[str, Any],
+    ]] = {}
     if msr_dir is not None:
-        req_files = ["resolution.json", "assigned_to.json", "reports.json"]
+        req_files = ["resolution.json", "bug_status.json", "assigned_to.json", "reports.json"]
         missing_files = [fn for fn in req_files if not (msr_dir / fn).exists()]
         if missing_files:
             msr_stats.update({
@@ -966,13 +1188,14 @@ def verify_c1_unclosed_temporal_leakage(
             for fn in req_files:
                 record_input(inventory, repo_root, tracked, msr_dir / fn, f"msr_raw_{fn}", redacted_dir_label=REDACTED_MSR_LABEL)
             res_hist = load_msr_json(msr_dir, "resolution.json")
+            status_hist = load_msr_json(msr_dir, "bug_status.json")
             assign_hist = load_msr_json(msr_dir, "assigned_to.json")
             reports = load_msr_json(msr_dir, "reports.json")
 
             msr_datasets: dict[str, dict] = {
                 "Eclipse IDE": {
                     "status": "unverified_no_raw_eclipse_activity_log",
-                    "note": "Eclipse dataset is a static CSV snapshot without raw Bugzilla event logs; exact as-of-query FIXED vs. Changed cannot be verified.",
+                    "note": "Eclipse dataset is a static CSV snapshot without raw Bugzilla event logs; exact as-of-query FIXED+status vs. Changed cannot be verified.",
                 }
             }
             msr_checks: dict[str, bool] = {}
@@ -981,6 +1204,7 @@ def verify_c1_unclosed_temporal_leakage(
                 sp = splits[key]
                 tr = sp["train_bugs"]
                 te = sp["test_bugs"]
+                res_map = sp.get("resolutions", {})
                 csv_assignees = load_csv_raw_assignees(repo_root, sp["csv"])
                 tr_cr = np.array([b.created_at for b in tr], dtype=np.float64)
 
@@ -989,52 +1213,59 @@ def verify_c1_unclosed_temporal_leakage(
                     raise ValueError(f"Missing opening timestamp in reports.json for {sp['name']} bug {tr[0].id}")
                 utc_offset = float(tr[0].created_at) - float(first_rep["opening"])
 
-                # Parsed chronological resolution histories (never proxy-substituted!)
+                # Parsed chronological resolution & bug_status histories (never proxy-substituted!)
                 res_parsed: list[tuple[str, list[float], list[str]]] = []
-                # Companion scalar last_fixed_ts solely to quantify delta vs. prior committed JSON
+                status_parsed: list[tuple[str, list[float], list[str]]] = []
+                # Companion scalar last_fixed_ts solely to quantify delta vs. prior scalar approximation
                 last_fixed_scalar = np.full(len(tr), np.nan, dtype=np.float64)
                 assign_local = np.full(len(tr), np.nan, dtype=np.float64)
 
-                valid_res_hist = 0
-                res_hist_missing = 0
-                res_hist_incomplete = 0
-                res_hist_malformed = 0
-                exact_fixed_found = 0
-                exact_fixed_missing = 0
-                post_fixed_non_fixed_bugs = 0
-                explicit_reopening_clear_bugs = 0
-                direct_non_fixed_relabeling_only_bugs = 0
+                valid_res_hist = res_hist_missing = res_hist_incomplete = res_hist_malformed = 0
+                valid_status_hist = status_hist_missing = status_hist_incomplete = status_hist_malformed = 0
+                exact_fixed_found = exact_fixed_missing = 0
+                post_fixed_non_fixed_bugs = explicit_reopening_clear_bugs = direct_non_fixed_relabeling_only_bugs = 0
                 multi_fixed_bugs = 0
-                same_ts_identical_bugs = 0
-                same_ts_conflicting_bugs = 0
+                same_ts_identical_res_bugs = same_ts_conflicting_res_bugs = 0
+                same_ts_identical_status_bugs = same_ts_same_class_status_bugs = same_ts_conflicting_status_bugs = 0
+                same_ts_same_class_status_ids: list[str] = []
+                same_ts_identical_status_ids: list[str] = []
+                unclosed_final_status_ids: list[str] = []
 
-                assign_hist_missing = 0
-                assign_matched_csv = 0
-                assign_mismatched_csv = 0
-                assign_missing_timestamp = 0
+                # Joint vs. resolution-only discrepancy tracking (mutually exclusive partition)
+                discrepant_intervals_by_idx: dict[int, list[tuple[float, float, str, str]]] = {}
+                legacy_reopened_without_clear_idxs: set[int] = set()
+                unclosed_final_status_idxs: set[int] = set()
+                discrepant_category_counts: Counter[str] = Counter()
+                legacy_reopened_ids: list[int] = []
+                legacy_open_hours: list[float] = []
+                legacy_final_statuses: Counter[str] = Counter()
+
+                assign_hist_missing = assign_matched_csv = assign_mismatched_csv = assign_missing_timestamp = 0
 
                 for idx, b in enumerate(tr):
                     bid = str(b.id)
-                    st_flag, w_list, s_list = parse_resolution_history(res_hist.get(bid), utc_offset=utc_offset)
-                    res_parsed.append((st_flag, w_list, s_list))
+                    r_flag, rw, rs = parse_resolution_history(res_hist.get(bid), utc_offset=utc_offset)
+                    s_flag, sw, ss = parse_status_history(status_hist.get(bid), utc_offset=utc_offset)
+                    res_parsed.append((r_flag, rw, rs))
+                    status_parsed.append((s_flag, sw, ss))
 
-                    if st_flag == "missing":
+                    if r_flag == "missing":
                         res_hist_missing += 1
                         exact_fixed_missing += 1
-                    elif st_flag == "incomplete":
+                    elif r_flag == "incomplete":
                         res_hist_incomplete += 1
                         exact_fixed_missing += 1
-                    elif st_flag == "malformed":
+                    elif r_flag == "malformed":
                         res_hist_malformed += 1
                         exact_fixed_missing += 1
                     else:
                         valid_res_hist += 1
-                        has_ident, has_conf = classify_same_ts_resolution_events(w_list, s_list)
+                        has_ident, has_conf = classify_same_ts_resolution_events(rw, rs)
                         if has_conf:
-                            same_ts_conflicting_bugs += 1
+                            same_ts_conflicting_res_bugs += 1
                         elif has_ident:
-                            same_ts_identical_bugs += 1
-                        fx_whens = [w for w, s in zip(w_list, s_list) if s == "FIXED"]
+                            same_ts_identical_res_bugs += 1
+                        fx_whens = [w for w, s in zip(rw, rs) if s == "FIXED"]
                         if not fx_whens:
                             exact_fixed_missing += 1
                         else:
@@ -1042,12 +1273,69 @@ def verify_c1_unclosed_temporal_leakage(
                             last_fixed_scalar[idx] = fx_whens[-1]
                             if len(fx_whens) > 1:
                                 multi_fixed_bugs += 1
-                            if has_post_fixed_non_fixed_transition(s_list):
+                            if has_post_fixed_non_fixed_transition(rs):
                                 post_fixed_non_fixed_bugs += 1
-                            if has_explicit_reopening_clear_after_fixed(s_list):
+                            if has_explicit_reopening_clear_after_fixed(rs):
                                 explicit_reopening_clear_bugs += 1
-                            if has_direct_non_fixed_relabeling_only_after_fixed(s_list):
+                            if has_direct_non_fixed_relabeling_only_after_fixed(rs):
                                 direct_non_fixed_relabeling_only_bugs += 1
+
+                    if s_flag == "missing":
+                        status_hist_missing += 1
+                    elif s_flag == "incomplete":
+                        status_hist_incomplete += 1
+                    elif s_flag == "malformed":
+                        status_hist_malformed += 1
+                    else:
+                        valid_status_hist += 1
+                        s_ident, s_same_cls, s_conf = classify_same_ts_status_events(sw, ss)
+                        if s_conf:
+                            same_ts_conflicting_status_bugs += 1
+                        if s_same_cls:
+                            same_ts_same_class_status_bugs += 1
+                            same_ts_same_class_status_ids.append(bid)
+                        if s_ident:
+                            same_ts_identical_status_bugs += 1
+                            same_ts_identical_status_ids.append(bid)
+                        final_st_state = evaluate_status_as_of_query(sw, ss, float("inf"))
+                        if final_st_state == "open":
+                            unclosed_final_status_ids.append(bid)
+                            unclosed_final_status_idxs.add(idx)
+
+                    if r_flag == "ok" and s_flag == "ok":
+                        ivs = find_joint_vs_res_only_discrepant_intervals(rw, rs, sw, ss)
+                        if ivs:
+                            discrepant_intervals_by_idx[idx] = ivs
+                            fx_ts = [w for w, s in zip(rw, rs) if s == "FIXED"]
+                            has_ambig_iv = any(iv[3] == "ambiguous" for iv in ivs)
+                            final_st_state = evaluate_status_as_of_query(sw, ss, float("inf"))
+                            is_legacy_reop = bool(
+                                (not has_ambig_iv)
+                                and fx_ts
+                                and any(w > fx_ts[0] and s == "REOPENED" for w, s in zip(sw, ss))
+                                and not any(w > fx_ts[0] and s != "FIXED" for w, s in zip(rw, rs))
+                            )
+                            if has_ambig_iv:
+                                discrepant_category_counts["conflicting_equal_ts_ambiguous"] += 1
+                            elif is_legacy_reop:
+                                legacy_reopened_without_clear_idxs.add(idx)
+                                discrepant_category_counts["legacy_reopened_without_res_clear"] += 1
+                                try:
+                                    legacy_reopened_ids.append(int(bid))
+                                except ValueError:
+                                    pass
+                                legacy_open_hours.append(
+                                    sum((iv[1] - iv[0]) / 3600.0 for iv in ivs if math.isfinite(iv[1]))
+                                )
+                                legacy_final_statuses[ss[-1]] += 1
+                            elif final_st_state == "open":
+                                discrepant_category_counts["unclosed_final_bug_status_log"] += 1
+                            elif rs[0] == "FIXED":
+                                discrepant_category_counts["initial_res_fixed_while_open_migration"] += 1
+                            elif fx_ts and any(s != "FIXED" and w > fx_ts[0] for w, s in zip(rw, rs)):
+                                discrepant_category_counts["delayed_res_clear_after_open_status"] += 1
+                            else:
+                                discrepant_category_counts["post_fixed_new_or_assigned_without_res_clear"] += 1
 
                     ah_raw = assign_hist.get(bid, [])
                     if not ah_raw:
@@ -1066,13 +1354,125 @@ def verify_c1_unclosed_temporal_leakage(
                         else:
                             assign_mismatched_csv += 1
 
-                asof_state_by_key[key] = (res_parsed, last_fixed_scalar, assign_local)
+                # Historical training-query & developer-feature impact (joint vs. resolution-only)
+                def _quantify_subset_historical_impact(sub_idxs: set[int]) -> dict[str, Any]:
+                    q_set: set[int] = set()
+                    pair_cnt = 0
+                    dev_exp_pairs: set[tuple[int, Any]] = set()
+                    dev_comp_pairs: set[tuple[int, Any]] = set()
+                    dev_rec30_pairs: set[tuple[int, Any]] = set()
+                    dev_rec90_pairs: set[tuple[int, Any]] = set()
+                    bugs_overlapping_ge1 = 0
+                    test_all_prior_pairs = 0
+                    test_prior_30d_pairs = 0
+                    test_prior_90d_pairs = 0
+
+                    for idx in sorted(sub_idxs):
+                        h_cr = tr_cr[idx]
+                        h_mod = tr[idx].module
+                        did = res_map.get(tr[idx].id, tr[idx].id)
+                        rw, rs = res_parsed[idx][1], res_parsed[idx][2]
+                        sw, ss = status_parsed[idx][1], status_parsed[idx][2]
+                        hit_any = False
+                        for (t_s, t_e, _, _) in discrepant_intervals_by_idx.get(idx, []):
+                            lo_i = bisect.bisect_right(tr_cr, max(h_cr, t_s))
+                            hi_i = len(tr) if not math.isfinite(t_e) else bisect.bisect_right(tr_cr, t_e)
+                            for qi in range(lo_i, hi_i):
+                                if qi == idx:
+                                    continue
+                                tq = tr_cr[qi]
+                                if evaluate_resolution_as_of_query(rw, rs, tq) == evaluate_joint_resolution_status_as_of_query(rw, rs, sw, ss, tq):
+                                    continue
+                                hit_any = True
+                                pair_cnt += 1
+                                q_set.add(qi)
+                                dev_exp_pairs.add((qi, did))
+                                if tr[qi].module == h_mod:
+                                    dev_comp_pairs.add((qi, did))
+                                if h_cr >= tq - 30.0 * 86400.0:
+                                    dev_rec30_pairs.add((qi, did))
+                                if h_cr >= tq - 90.0 * 86400.0:
+                                    dev_rec90_pairs.add((qi, did))
+                        if hit_any:
+                            bugs_overlapping_ge1 += 1
+                        for tb in te:
+                            tq = float(tb.created_at)
+                            if h_cr >= tq:
+                                continue
+                            if evaluate_resolution_as_of_query(rw, rs, tq) != evaluate_joint_resolution_status_as_of_query(rw, rs, sw, ss, tq):
+                                test_all_prior_pairs += 1
+                                if h_cr >= tq - 30.0 * 86400.0:
+                                    test_prior_30d_pairs += 1
+                                if h_cr >= tq - 90.0 * 86400.0:
+                                    test_prior_90d_pairs += 1
+
+                    # Overlap with C-1 500-bug linspace sample & 5-fold CV fold test ranges
+                    start_i = min(100, max(1, len(tr) // 4))
+                    n_s = max(0, min(500, len(tr) - start_i))
+                    c1_sample_set = (
+                        set(np.linspace(start_i, len(tr) - 1, n_s, dtype=int).tolist())
+                        if n_s > 0
+                        else set()
+                    )
+                    n_all_b = len(sp["all_bugs"])
+                    fs = n_all_b // 5
+                    tpf = min(500, max(100, fs // 4)) if fs > 0 else 0
+                    cv_fold_overlap: dict[str, int] = {}
+                    if fs > 0 and tpf > 0:
+                        for f_idx in range(1, 6):
+                            f_end = f_idx * fs
+                            f_start = max(0, f_end - tpf)
+                            cv_fold_overlap[f"fold_{f_idx}"] = sum(
+                                1 for q in range(f_start, min(f_end, len(tr))) if q in q_set
+                            )
+
+                    return {
+                        "bug_count": len(sub_idxs),
+                        "bugs_overlapping_ge1_train_query": bugs_overlapping_ge1,
+                        "affected_train_queries_count": len(q_set),
+                        "affected_train_queries_pct": round(len(q_set) / max(len(tr), 1) * 100.0, 2),
+                        "affected_train_query_prior_bug_pairs": pair_cnt,
+                        "affected_dev_experience_query_dev_pairs": len(dev_exp_pairs),
+                        "affected_dev_same_component_query_dev_pairs": len(dev_comp_pairs),
+                        "affected_dev_recency_30d_query_dev_pairs": len(dev_rec30_pairs),
+                        "affected_dev_recency_90d_query_dev_pairs": len(dev_rec90_pairs),
+                        "c1_linspace_500_sample_overlapping_queries": len(c1_sample_set & q_set),
+                        "cv_fold_test_window_overlapping_queries": cv_fold_overlap,
+                        "test_200_prior_30d_changed_pairs": test_prior_30d_pairs,
+                        "test_200_prior_90d_changed_pairs": test_prior_90d_pairs,
+                        "test_200_all_prior_changed_pairs": test_all_prior_pairs,
+                    }
+
+                all_disc_idxs = set(discrepant_intervals_by_idx.keys())
+                finite_disc_idxs = all_disc_idxs - unclosed_final_status_idxs
+                hist_joint_impact = {
+                    "all_discrepant_bugs_combined": _quantify_subset_historical_impact(all_disc_idxs),
+                    "all_finite_interval_discrepant_bugs_excl_unclosed_tail": _quantify_subset_historical_impact(finite_disc_idxs),
+                    "legacy_reopened_without_res_clear_only": _quantify_subset_historical_impact(legacy_reopened_without_clear_idxs),
+                    "unclosed_final_status_bugs_only": _quantify_subset_historical_impact(unclosed_final_status_idxs),
+                }
+
+                asof_state_by_key[key] = (
+                    res_parsed,
+                    status_parsed,
+                    last_fixed_scalar,
+                    assign_local,
+                    {
+                        "discrepant_intervals_by_idx": discrepant_intervals_by_idx,
+                        "legacy_reopened_without_clear_idxs": legacy_reopened_without_clear_idxs,
+                        "unclosed_final_status_idxs": unclosed_final_status_idxs,
+                    },
+                )
 
                 valid_res_mask = np.array([st == "ok" for st, _, _ in res_parsed], dtype=bool)
+                valid_status_mask = np.array([st == "ok" for st, _, _ in status_parsed], dtype=bool)
+                valid_joint_mask = valid_res_mask & valid_status_mask
                 valid_as = ~np.isnan(assign_local)
                 tot_30 = tot_90 = 0
-                fx_denom_30 = unfx_30 = fx_excl_30 = fx_ambig_30 = 0
-                fx_denom_90 = unfx_90 = fx_excl_90 = fx_ambig_90 = 0
+                fx_denom_30 = unfx_30 = fx_excl_res_30 = fx_excl_st_30 = fx_excl_joint_30 = fx_ambig_30 = 0
+                fx_denom_90 = unfx_90 = fx_excl_res_90 = fx_excl_st_90 = fx_excl_joint_90 = fx_ambig_90 = 0
+                ro_unfx_30 = chg_ro_30_e2i = chg_ro_30_i2e = 0
+                ro_unfx_90 = chg_ro_90_e2i = chg_ro_90_i2e = 0
                 old_unfx_30 = chg_30_e2i = chg_30_i2e = 0
                 old_unfx_90 = chg_90_e2i = chg_90_i2e = 0
                 as_denom_30 = unas_30 = as_excl_30 = 0
@@ -1085,29 +1485,46 @@ def verify_c1_unclosed_temporal_leakage(
                     tot_30 += int(m30.sum())
                     tot_90 += int(m90.sum())
 
-                    # Evaluate valid-history prior-90d (and subset prior-30d) using conflict-safe as-of-query state
+                    # Evaluate valid-history prior-90d (and subset prior-30d) using joint conflict-safe as-of-query state
                     idx90 = np.flatnonzero(m90)
                     for idx in idx90:
                         in30 = bool(m30[idx])
-                        if not valid_res_mask[idx]:
-                            fx_excl_90 += 1
+                        if not valid_joint_mask[idx]:
+                            fx_excl_joint_90 += 1
+                            if not valid_res_mask[idx]:
+                                fx_excl_res_90 += 1
+                            if not valid_status_mask[idx]:
+                                fx_excl_st_90 += 1
                             if in30:
-                                fx_excl_30 += 1
+                                fx_excl_joint_30 += 1
+                                if not valid_res_mask[idx]:
+                                    fx_excl_res_30 += 1
+                                if not valid_status_mask[idx]:
+                                    fx_excl_st_30 += 1
                             continue
-                        _, w_list, s_list = res_parsed[idx]
-                        asof_state = evaluate_resolution_as_of_query(w_list, s_list, tq)
-                        if asof_state == "ambiguous":
-                            # Conflicting equal-timestamp resolution events: DO NOT invent order; exclude from exact claims!
+                        _, rw, rs = res_parsed[idx]
+                        _, sw, ss = status_parsed[idx]
+                        joint_state = evaluate_joint_resolution_status_as_of_query(rw, rs, sw, ss, tq)
+                        if joint_state == "ambiguous":
+                            # Conflicting equal-timestamp resolution or status events: DO NOT invent order; exclude!
                             fx_ambig_90 += 1
                             if in30:
                                 fx_ambig_30 += 1
                             continue
-                        new_elig = (asof_state == "fixed")
+                        ro_state = evaluate_resolution_as_of_query(rw, rs, tq)
+                        new_elig = (joint_state == "fixed")
+                        ro_elig = (ro_state == "fixed")
                         old_elig = (not np.isnan(last_fixed_scalar[idx])) and bool(last_fixed_scalar[idx] < tq)
 
                         fx_denom_90 += 1
                         if not new_elig:
                             unfx_90 += 1
+                        if not ro_elig:
+                            ro_unfx_90 += 1
+                        if ro_elig and not new_elig:
+                            chg_ro_90_e2i += 1
+                        elif (not ro_elig) and new_elig:
+                            chg_ro_90_i2e += 1
                         if not old_elig:
                             old_unfx_90 += 1
                         if old_elig and not new_elig:
@@ -1119,6 +1536,12 @@ def verify_c1_unclosed_temporal_leakage(
                             fx_denom_30 += 1
                             if not new_elig:
                                 unfx_30 += 1
+                            if not ro_elig:
+                                ro_unfx_30 += 1
+                            if ro_elig and not new_elig:
+                                chg_ro_30_e2i += 1
+                            elif (not ro_elig) and new_elig:
+                                chg_ro_30_i2e += 1
                             if not old_elig:
                                 old_unfx_30 += 1
                             if old_elig and not new_elig:
@@ -1136,17 +1559,23 @@ def verify_c1_unclosed_temporal_leakage(
                     unas_90 += int((m90_as & (assign_local >= tq)).sum())
 
                 new_30_pct = round(unfx_30 / max(fx_denom_30, 1) * 100.0, 2)
+                ro_30_pct = round(ro_unfx_30 / max(fx_denom_30, 1) * 100.0, 2)
                 old_30_pct = round(old_unfx_30 / max(fx_denom_30, 1) * 100.0, 2)
                 new_90_pct = round(unfx_90 / max(fx_denom_90, 1) * 100.0, 2)
+                ro_90_pct = round(ro_unfx_90 / max(fx_denom_90, 1) * 100.0, 2)
                 old_90_pct = round(old_unfx_90 / max(fx_denom_90, 1) * 100.0, 2)
 
                 msr_datasets[sp["name"]] = {
                     "status": "verified",
-                    "basis": "exact_msr2013_as_of_query_resolution_state_and_csv_verified_assigned_to (no silent CSV Changed fallback; conflicting ties excluded as ambiguous)",
+                    "basis": (
+                        "exact_msr2013_joint_resolution_and_bug_status_as_of_query_and_csv_verified_assigned_to "
+                        "(no silent CSV Changed or reports.current_status fallback; conflicting ties excluded as ambiguous)"
+                    ),
                     "filtering_condition": (
-                        "Chronologically sorted resolution.json replay: consider strictly prior events (when < query_ts); "
-                        "historical bug is eligible as fixed iff the latest observable timestamp < query_ts has an unambiguous state {'FIXED'}. "
-                        "Events at when == query_ts are unavailable. Missing/incomplete/malformed histories and conflicting equal-timestamp states are excluded, never guessed or proxy-substituted."
+                        "Joint chronologically sorted replay of resolution.json AND bug_status.json strictly before query_ts (when < query_ts): "
+                        "historical bug is eligible as fixed iff latest observable resolution is unambiguously {'FIXED'} AND latest observable "
+                        "bug_status is unambiguously closed (subset of {'RESOLVED', 'VERIFIED', 'CLOSED'}). Events at when == query_ts are unavailable. "
+                        "Missing/incomplete/malformed resolution or status histories and conflicting equal-timestamp states in either stream are excluded, never guessed or proxy-substituted."
                     ),
                     "utc_to_csv_offset_seconds": utc_offset,
                     "train_bugs_provenance_accounting": {
@@ -1155,6 +1584,10 @@ def verify_c1_unclosed_temporal_leakage(
                         "resolution_history_missing_count": res_hist_missing,
                         "resolution_history_incomplete_count": res_hist_incomplete,
                         "resolution_history_malformed_count": res_hist_malformed,
+                        "valid_status_history_count": valid_status_hist,
+                        "status_history_missing_count": status_hist_missing,
+                        "status_history_incomplete_count": status_hist_incomplete,
+                        "status_history_malformed_count": status_hist_malformed,
                         "exact_fixed_found_count": exact_fixed_found,
                         "exact_fixed_missing_count": exact_fixed_missing,
                         "bugs_with_post_fixed_non_fixed_transition_count": post_fixed_non_fixed_bugs,
@@ -1164,8 +1597,15 @@ def verify_c1_unclosed_temporal_leakage(
                         "bugs_with_direct_non_fixed_relabeling_only_count": direct_non_fixed_relabeling_only_bugs,
                         "bugs_with_direct_non_fixed_relabeling_only_pct": round(direct_non_fixed_relabeling_only_bugs / max(len(tr), 1) * 100.0, 2),
                         "bugs_with_multiple_fixed_events_count": multi_fixed_bugs,
-                        "bugs_with_same_ts_identical_resolution_events_count": same_ts_identical_bugs,
-                        "bugs_with_same_ts_conflicting_resolution_events_count": same_ts_conflicting_bugs,
+                        "bugs_with_same_ts_identical_resolution_events_count": same_ts_identical_res_bugs,
+                        "bugs_with_same_ts_conflicting_resolution_events_count": same_ts_conflicting_res_bugs,
+                        "bugs_with_same_ts_identical_status_events_count": same_ts_identical_status_bugs,
+                        "bugs_with_same_ts_identical_status_bug_ids": sorted(same_ts_identical_status_ids),
+                        "bugs_with_same_ts_same_class_status_events_count": same_ts_same_class_status_bugs,
+                        "bugs_with_same_ts_same_class_status_bug_ids": sorted(same_ts_same_class_status_ids),
+                        "bugs_with_same_ts_conflicting_status_events_count": same_ts_conflicting_status_bugs,
+                        "bugs_with_unclosed_final_status_count": len(unclosed_final_status_ids),
+                        "bugs_with_unclosed_final_status_bug_ids": sorted(unclosed_final_status_ids),
                         "silent_csv_changed_fallback_count": 0,
                         "assignee_matched_csv_count": assign_matched_csv,
                         "assignee_mismatched_csv_count": assign_mismatched_csv,
@@ -1173,13 +1613,40 @@ def verify_c1_unclosed_temporal_leakage(
                         "assignee_missing_timestamp_count": assign_missing_timestamp,
                         "assignee_fallback_count": 0,
                     },
+                    "joint_status_resolution_discrepancy_inventory": {
+                        "total_bugs_ever_fixed_while_status_open": len(all_disc_idxs),
+                        "mutually_exclusive_partition": {
+                            "legacy_reopened_without_res_clear": discrepant_category_counts["legacy_reopened_without_res_clear"],
+                            "unclosed_final_bug_status_log": discrepant_category_counts["unclosed_final_bug_status_log"],
+                            "initial_res_fixed_while_open_migration": discrepant_category_counts["initial_res_fixed_while_open_migration"],
+                            "delayed_res_clear_after_open_status": discrepant_category_counts["delayed_res_clear_after_open_status"],
+                            "post_fixed_new_or_assigned_without_res_clear": discrepant_category_counts["post_fixed_new_or_assigned_without_res_clear"],
+                            "conflicting_equal_ts_ambiguous": discrepant_category_counts["conflicting_equal_ts_ambiguous"],
+                        },
+                        "legacy_reopened_without_res_clear_bug_ids": sorted(legacy_reopened_ids),
+                        "legacy_reopened_open_duration_hours_median": round(float(np.median(legacy_open_hours)), 2) if legacy_open_hours else 0.0,
+                        "legacy_reopened_open_duration_hours_max": round(float(np.max(legacy_open_hours)), 2) if legacy_open_hours else 0.0,
+                        "legacy_reopened_final_status_breakdown": dict(sorted(legacy_final_statuses.items())),
+                        "unclosed_final_bug_status_log_bug_ids": sorted(unclosed_final_status_ids),
+                    },
+                    "historical_training_and_feature_impact_joint_vs_res_only": hist_joint_impact,
                     "test_prior_30d_not_fixed_as_of_query": {
                         "numerator": unfx_30,
                         "denominator": fx_denom_30,
                         "total_prior_30d_pairs": tot_30,
-                        "excluded_invalid_resolution_pairs": fx_excl_30,
+                        "excluded_invalid_resolution_pairs": fx_excl_res_30,
+                        "excluded_invalid_status_pairs": fx_excl_st_30,
+                        "excluded_invalid_joint_pairs": fx_excl_joint_30,
                         "excluded_ambiguous_equal_ts_pairs": fx_ambig_30,
                         "pct": new_30_pct,
+                        "comparison_vs_resolution_only": {
+                            "resolution_only_not_fixed_numerator": ro_unfx_30,
+                            "resolution_only_not_fixed_pct": ro_30_pct,
+                            "pairs_eligibility_changed_total": chg_ro_30_e2i + chg_ro_30_i2e,
+                            "pairs_res_only_eligible_to_joint_ineligible": chg_ro_30_e2i,
+                            "pairs_res_only_ineligible_to_joint_eligible": chg_ro_30_i2e,
+                            "delta_pct_pp": round(new_30_pct - ro_30_pct, 2),
+                        },
                         "comparison_vs_prior_last_fixed_scalar": {
                             "prior_last_fixed_not_fixed_numerator": old_unfx_30,
                             "prior_last_fixed_not_fixed_pct": old_30_pct,
@@ -1200,9 +1667,19 @@ def verify_c1_unclosed_temporal_leakage(
                         "numerator": unfx_90,
                         "denominator": fx_denom_90,
                         "total_prior_90d_pairs": tot_90,
-                        "excluded_invalid_resolution_pairs": fx_excl_90,
+                        "excluded_invalid_resolution_pairs": fx_excl_res_90,
+                        "excluded_invalid_status_pairs": fx_excl_st_90,
+                        "excluded_invalid_joint_pairs": fx_excl_joint_90,
                         "excluded_ambiguous_equal_ts_pairs": fx_ambig_90,
                         "pct": new_90_pct,
+                        "comparison_vs_resolution_only": {
+                            "resolution_only_not_fixed_numerator": ro_unfx_90,
+                            "resolution_only_not_fixed_pct": ro_90_pct,
+                            "pairs_eligibility_changed_total": chg_ro_90_e2i + chg_ro_90_i2e,
+                            "pairs_res_only_eligible_to_joint_ineligible": chg_ro_90_e2i,
+                            "pairs_res_only_ineligible_to_joint_eligible": chg_ro_90_i2e,
+                            "delta_pct_pp": round(new_90_pct - ro_90_pct, 2),
+                        },
                         "comparison_vs_prior_last_fixed_scalar": {
                             "prior_last_fixed_not_fixed_numerator": old_unfx_90,
                             "prior_last_fixed_not_fixed_pct": old_90_pct,
@@ -1227,7 +1704,14 @@ def verify_c1_unclosed_temporal_leakage(
                     and res_hist_incomplete == 0
                     and res_hist_malformed == 0
                 )
-                msr_checks[f"{key}_zero_conflicting_same_ts_resolution_events"] = (same_ts_conflicting_bugs == 0)
+                msr_checks[f"{key}_all_train_have_valid_status_history"] = (
+                    valid_status_hist == len(tr)
+                    and status_hist_missing == 0
+                    and status_hist_incomplete == 0
+                    and status_hist_malformed == 0
+                )
+                msr_checks[f"{key}_zero_conflicting_same_ts_resolution_events"] = (same_ts_conflicting_res_bugs == 0)
+                msr_checks[f"{key}_zero_conflicting_same_ts_status_events"] = (same_ts_conflicting_status_bugs == 0)
                 msr_checks[f"{key}_all_train_have_exact_fixed"] = (exact_fixed_found == len(tr) and exact_fixed_missing == 0)
                 msr_checks[f"{key}_all_train_assignees_match_csv"] = (assign_matched_csv == len(tr) and assign_mismatched_csv == 0)
                 msr_checks[f"{key}_nonzero_not_fixed_as_of_query_30d"] = unfx_30 > 0
@@ -1238,8 +1722,9 @@ def verify_c1_unclosed_temporal_leakage(
                 confirmed_label="verified_from_local_msr2013_json",
                 failed_label="failed_msr_inconsistency",
                 ok_note=(
-                    "As-of-query resolution-state replay (100% valid histories, 0 missing/incomplete/malformed, 0 silent fallbacks) "
-                    "and CSV-verified final assignees (100% matched, 0 mismatched) confirmed across all 3 Mozilla repositories; Eclipse remains unverified."
+                    "Joint as-of-query resolution+bug_status replay (100% valid resolution & status histories, 0 missing/incomplete/malformed, "
+                    "0 eligibility-conflicting same-ts ties, 0 silent fallbacks) and CSV-verified final assignees (100% matched, 0 mismatched) "
+                    "confirmed across all 3 Mozilla repositories; Eclipse remains unverified."
                 ),
             )
             msr_stats = {
@@ -1289,27 +1774,210 @@ def verify_c1_unclosed_temporal_leakage(
                 dev_set = {d.id for d in sp["train_devs"]}
 
                 if key in asof_state_by_key:
-                    res_parsed_k, last_fx_k, assign_loc_k = asof_state_by_key[key]
+                    res_parsed_k, status_parsed_k, last_fx_k, assign_loc_k, disc_meta_k = asof_state_by_key[key]
                 else:
-                    res_parsed_k = last_fx_k = assign_loc_k = None
+                    res_parsed_k = status_parsed_k = last_fx_k = assign_loc_k = disc_meta_k = None
 
-                stage1_datasets[sp["name"]] = evaluate_stage1_as_of_query_recall(
+                ds_s1 = evaluate_stage1_as_of_query_recall(
                     sims=sims,
                     tr_bugs=tr,
                     te_bugs=te,
                     resolutions=res,
                     dev_set=dev_set,
                     res_parsed=res_parsed_k,
+                    status_parsed=status_parsed_k,
                     last_fixed_scalar=last_fx_k,
                     assign_local=assign_loc_k,
                     k=20,
                 )
 
+                # Historical Stage-1 Top-20 & LTR training-group joint vs. resolution-only impact
+                if disc_meta_k is not None and disc_meta_k["discrepant_intervals_by_idx"]:
+                    tr_cr_k = np.array([b.created_at for b in tr], dtype=np.float64)
+                    H_dense = cd["dense"].astype(np.float32, copy=False)
+                    H_dense_norm = H_dense / np.maximum(np.linalg.norm(H_dense, axis=1, keepdims=True), 1e-9)
+                    H_sparse = cd["sparse"]
+                    disc_ivs = disc_meta_k["discrepant_intervals_by_idx"]
+                    leg72_idxs = disc_meta_k["legacy_reopened_without_clear_idxs"]
+                    unclosed_tail_idxs = disc_meta_k["unclosed_final_status_idxs"]
+
+                    # A) Finite-interval discrepant bugs (excluding unclosed final status tail)
+                    aff_q_fin: dict[int, set[int]] = defaultdict(set)
+                    aff_q_72: dict[int, set[int]] = defaultdict(set)
+                    aff_dev_fin: dict[int, set[Any]] = defaultdict(set)
+                    aff_dev_72: dict[int, set[Any]] = defaultdict(set)
+                    for idx_b, ivs_b in disc_ivs.items():
+                        if idx_b in unclosed_tail_idxs:
+                            continue
+                        did_b = res[tr[idx_b].id]
+                        for (t_s, t_e, _, _) in ivs_b:
+                            lo_i = bisect.bisect_right(tr_cr_k, max(tr_cr_k[idx_b], t_s))
+                            hi_i = len(tr) if not math.isfinite(t_e) else bisect.bisect_right(tr_cr_k, t_e)
+                            for qi in range(lo_i, hi_i):
+                                if qi == idx_b:
+                                    continue
+                                aff_q_fin[qi].add(idx_b)
+                                aff_dev_fin[qi].add(did_b)
+                                if idx_b in leg72_idxs:
+                                    aff_q_72[qi].add(idx_b)
+                                    aff_dev_72[qi].add(did_b)
+
+                    q_fin_list = sorted(aff_q_fin.keys())
+                    fin_out: dict[str, Any] = {"overlapping_train_queries": len(q_fin_list)}
+                    if q_fin_list:
+                        max_q = max(q_fin_list) + 1
+                        k_eff_h = min(20, max_q)
+                        pub_slots_fin = pub_q_fin = pub_slots_72 = pub_q_72 = 0
+                        filt_pool_chg_fin = filt_pool_chg_72 = 0
+                        ltr_groups_window = 0
+                        ltr_top20_fin = ltr_sole_fin = ltr_top20_72 = ltr_sole_72 = 0
+                        ltr_dev_feat_groups_fin = ltr_dev_feat_rows_fin = 0
+                        ltr_dev_feat_groups_72 = ltr_dev_feat_rows_72 = 0
+                        for b0 in range(0, len(q_fin_list), 256):
+                            bq = q_fin_list[b0:b0 + 256]
+                            sd = H_dense_norm[bq] @ H_dense_norm[:max_q].T
+                            ss_sp = (H_sparse[bq] @ H_sparse[:max_q].T).toarray().astype(np.float32)
+                            sb = 0.5 * sd + 0.5 * ss_sp
+                            for off, qi in enumerate(bq):
+                                tq = tr_cr_k[qi]
+                                actual = res[tr[qi].id]
+                                row_s = sb[off].copy()
+                                row_s[tr_cr_k[:max_q] >= tq] = -1.0
+                                row_s[qi] = -1.0
+                                tk_pub = [int(j) for j in np.argsort(row_s)[-k_eff_h:][::-1] if row_s[j] >= 0]
+                                cands_pub = {res[tr[j].id] for j in tk_pub}
+                                af = aff_q_fin[qi]
+                                a72 = aff_q_72.get(qi, set())
+                                hit_f = [j for j in tk_pub if j in af]
+                                hit_72 = [j for j in tk_pub if j in a72]
+                                if hit_f:
+                                    pub_slots_fin += len(hit_f)
+                                    pub_q_fin += 1
+                                if hit_72:
+                                    pub_slots_72 += len(hit_72)
+                                    pub_q_72 += 1
+
+                                # Exact filtered Top-20 (res_only vs. joint)
+                                m_ro = np.array([
+                                    (tr_cr_k[j] >= tq)
+                                    or (res_parsed_k[j][0] != "ok")
+                                    or (evaluate_resolution_as_of_query(res_parsed_k[j][1], res_parsed_k[j][2], tq) != "fixed")
+                                    for j in range(max_q)
+                                ], dtype=bool)
+                                sr = sb[off].copy()
+                                sr[m_ro] = -1.0
+                                sr[qi] = -1.0
+                                tk_r = [int(j) for j in np.argsort(sr)[-k_eff_h:][::-1] if sr[j] >= 0]
+                                if any(j in af for j in tk_r):
+                                    sj = sr.copy()
+                                    for j in af:
+                                        if j < max_q:
+                                            sj[j] = -1.0
+                                    tk_j = [int(j) for j in np.argsort(sj)[-k_eff_h:][::-1] if sj[j] >= 0]
+                                    cr_set = {res[tr[j].id] for j in tk_r}
+                                    if cr_set != {res[tr[j].id] for j in tk_j}:
+                                        filt_pool_chg_fin += 1
+                                    if a72 and any(j in a72 for j in tk_r):
+                                        sj72 = sr.copy()
+                                        for j in a72:
+                                            if j < max_q:
+                                                sj72[j] = -1.0
+                                        tk_j72 = [int(j) for j in np.argsort(sj72)[-k_eff_h:][::-1] if sj72[j] >= 0]
+                                        if cr_set != {res[tr[j].id] for j in tk_j72}:
+                                            filt_pool_chg_72 += 1
+
+                                # Actual LTRDataBuilder training group impact (actual_dev in published Top-20)
+                                if actual in cands_pub:
+                                    ltr_groups_window += 1
+                                    if hit_f:
+                                        ltr_top20_fin += 1
+                                        if actual not in {res[tr[j].id] for j in tk_pub if j not in af}:
+                                            ltr_sole_fin += 1
+                                    if hit_72:
+                                        ltr_top20_72 += 1
+                                        if actual not in {res[tr[j].id] for j in tk_pub if j not in a72}:
+                                            ltr_sole_72 += 1
+                                    df_i = cands_pub & aff_dev_fin[qi]
+                                    if df_i:
+                                        ltr_dev_feat_groups_fin += 1
+                                        ltr_dev_feat_rows_fin += len(df_i)
+                                    d72_i = cands_pub & aff_dev_72.get(qi, set())
+                                    if d72_i:
+                                        ltr_dev_feat_groups_72 += 1
+                                        ltr_dev_feat_rows_72 += len(d72_i)
+
+                        fin_out.update({
+                            "actual_ltr_groups_in_overlapping_window": ltr_groups_window,
+                            "all_finite_interval_bugs": {
+                                "published_top20_slots_hitting_affected_bugs": pub_slots_fin,
+                                "published_top20_queries_hitting_affected_bugs": pub_q_fin,
+                                "filtered_asof_top20_candidate_pool_changed_queries": filt_pool_chg_fin,
+                                "ltr_training_groups_top20_hit": ltr_top20_fin,
+                                "ltr_training_groups_actual_dev_sole_top20_support": ltr_sole_fin,
+                                "ltr_training_groups_candidate_dev_feature_changed": ltr_dev_feat_groups_fin,
+                                "ltr_training_candidate_rows_feature_changed": ltr_dev_feat_rows_fin,
+                            },
+                            "legacy_reopened_without_res_clear_only": {
+                                "published_top20_slots_hitting_affected_bugs": pub_slots_72,
+                                "published_top20_queries_hitting_affected_bugs": pub_q_72,
+                                "filtered_asof_top20_candidate_pool_changed_queries": filt_pool_chg_72,
+                                "ltr_training_groups_top20_hit": ltr_top20_72,
+                                "ltr_training_groups_actual_dev_sole_top20_support": ltr_sole_72,
+                                "ltr_training_groups_candidate_dev_feature_changed": ltr_dev_feat_groups_72,
+                                "ltr_training_candidate_rows_feature_changed": ltr_dev_feat_rows_72,
+                            },
+                        })
+
+                    # B) Unclosed final-status tail bugs (e.g., Core Bug 8184) across all subsequent train queries
+                    tail_out: dict[str, Any] = {}
+                    for tail_idx in sorted(unclosed_tail_idxs):
+                        tail_bid = str(tr[tail_idx].id)
+                        tail_did = res[tr[tail_idx].id]
+                        t_tail = status_parsed_k[tail_idx][1][-1]
+                        lo_tail = bisect.bisect_right(tr_cr_k, max(tr_cr_k[tail_idx], t_tail))
+                        bug_in_pub = bug_in_ltr = dev_in_pub = dev_in_ltr = 0
+                        for start_b in range(lo_tail, len(tr), 512):
+                            end_b = min(len(tr), start_b + 512)
+                            sd = H_dense_norm[start_b:end_b] @ H_dense_norm.T
+                            ss_sp = (H_sparse[start_b:end_b] @ H_sparse.T).toarray().astype(np.float32)
+                            sb = 0.5 * sd + 0.5 * ss_sp
+                            for off, qi in enumerate(range(start_b, end_b)):
+                                s_row = sb[off]
+                                s_row[tr_cr_k >= tr_cr_k[qi]] = -1.0
+                                s_row[qi] = -1.0
+                                k_tail = min(20, len(tr))
+                                part = np.argpartition(s_row, -k_tail)[-k_tail:]
+                                tk = [int(j) for j in part if s_row[j] >= 0]
+                                cands = {res[tr[j].id] for j in tk}
+                                in_ltr = res[tr[qi].id] in cands
+                                if tail_idx in tk:
+                                    bug_in_pub += 1
+                                    if in_ltr:
+                                        bug_in_ltr += 1
+                                if tail_did in cands:
+                                    dev_in_pub += 1
+                                    if in_ltr:
+                                        dev_in_ltr += 1
+                        tail_out[tail_bid] = {
+                            "subsequent_train_queries": len(tr) - lo_tail,
+                            "bug_in_published_top20_queries": bug_in_pub,
+                            "bug_in_ltr_training_groups": bug_in_ltr,
+                            "resolver_in_published_top20_queries": dev_in_pub,
+                            "resolver_in_ltr_training_groups": dev_in_ltr,
+                        }
+
+                    ds_s1["historical_train_stage1_joint_vs_res_only"] = {
+                        "finite_interval_discrepancy_window": fin_out,
+                        "unclosed_final_status_tail_bugs": tail_out,
+                    }
+
+                stage1_datasets[sp["name"]] = ds_s1
+
             stage1_stats = {
                 "status": "verified_read_only" if verified_any else "unavailable_no_readonly_embedding_caches",
                 "verified": verified_any,
                 "explanation": (
-                    "Read-only Stage-1 Recall@20 unclosed-bug impact verified from pre-existing embedding caches using exact as-of-query resolution-state replay."
+                    "Read-only Stage-1 Recall@20 unclosed-bug impact verified from pre-existing embedding caches using joint as-of-query (resolution + bug_status) replay."
                     if verified_any else "No pre-existing read-only embedding caches found under models/."
                 ),
                 "datasets": stage1_datasets,

@@ -21,6 +21,12 @@ private MSR 2013 files), proves that:
      reopening, exact-boundary, and missing/incomplete/malformed history scenarios.
  12. Equal-timestamp resolution ties (identical vs. conflicting in both JSON orderings), explicit reopening clear vs.
      direct non-FIXED relabeling classification, and exclusion of ambiguous equal-timestamp pairs in C-1 & Stage-1.
+ 13. Joint (resolution.json + bug_status.json) as-of-query state reconstruction across all 7 required scenarios:
+     FIXED+RESOLVED, FIXED->REOPENED without clear, REOPENED->RESOLVED, resolution clear without status transition,
+     equal-timestamp status+resolution transitions, conflicting simultaneous transitions (order-invariant ambiguous),
+     and missing/incomplete/malformed status histories.
+ 14. End-to-end C-1 (30d/90d + historical training/feature impact + mutually exclusive discrepancy partition + fail-closed
+     status provenance gates) and Stage-1 Top-K diagnostics enforcing identical joint status+resolution eligibility logic.
 
 Usage:
     python scripts/test_verify_scientific_integrity_audit.py
@@ -283,6 +289,7 @@ def test_6_c1_no_silent_fixed_fallback_and_csv_assignee_check() -> None:
         splits = {}
         reports_data = {}
         res_data = {}
+        status_data = {}
         assign_data = {}
         for key, name in [("eclipse", "Eclipse IDE"), ("firefox", "Mozilla Firefox"), ("core", "Mozilla Core"), ("thunderbird", "Thunderbird")]:
             rel_csv = f"{key}.csv"
@@ -313,6 +320,7 @@ def test_6_c1_no_silent_fixed_fallback_and_csv_assignee_check() -> None:
                         res_data[bid] = [{"when": int(cr + 100), "what": "DUPLICATE"}]
                     else:
                         res_data[bid] = [{"when": int(cl), "what": "FIXED"}]
+                    status_data[bid] = [{"when": int(cr), "what": "NEW"}, {"when": int(cl), "what": "RESOLVED"}]
                     if key == "firefox" and i == 12:
                         assign_data[bid] = [{"when": int(cl), "what": "wrong_person@example.org"}]
                     else:
@@ -341,6 +349,7 @@ def test_6_c1_no_silent_fixed_fallback_and_csv_assignee_check() -> None:
 
         (msr / "reports.json").write_text(json.dumps({"reports": reports_data}), encoding="utf-8")
         (msr / "resolution.json").write_text(json.dumps({"resolution": res_data}), encoding="utf-8")
+        (msr / "bug_status.json").write_text(json.dumps({"bug_status": status_data}), encoding="utf-8")
         (msr / "assigned_to.json").write_text(json.dumps({"assigned_to": assign_data}), encoding="utf-8")
 
         inv: dict = {}
@@ -555,6 +564,7 @@ def test_10_c1_reopening_and_malformed_integration() -> None:
         splits = {}
         reports_data = {}
         res_data = {}
+        status_data = {}
         assign_data = {}
 
         for key, name in [("eclipse", "Eclipse IDE"), ("firefox", "Mozilla Firefox"), ("core", "Mozilla Core"), ("thunderbird", "Thunderbird")]:
@@ -569,20 +579,21 @@ def test_10_c1_reopening_and_malformed_integration() -> None:
             #   b5: FIXED exactly AT query (day 10) -> not yet eligible (old=inelig, new=inelig)
             #   b6: malformed history on Firefox (closed_at set to day 2 to prove NO proxy fallback!)
             specs = [
-                (1, base_ts + 1 * 86400.0, base_ts + 3 * 86400.0, [{"when": int(base_ts + 1 * 86400), "what": ""}, {"when": int(base_ts + 3 * 86400), "what": "FIXED"}]),
-                (2, base_ts + 1 * 86400.0, base_ts + 3 * 86400.0, [{"when": int(base_ts + 1 * 86400), "what": ""}, {"when": int(base_ts + 3 * 86400), "what": "FIXED"}, {"when": int(base_ts + 5 * 86400), "what": ""}]),
-                (3, base_ts + 1 * 86400.0, base_ts + 15 * 86400.0, [{"when": int(base_ts + 1 * 86400), "what": ""}, {"when": int(base_ts + 3 * 86400), "what": "FIXED"}, {"when": int(base_ts + 12 * 86400), "what": ""}, {"when": int(base_ts + 15 * 86400), "what": "FIXED"}]),
-                (4, base_ts + 1 * 86400.0, base_ts + 8 * 86400.0, [{"when": int(base_ts + 1 * 86400), "what": ""}, {"when": int(base_ts + 3 * 86400), "what": "FIXED"}, {"when": int(base_ts + 5 * 86400), "what": ""}, {"when": int(base_ts + 8 * 86400), "what": "FIXED"}]),
-                (5, base_ts + 1 * 86400.0, q_ts, [{"when": int(base_ts + 1 * 86400), "what": ""}, {"when": int(q_ts), "what": "FIXED"}]),
-                (6, base_ts + 1 * 86400.0, base_ts + 2 * 86400.0, "MALFORMED" if key == "firefox" else [{"when": int(base_ts + 1 * 86400), "what": ""}, {"when": int(base_ts + 2 * 86400), "what": "FIXED"}]),
+                (1, base_ts + 1 * 86400.0, base_ts + 3 * 86400.0, [{"when": int(base_ts + 1 * 86400), "what": ""}, {"when": int(base_ts + 3 * 86400), "what": "FIXED"}], [{"when": int(base_ts + 1 * 86400), "what": "NEW"}, {"when": int(base_ts + 3 * 86400), "what": "RESOLVED"}]),
+                (2, base_ts + 1 * 86400.0, base_ts + 3 * 86400.0, [{"when": int(base_ts + 1 * 86400), "what": ""}, {"when": int(base_ts + 3 * 86400), "what": "FIXED"}, {"when": int(base_ts + 5 * 86400), "what": ""}], [{"when": int(base_ts + 1 * 86400), "what": "NEW"}, {"when": int(base_ts + 3 * 86400), "what": "RESOLVED"}, {"when": int(base_ts + 5 * 86400), "what": "REOPENED"}]),
+                (3, base_ts + 1 * 86400.0, base_ts + 15 * 86400.0, [{"when": int(base_ts + 1 * 86400), "what": ""}, {"when": int(base_ts + 3 * 86400), "what": "FIXED"}, {"when": int(base_ts + 12 * 86400), "what": ""}, {"when": int(base_ts + 15 * 86400), "what": "FIXED"}], [{"when": int(base_ts + 1 * 86400), "what": "NEW"}, {"when": int(base_ts + 3 * 86400), "what": "RESOLVED"}, {"when": int(base_ts + 12 * 86400), "what": "REOPENED"}, {"when": int(base_ts + 15 * 86400), "what": "RESOLVED"}]),
+                (4, base_ts + 1 * 86400.0, base_ts + 8 * 86400.0, [{"when": int(base_ts + 1 * 86400), "what": ""}, {"when": int(base_ts + 3 * 86400), "what": "FIXED"}, {"when": int(base_ts + 5 * 86400), "what": ""}, {"when": int(base_ts + 8 * 86400), "what": "FIXED"}], [{"when": int(base_ts + 1 * 86400), "what": "NEW"}, {"when": int(base_ts + 3 * 86400), "what": "RESOLVED"}, {"when": int(base_ts + 5 * 86400), "what": "REOPENED"}, {"when": int(base_ts + 8 * 86400), "what": "RESOLVED"}]),
+                (5, base_ts + 1 * 86400.0, q_ts, [{"when": int(base_ts + 1 * 86400), "what": ""}, {"when": int(q_ts), "what": "FIXED"}], [{"when": int(base_ts + 1 * 86400), "what": "NEW"}, {"when": int(q_ts), "what": "RESOLVED"}]),
+                (6, base_ts + 1 * 86400.0, base_ts + 2 * 86400.0, "MALFORMED" if key == "firefox" else [{"when": int(base_ts + 1 * 86400), "what": ""}, {"when": int(base_ts + 2 * 86400), "what": "FIXED"}], [{"when": int(base_ts + 1 * 86400), "what": "NEW"}, {"when": int(base_ts + 2 * 86400), "what": "RESOLVED"}]),
             ]
-            for i, cr, cl, rh in specs:
+            for i, cr, cl, rh, sh in specs:
                 bid = f"{key}_{i}"
                 tr_bugs.append(Bug(id=bid, description="crash", severity="normal", module="UI", created_at=cr, closed_at=cl, fix_time_hours=10.0))
                 rows.append({"Bug ID": bid, "Assignee": f"dev{i}@x"})
                 if key != "eclipse":
                     reports_data[bid] = {"opening": int(cr)}
                     res_data[bid] = rh
+                    status_data[bid] = sh
                     assign_data[bid] = [{"when": int(cr + 60), "what": f"dev{i}@x"}]
 
             te_bugs = [Bug(id=f"{key}_q", description="crash", severity="normal", module="UI", created_at=q_ts, closed_at=q_ts + 86400.0, fix_time_hours=10.0)]
@@ -595,6 +606,7 @@ def test_10_c1_reopening_and_malformed_integration() -> None:
 
         (msr / "reports.json").write_text(json.dumps({"reports": reports_data}), encoding="utf-8")
         (msr / "resolution.json").write_text(json.dumps({"resolution": res_data}), encoding="utf-8")
+        (msr / "bug_status.json").write_text(json.dumps({"bug_status": status_data}), encoding="utf-8")
         (msr / "assigned_to.json").write_text(json.dumps({"assigned_to": assign_data}), encoding="utf-8")
 
         inv: dict = {}
@@ -755,7 +767,7 @@ def test_12_conflicting_equal_timestamp_resolution_events_ambiguous_and_excluded
         msr.mkdir()
         base_ts = 1_700_000_000.0
         q_ts = base_ts + 10 * 86400.0
-        splits, reports_data, res_data, assign_data = {}, {}, {}, {}
+        splits, reports_data, res_data, status_data, assign_data = {}, {}, {}, {}, {}
 
         for key, name in [("eclipse", "Eclipse IDE"), ("firefox", "Mozilla Firefox"), ("core", "Mozilla Core"), ("thunderbird", "Thunderbird")]:
             rel_csv = f"{key}.csv"
@@ -765,18 +777,19 @@ def test_12_conflicting_equal_timestamp_resolution_events_ambiguous_and_excluded
             # b3: conflicting tie FIXED/'' (day 2) on Firefox -> ambiguous at day 10 -> MUST be excluded!
             # b4: direct relabeling FIXED (day 2) -> WONTFIX (day 3) -> FIXED (day 12) -> unambiguously not_fixed at day 10!
             specs = [
-                (1, base_ts + 1 * 86400.0, base_ts + 2 * 86400.0, [{"when": int(base_ts + 1 * 86400), "what": ""}, {"when": int(base_ts + 2 * 86400), "what": "FIXED"}]),
-                (2, base_ts + 1.1 * 86400.0, base_ts + 2 * 86400.0, [{"when": int(base_ts + 1.1 * 86400), "what": ""}, {"when": int(base_ts + 2 * 86400), "what": "FIXED"}, {"when": int(base_ts + 2 * 86400), "what": "FIXED"}]),
-                (3, base_ts + 1.2 * 86400.0, base_ts + 2 * 86400.0, [{"when": int(base_ts + 1.2 * 86400), "what": ""}, {"when": int(base_ts + 2 * 86400), "what": "FIXED"}, {"when": int(base_ts + 2 * 86400), "what": ""}] if key == "firefox" else [{"when": int(base_ts + 1.2 * 86400), "what": ""}, {"when": int(base_ts + 2 * 86400), "what": "FIXED"}]),
-                (4, base_ts + 1.3 * 86400.0, base_ts + 12 * 86400.0, [{"when": int(base_ts + 1.3 * 86400), "what": ""}, {"when": int(base_ts + 2 * 86400), "what": "FIXED"}, {"when": int(base_ts + 3 * 86400), "what": "WONTFIX"}, {"when": int(base_ts + 12 * 86400), "what": "FIXED"}]),
+                (1, base_ts + 1 * 86400.0, base_ts + 2 * 86400.0, [{"when": int(base_ts + 1 * 86400), "what": ""}, {"when": int(base_ts + 2 * 86400), "what": "FIXED"}], [{"when": int(base_ts + 1 * 86400), "what": "NEW"}, {"when": int(base_ts + 2 * 86400), "what": "RESOLVED"}]),
+                (2, base_ts + 1.1 * 86400.0, base_ts + 2 * 86400.0, [{"when": int(base_ts + 1.1 * 86400), "what": ""}, {"when": int(base_ts + 2 * 86400), "what": "FIXED"}, {"when": int(base_ts + 2 * 86400), "what": "FIXED"}], [{"when": int(base_ts + 1.1 * 86400), "what": "NEW"}, {"when": int(base_ts + 2 * 86400), "what": "RESOLVED"}, {"when": int(base_ts + 2 * 86400), "what": "RESOLVED"}]),
+                (3, base_ts + 1.2 * 86400.0, base_ts + 2 * 86400.0, [{"when": int(base_ts + 1.2 * 86400), "what": ""}, {"when": int(base_ts + 2 * 86400), "what": "FIXED"}, {"when": int(base_ts + 2 * 86400), "what": ""}] if key == "firefox" else [{"when": int(base_ts + 1.2 * 86400), "what": ""}, {"when": int(base_ts + 2 * 86400), "what": "FIXED"}], [{"when": int(base_ts + 1.2 * 86400), "what": "NEW"}, {"when": int(base_ts + 2 * 86400), "what": "RESOLVED"}]),
+                (4, base_ts + 1.3 * 86400.0, base_ts + 12 * 86400.0, [{"when": int(base_ts + 1.3 * 86400), "what": ""}, {"when": int(base_ts + 2 * 86400), "what": "FIXED"}, {"when": int(base_ts + 3 * 86400), "what": "WONTFIX"}, {"when": int(base_ts + 12 * 86400), "what": "FIXED"}], [{"when": int(base_ts + 1.3 * 86400), "what": "NEW"}, {"when": int(base_ts + 2 * 86400), "what": "RESOLVED"}]),
             ]
-            for i, cr, cl, rh in specs:
+            for i, cr, cl, rh, sh in specs:
                 bid = f"{key}_{i}"
                 tr_bugs.append(Bug(id=bid, description="crash", severity="normal", module="UI", created_at=cr, closed_at=cl, fix_time_hours=10.0))
                 rows.append({"Bug ID": bid, "Assignee": f"dev{i}@x"})
                 if key != "eclipse":
                     reports_data[bid] = {"opening": int(cr)}
                     res_data[bid] = rh
+                    status_data[bid] = sh
                     assign_data[bid] = [{"when": int(cr + 60), "what": f"dev{i}@x"}]
             te_bugs = [Bug(id=f"{key}_q", description="crash", severity="normal", module="UI", created_at=q_ts, closed_at=q_ts + 86400.0, fix_time_hours=10.0)]
             rows.append({"Bug ID": f"{key}_q", "Assignee": "dev1@x"})
@@ -788,6 +801,7 @@ def test_12_conflicting_equal_timestamp_resolution_events_ambiguous_and_excluded
 
         (msr / "reports.json").write_text(json.dumps({"reports": reports_data}), encoding="utf-8")
         (msr / "resolution.json").write_text(json.dumps({"resolution": res_data}), encoding="utf-8")
+        (msr / "bug_status.json").write_text(json.dumps({"bug_status": status_data}), encoding="utf-8")
         (msr / "assigned_to.json").write_text(json.dumps({"assigned_to": assign_data}), encoding="utf-8")
 
         inv: dict = {}
@@ -832,6 +846,300 @@ def test_12_conflicting_equal_timestamp_resolution_events_ambiguous_and_excluded
     print("[PASS] Test 12: Identical ties stay unambiguous; conflicting equal-ts ties are marked ambiguous and excluded")
 
 
+def test_13_joint_status_and_resolution_all_seven_scenarios() -> None:
+    """
+    Verify joint (resolution.json + bug_status.json) as-of-query state reconstruction across all 7 required cases:
+      1. FIXED + RESOLVED (and VERIFIED / CLOSED).
+      2. FIXED followed by REOPENED without resolution clear (legacy Bugzilla 1.x pattern).
+      3. REOPENED followed by RESOLVED (re-becomes eligible strictly after re-resolution).
+      4. Resolution clear ('') without a status transition (bug_status stays RESOLVED -> ineligible).
+      5. Status and resolution events with equal timestamps (atomic fix, atomic reopen, cross-stream open+FIXED, ''+RESOLVED).
+      6. Conflicting simultaneous state transitions (within status OR within resolution, order-invariant 'ambiguous';
+         plus same-class open-vs-open status ties unambiguously classified as 'open').
+      7. Missing, incomplete, or malformed bug_status history explicitly rejected with zero proxy fallback.
+    """
+    # 1. FIXED + RESOLVED / VERIFIED / CLOSED
+    _, rw1, rs1 = vsia.parse_resolution_history([{"when": 100, "what": ""}, {"when": 200, "what": "FIXED"}])
+    _, sw1, ss1 = vsia.parse_status_history([
+        {"when": 100, "what": "NEW"},
+        {"when": 200, "what": "RESOLVED"},
+        {"when": 300, "what": "VERIFIED"},
+        {"when": 400, "what": "CLOSED"},
+    ])
+    assert vsia.evaluate_joint_resolution_status_as_of_query(rw1, rs1, sw1, ss1, 150.0) == "not_fixed"
+    assert vsia.evaluate_joint_resolution_status_as_of_query(rw1, rs1, sw1, ss1, 200.0) == "not_fixed"  # exact boundary!
+    assert vsia.evaluate_joint_resolution_status_as_of_query(rw1, rs1, sw1, ss1, 250.0) == "fixed"      # RESOLVED
+    assert vsia.evaluate_joint_resolution_status_as_of_query(rw1, rs1, sw1, ss1, 350.0) == "fixed"      # VERIFIED
+    assert vsia.evaluate_joint_resolution_status_as_of_query(rw1, rs1, sw1, ss1, 450.0) == "fixed"      # CLOSED
+
+    # 2 & 3. Legacy Bugzilla 1.x: FIXED + RESOLVED -> REOPENED (NO resolution clear!) -> RESOLVED again
+    _, rw2, rs2 = vsia.parse_resolution_history([{"when": 100, "what": ""}, {"when": 200, "what": "FIXED"}])
+    _, sw2, ss2 = vsia.parse_status_history([
+        {"when": 100, "what": "NEW"},
+        {"when": 200, "what": "RESOLVED"},
+        {"when": 300, "what": "REOPENED"},
+        {"when": 400, "what": "RESOLVED"},
+    ])
+    # Resolution-only wrongly treats [300, 400] as fixed; joint marks it ineligible during (300, 400] and eligible again > 400!
+    assert vsia.evaluate_resolution_as_of_query(rw2, rs2, 350.0) == "fixed"
+    assert vsia.evaluate_joint_resolution_status_as_of_query(rw2, rs2, sw2, ss2, 250.0) == "fixed"
+    assert vsia.evaluate_joint_resolution_status_as_of_query(rw2, rs2, sw2, ss2, 300.0) == "fixed"      # REOPENED at 300 not yet observable
+    assert vsia.evaluate_joint_resolution_status_as_of_query(rw2, rs2, sw2, ss2, 350.0) == "not_fixed"  # REOPENED without clear!
+    assert vsia.evaluate_joint_resolution_status_as_of_query(rw2, rs2, sw2, ss2, 400.0) == "not_fixed"  # RESOLVED at 400 not yet observable
+    assert vsia.evaluate_joint_resolution_status_as_of_query(rw2, rs2, sw2, ss2, 401.0) == "fixed"      # Re-resolved -> eligible again!
+    ivs2 = vsia.find_joint_vs_res_only_discrepant_intervals(rw2, rs2, sw2, ss2)
+    assert len(ivs2) == 1 and ivs2[0] == (300.0, 400.0, "fixed", "not_fixed")
+
+    # 4. Resolution clear ('') without a status transition (status stays RESOLVED -> must be ineligible!)
+    _, rw4, rs4 = vsia.parse_resolution_history([
+        {"when": 100, "what": ""},
+        {"when": 200, "what": "FIXED"},
+        {"when": 300, "what": ""},
+    ])
+    _, sw4, ss4 = vsia.parse_status_history([{"when": 100, "what": "NEW"}, {"when": 200, "what": "RESOLVED"}])
+    assert vsia.evaluate_joint_resolution_status_as_of_query(rw4, rs4, sw4, ss4, 250.0) == "fixed"
+    assert vsia.evaluate_joint_resolution_status_as_of_query(rw4, rs4, sw4, ss4, 300.0) == "fixed"
+    assert vsia.evaluate_joint_resolution_status_as_of_query(rw4, rs4, sw4, ss4, 350.0) == "not_fixed"
+
+    # 5. Status and resolution events with equal timestamps:
+    # 5a. Normal atomic resolution (T=200: FIXED + RESOLVED) & atomic reopen (T=300: '' + REOPENED)
+    _, rw5a, rs5a = vsia.parse_resolution_history([
+        {"when": 100, "what": ""}, {"when": 200, "what": "FIXED"}, {"when": 300, "what": ""},
+    ])
+    _, sw5a, ss5a = vsia.parse_status_history([
+        {"when": 100, "what": "NEW"}, {"when": 200, "what": "RESOLVED"}, {"when": 300, "what": "REOPENED"},
+    ])
+    assert vsia.evaluate_joint_resolution_status_as_of_query(rw5a, rs5a, sw5a, ss5a, 200.0) == "not_fixed"
+    assert vsia.evaluate_joint_resolution_status_as_of_query(rw5a, rs5a, sw5a, ss5a, 201.0) == "fixed"
+    assert vsia.evaluate_joint_resolution_status_as_of_query(rw5a, rs5a, sw5a, ss5a, 300.0) == "fixed"
+    assert vsia.evaluate_joint_resolution_status_as_of_query(rw5a, rs5a, sw5a, ss5a, 301.0) == "not_fixed"
+
+    # 5b. Cross-stream same-timestamp open+FIXED (legacy Bugsplat migration, e.g., Core 1590/22596) -> not_fixed until closed!
+    _, rw5b, rs5b = vsia.parse_resolution_history([{"when": 100, "what": "FIXED"}])
+    _, sw5b, ss5b = vsia.parse_status_history([{"when": 100, "what": "ASSIGNED"}, {"when": 300, "what": "VERIFIED"}])
+    assert vsia.evaluate_joint_resolution_status_as_of_query(rw5b, rs5b, sw5b, ss5b, 200.0) == "not_fixed"
+    assert vsia.evaluate_joint_resolution_status_as_of_query(rw5b, rs5b, sw5b, ss5b, 350.0) == "fixed"
+
+    # 5c. Cross-stream same-timestamp '' + RESOLVED (legacy migration, e.g., Core 5714) -> not_fixed!
+    _, rw5c, rs5c = vsia.parse_resolution_history([{"when": 100, "what": ""}])
+    _, sw5c, ss5c = vsia.parse_status_history([{"when": 100, "what": "RESOLVED"}])
+    assert vsia.evaluate_joint_resolution_status_as_of_query(rw5c, rs5c, sw5c, ss5c, 200.0) == "not_fixed"
+
+    # 6. Conflicting simultaneous state transitions (NEVER infer order from JSON array order!)
+    # 6a. Conflicting closed vs. open in bug_status.json (both orderings -> 'ambiguous')
+    _, rw6, rs6 = vsia.parse_resolution_history([{"when": 100, "what": ""}, {"when": 200, "what": "FIXED"}])
+    for st_order in (
+        [{"when": 100, "what": "NEW"}, {"when": 200, "what": "RESOLVED"}, {"when": 200, "what": "REOPENED"}],
+        [{"when": 100, "what": "NEW"}, {"when": 200, "what": "REOPENED"}, {"when": 200, "what": "RESOLVED"}],
+    ):
+        s_flag, sw6, ss6 = vsia.parse_status_history(st_order)
+        assert s_flag == "ok"
+        assert vsia.classify_same_ts_status_events(sw6, ss6) == (False, False, True)
+        assert vsia.evaluate_status_as_of_query(sw6, ss6, 250.0) == "ambiguous"
+        assert vsia.evaluate_joint_resolution_status_as_of_query(rw6, rs6, sw6, ss6, 250.0) == "ambiguous"
+        assert vsia.is_joint_fixed_as_of_query(rw6, rs6, sw6, ss6, 250.0) is False
+
+    # 6b. Conflicting resolution tie while bug_status is unambiguously RESOLVED (both orderings -> 'ambiguous')
+    _, sw6b, ss6b = vsia.parse_status_history([{"when": 100, "what": "NEW"}, {"when": 200, "what": "RESOLVED"}])
+    for res_order in (
+        [{"when": 100, "what": ""}, {"when": 200, "what": "FIXED"}, {"when": 200, "what": ""}],
+        [{"when": 100, "what": ""}, {"when": 200, "what": ""}, {"when": 200, "what": "FIXED"}],
+    ):
+        _, rw6b, rs6b = vsia.parse_resolution_history(res_order)
+        assert vsia.evaluate_joint_resolution_status_as_of_query(rw6b, rs6b, sw6b, ss6b, 250.0) == "ambiguous"
+
+    # 6c. Same-class open-vs-open status tie (Firefox 607518 REOPENED/ASSIGNED & Core 589529 ASSIGNED/NEW pattern)
+    s_flag_sc, sw_sc, ss_sc = vsia.parse_status_history([
+        {"when": 100, "what": "NEW"},
+        {"when": 200, "what": "REOPENED"},
+        {"when": 200, "what": "ASSIGNED"},
+        {"when": 300, "what": "RESOLVED"},
+    ])
+    assert s_flag_sc == "ok"
+    assert vsia.classify_same_ts_status_events(sw_sc, ss_sc) == (False, True, False)
+    assert vsia.evaluate_status_as_of_query(sw_sc, ss_sc, 250.0) == "open"
+    assert vsia.evaluate_joint_resolution_status_as_of_query(rw6, rs6, sw_sc, ss_sc, 250.0) == "not_fixed"
+    assert vsia.evaluate_joint_resolution_status_as_of_query(rw6, rs6, sw_sc, ss_sc, 350.0) == "fixed"
+
+    # 7. Missing, incomplete, or malformed bug_status history explicitly rejected
+    assert vsia.parse_status_history(None)[0] == "missing"
+    assert vsia.parse_status_history([])[0] == "missing"
+    assert vsia.parse_status_history([{"when": None, "what": "RESOLVED"}])[0] == "incomplete"
+    assert vsia.parse_status_history([{"when": 100}])[0] == "incomplete"
+    assert vsia.parse_status_history([{"when": 100, "what": ""}])[0] == "incomplete"
+    assert vsia.parse_status_history("not_a_list")[0] == "malformed"
+    assert vsia.parse_status_history([{"when": 100, "what": "UNKNOWN_STATUS"}])[0] == "malformed"
+    print("[PASS] Test 13: Joint (resolution + bug_status) replay passes all 7 required temporal scenarios")
+
+
+def test_14_c1_and_stage1_joint_status_resolution_consistency() -> None:
+    """
+    End-to-end integration test confirming C-1 (30d/90d, historical training/feature impact,
+    discrepancy inventory, and fail-closed gates) and Stage-1 Top-K diagnostics apply the
+    exact same joint (resolution + bug_status) eligibility logic across all 7 scenarios.
+    """
+    with tempfile.TemporaryDirectory() as td:
+        troot = Path(td)
+        msr = troot / "msr"
+        msr.mkdir()
+        base_ts = 1_700_000_000.0
+        q_ts = base_ts + 10 * 86400.0  # test query at day 10
+
+        splits, reports_data, res_data, status_data, assign_data = {}, {}, {}, {}, {}
+
+        for key, name in [("eclipse", "Eclipse IDE"), ("firefox", "Mozilla Firefox"), ("core", "Mozilla Core"), ("thunderbird", "Thunderbird")]:
+            rel_csv = f"{key}.csv"
+            rows, tr_bugs = [], []
+            res_map = {}
+            specs = [
+                (1, 1.0, 2.0,
+                 [{"when": int(base_ts + 1 * 86400), "what": ""}, {"when": int(base_ts + 2 * 86400), "what": "FIXED"}],
+                 [{"when": int(base_ts + 1 * 86400), "what": "NEW"}, {"when": int(base_ts + 2 * 86400), "what": "RESOLVED"}]),
+                (2, 1.1, 12.0,
+                 [{"when": int(base_ts + 1.1 * 86400), "what": ""}, {"when": int(base_ts + 2 * 86400), "what": "FIXED"}],
+                 [{"when": int(base_ts + 1.1 * 86400), "what": "NEW"}, {"when": int(base_ts + 2 * 86400), "what": "RESOLVED"},
+                  {"when": int(base_ts + 4 * 86400), "what": "REOPENED"}, {"when": int(base_ts + 12 * 86400), "what": "RESOLVED"}]),
+                (3, 1.2, 8.0,
+                 [{"when": int(base_ts + 1.2 * 86400), "what": ""}, {"when": int(base_ts + 2 * 86400), "what": "FIXED"}],
+                 [{"when": int(base_ts + 1.2 * 86400), "what": "NEW"}, {"when": int(base_ts + 2 * 86400), "what": "RESOLVED"},
+                  {"when": int(base_ts + 4 * 86400), "what": "REOPENED"}, {"when": int(base_ts + 8 * 86400), "what": "RESOLVED"}]),
+                (4, 1.3, 12.0,
+                 [{"when": int(base_ts + 1.3 * 86400), "what": ""}, {"when": int(base_ts + 2 * 86400), "what": "FIXED"},
+                  {"when": int(base_ts + 4 * 86400), "what": ""}, {"when": int(base_ts + 12 * 86400), "what": "FIXED"}],
+                 [{"when": int(base_ts + 1.3 * 86400), "what": "NEW"}, {"when": int(base_ts + 2 * 86400), "what": "RESOLVED"}]),
+                (5, 1.4, 2.0,
+                 [{"when": int(base_ts + 1.4 * 86400), "what": ""}, {"when": int(base_ts + 2 * 86400), "what": "FIXED"}],
+                 [{"when": int(base_ts + 1.4 * 86400), "what": "NEW"}, {"when": int(base_ts + 4 * 86400), "what": "RESOLVED"}, {"when": int(base_ts + 4 * 86400), "what": "REOPENED"}]
+                 if key == "firefox" else [{"when": int(base_ts + 1.4 * 86400), "what": "NEW"}, {"when": int(base_ts + 2 * 86400), "what": "RESOLVED"}]),
+                (6, 1.5, 2.0,
+                 [{"when": int(base_ts + 1.5 * 86400), "what": ""}, {"when": int(base_ts + 2 * 86400), "what": "FIXED"}],
+                 [] if key == "firefox" else [{"when": int(base_ts + 1.5 * 86400), "what": "NEW"}, {"when": int(base_ts + 2 * 86400), "what": "RESOLVED"}]),
+                (7, 1.6, 5.0,
+                 [{"when": int(base_ts + 1.6 * 86400), "what": ""}, {"when": int(base_ts + 2 * 86400), "what": "FIXED"}],
+                 [{"when": int(base_ts + 1.6 * 86400), "what": "NEW"}, {"when": int(base_ts + 2 * 86400), "what": "RESOLVED"},
+                  {"when": int(base_ts + 5 * 86400), "what": "NEW"}]),
+                (8, 6.0, 7.0,
+                 [{"when": int(base_ts + 6 * 86400), "what": ""}, {"when": int(base_ts + 7 * 86400), "what": "FIXED"}],
+                 [{"when": int(base_ts + 6 * 86400), "what": "NEW"}, {"when": int(base_ts + 7 * 86400), "what": "RESOLVED"}]),
+            ]
+            for i, d_cr, d_cl, rh, sh in specs:
+                bid = f"{key}_{i}"
+                cr = base_ts + d_cr * 86400.0
+                cl = base_ts + d_cl * 86400.0
+                tr_bugs.append(Bug(id=bid, description="crash", severity="normal", module="UI", created_at=cr, closed_at=cl, fix_time_hours=10.0))
+                rows.append({"Bug ID": bid, "Assignee": f"dev{i}@x"})
+                res_map[bid] = i
+                if key != "eclipse":
+                    reports_data[bid] = {"opening": int(cr)}
+                    res_data[bid] = rh
+                    status_data[bid] = sh
+                    assign_data[bid] = [{"when": int(cr + 60), "what": f"dev{i}@x"}]
+            te_bugs = [Bug(id=f"{key}_q", description="crash", severity="normal", module="UI", created_at=q_ts, closed_at=q_ts + 86400.0, fix_time_hours=10.0)]
+            rows.append({"Bug ID": f"{key}_q", "Assignee": "dev1@x"})
+            res_map[f"{key}_q"] = 1
+            with open(troot / rel_csv, "w", newline="", encoding="utf-8") as f:
+                w = csv.DictWriter(f, fieldnames=["Bug ID", "Assignee"])
+                w.writeheader()
+                w.writerows(rows)
+            splits[key] = {"name": name, "csv": rel_csv, "all_bugs": tr_bugs + te_bugs, "train_bugs": tr_bugs, "test_bugs": te_bugs, "resolutions": res_map, "train_devs": []}
+
+        (msr / "reports.json").write_text(json.dumps({"reports": reports_data}), encoding="utf-8")
+        (msr / "resolution.json").write_text(json.dumps({"resolution": res_data}), encoding="utf-8")
+        (msr / "bug_status.json").write_text(json.dumps({"bug_status": status_data}), encoding="utf-8")
+        (msr / "assigned_to.json").write_text(json.dumps({"assigned_to": assign_data}), encoding="utf-8")
+
+        inv: dict = {}
+        out = vsia.verify_c1_unclosed_temporal_leakage(troot, splits, {"required_checks_passed": True}, msr, True, False, inv, set())
+        ff = out["msr2013_exact_fixed_and_assignee_leakage"]["datasets"]["Mozilla Firefox"]
+        acct = ff["train_bugs_provenance_accounting"]
+        assert acct["valid_status_history_count"] == 7
+        assert acct["status_history_missing_count"] == 1  # b6
+        assert acct["bugs_with_same_ts_conflicting_status_events_count"] == 1  # b5
+        assert acct["bugs_with_unclosed_final_status_count"] == 1  # b7
+
+        disc = ff["joint_status_resolution_discrepancy_inventory"]
+        assert disc["mutually_exclusive_partition"]["legacy_reopened_without_res_clear"] == 2  # b2, b3
+        assert disc["mutually_exclusive_partition"]["unclosed_final_bug_status_log"] == 1  # b7
+        assert disc["mutually_exclusive_partition"]["conflicting_equal_ts_ambiguous"] == 1  # b5
+
+        hist_imp = ff["historical_training_and_feature_impact_joint_vs_res_only"]
+        assert hist_imp["legacy_reopened_without_res_clear_only"]["affected_train_queries_count"] == 1  # b8
+        assert hist_imp["legacy_reopened_without_res_clear_only"]["affected_train_query_prior_bug_pairs"] == 2  # (b8, b2), (b8, b3)
+        assert hist_imp["unclosed_final_status_bugs_only"]["affected_train_queries_count"] == 1  # b8
+        assert hist_imp["unclosed_final_status_bugs_only"]["test_200_all_prior_changed_pairs"] == 1  # (q, b7)
+
+        p30 = ff["test_prior_30d_not_fixed_as_of_query"]
+        assert p30["excluded_invalid_status_pairs"] == 1
+        assert p30["excluded_ambiguous_equal_ts_pairs"] == 1
+        assert p30["denominator"] == 6 and p30["numerator"] == 3
+        cmp_ro = p30["comparison_vs_resolution_only"]
+        assert cmp_ro["resolution_only_not_fixed_numerator"] == 1
+        assert cmp_ro["pairs_res_only_eligible_to_joint_ineligible"] == 2  # b2, b7
+        assert cmp_ro["pairs_res_only_ineligible_to_joint_eligible"] == 0
+
+        assert out["msr2013_exact_fixed_and_assignee_leakage"]["verified"] is False
+        assert "firefox_all_train_have_valid_status_history" in out["msr2013_exact_fixed_and_assignee_leakage"]["failed_checks"]
+        assert "firefox_zero_conflicting_same_ts_status_events" in out["msr2013_exact_fixed_and_assignee_leakage"]["failed_checks"]
+
+    # Stage-1 Top-1 retrieval using the EXACT SAME 7-scenario joint status+resolution logic:
+    tr_s1 = [
+        Bug(id=f"tr{i}", description="x", severity="normal", module="M", created_at=100.0, closed_at=150.0, fix_time_hours=1.0)
+        for i in range(7)
+    ]
+    res_s1 = [
+        vsia.parse_resolution_history([{"when": 100, "what": ""}, {"when": 200, "what": "FIXED"}]),
+        vsia.parse_resolution_history([{"when": 100, "what": ""}, {"when": 200, "what": "FIXED"}]),
+        vsia.parse_resolution_history([{"when": 100, "what": ""}, {"when": 200, "what": "FIXED"}]),
+        vsia.parse_resolution_history([{"when": 100, "what": ""}, {"when": 200, "what": "FIXED"}, {"when": 250, "what": ""}]),
+        vsia.parse_resolution_history([{"when": 100, "what": ""}, {"when": 200, "what": "FIXED"}]),
+        vsia.parse_resolution_history([{"when": 100, "what": ""}, {"when": 200, "what": "FIXED"}]),
+        vsia.parse_resolution_history([{"when": 100, "what": ""}, {"when": 200, "what": "FIXED"}]),
+    ]
+    st_s1 = [
+        vsia.parse_status_history([{"when": 100, "what": "NEW"}, {"when": 200, "what": "RESOLVED"}]),
+        vsia.parse_status_history([{"when": 100, "what": "NEW"}, {"when": 200, "what": "RESOLVED"}, {"when": 250, "what": "REOPENED"}]),
+        vsia.parse_status_history([{"when": 100, "what": "NEW"}, {"when": 200, "what": "RESOLVED"}, {"when": 250, "what": "REOPENED"}, {"when": 350, "what": "RESOLVED"}]),
+        vsia.parse_status_history([{"when": 100, "what": "NEW"}, {"when": 200, "what": "RESOLVED"}]),
+        vsia.parse_status_history([{"when": 100, "what": "NEW"}, {"when": 250, "what": "RESOLVED"}, {"when": 250, "what": "REOPENED"}]),
+        vsia.parse_status_history([]),
+        vsia.parse_status_history([{"when": None, "what": "RESOLVED"}]),
+    ]
+    q_specs = [
+        ("q0", 300.0, 1, 0),
+        ("q1", 300.0, 2, 1),
+        ("q2", 300.0, 3, 2),
+        ("q3", 400.0, 3, 2),
+        ("q4", 300.0, 4, 3),
+        ("q5", 300.0, 5, 4),
+        ("q6", 300.0, 6, 5),
+        ("q7", 300.0, 7, 6),
+    ]
+    te_s1 = [Bug(id=qid, description="x", severity="normal", module="M", created_at=qts, closed_at=qts + 10.0, fix_time_hours=1.0) for qid, qts, _, _ in q_specs]
+    res_s1_map = {f"tr{i}": i + 1 for i in range(7)}
+    for qid, _, actual_dev, _ in q_specs:
+        res_s1_map[qid] = actual_dev
+    sims_s1 = np.full((len(q_specs), 7), 0.1, dtype=np.float64)
+    for r_i, (_, _, _, t_idx) in enumerate(q_specs):
+        sims_s1[r_i, t_idx] = 0.99
+
+    s1_out = vsia.evaluate_stage1_as_of_query_recall(
+        sims=sims_s1, tr_bugs=tr_s1, te_bugs=te_s1,
+        resolutions=res_s1_map, dev_set=set(range(1, 8)),
+        res_parsed=res_s1, status_parsed=st_s1,
+        last_fixed_scalar=np.array([200.0] * 7), assign_local=np.array([120.0] * 7), k=1,
+    )
+    asof = s1_out["exact_msr_as_of_query_fixed_basis"]
+    assert asof["eligibility_mode"] == "joint_resolution_and_bug_status"
+    assert asof["excluded_invalid_status_train_bugs"] == 2
+    assert asof["excluded_invalid_joint_train_bugs"] == 2
+    assert asof["recall_at_20_strict_as_of_query_fixed"]["numerator"] == 2
+    assert asof["recall_at_20_resolution_only_as_of_query"]["numerator"] == 7
+    assert asof["topk_slots_ambiguous_equal_ts"]["numerator"] == 1
+    assert asof["topk_slots_not_fixed_as_of_query"]["numerator"] == 5
+    assert asof["topk_slots_eligibility_changed_vs_resolution_only"] == 5
+    print("[PASS] Test 14: C-1 and Stage-1 diagnostics enforce identical joint status+resolution eligibility across all 7 cases")
+
+
 def main() -> int:
     tests = [
         test_1_missing_required_file_fails_closed,
@@ -846,6 +1154,8 @@ def main() -> int:
         test_10_c1_reopening_and_malformed_integration,
         test_11_stage1_retrieval_uses_same_as_of_query_resolution_logic,
         test_12_conflicting_equal_timestamp_resolution_events_ambiguous_and_excluded,
+        test_13_joint_status_and_resolution_all_seven_scenarios,
+        test_14_c1_and_stage1_joint_status_resolution_consistency,
     ]
     print("=== FAIL-CLOSED SCIENTIFIC INTEGRITY VERIFIER REGRESSION SUITE ===")
     for fn in tests:
