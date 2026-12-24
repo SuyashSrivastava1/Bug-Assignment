@@ -124,13 +124,53 @@ def verify_pdf_parity() -> None:
         assert entry["binary_exact_match_after_stripping_creation_date"] is True
 
         with pdfplumber.open(tracked_p) as pt, pdfplumber.open(repro_p) as pr:
+            t_pages = len(pt.pages)
+            r_pages = len(pr.pages)
+            assert t_pages == entry["tracked_page_count"], f"Tracked page count mismatch for {entry['file']}"
+            assert r_pages == entry["reproduced_page_count"], f"Reproduced page count mismatch for {entry['reproduced_file']}"
+            assert t_pages == r_pages, f"Page count mismatch between tracked and reproduced for {entry['file']}"
+            assert entry["page_count_match"] is True
+
             t_txt = "\n---PAGE---\n".join(pg.extract_text() or "" for pg in pt.pages)
             r_txt = "\n---PAGE---\n".join(pg.extract_text() or "" for pg in pr.pages)
-            assert sha256_bytes(t_txt.encode("utf-8")) == entry["tracked_extracted_text_sha256"]
-            assert sha256_bytes(r_txt.encode("utf-8")) == entry["reproduced_extracted_text_sha256"]
-            assert len(pt.pages) == entry["tracked_page_count"] == len(pr.pages)
+            t_txt_sha = sha256_bytes(t_txt.encode("utf-8"))
+            r_txt_sha = sha256_bytes(r_txt.encode("utf-8"))
+            assert t_txt_sha == entry["tracked_extracted_text_sha256"], f"Tracked text SHA mismatch for {entry['file']}"
+            assert r_txt_sha == entry["reproduced_extracted_text_sha256"], f"Reproduced text SHA mismatch for {entry['reproduced_file']}"
+            assert t_txt_sha == r_txt_sha, f"Extracted text mismatch between tracked and reproduced for {entry['file']}"
+            assert entry["extracted_text_exact_match"] is True
 
-    print("[PASS] pdf_latex_parity.json verified against all 5 tracked & 5 reproduced PDFs")
+            t_geom = {
+                "rects": sum(len(pg.rects) for pg in pt.pages),
+                "lines": sum(len(pg.lines) for pg in pt.pages),
+                "curves": sum(len(pg.curves) for pg in pt.pages),
+            }
+            t_geom["total"] = t_geom["rects"] + t_geom["lines"] + t_geom["curves"]
+            r_geom = {
+                "rects": sum(len(pg.rects) for pg in pr.pages),
+                "lines": sum(len(pg.lines) for pg in pr.pages),
+                "curves": sum(len(pg.curves) for pg in pr.pages),
+            }
+            r_geom["total"] = r_geom["rects"] + r_geom["lines"] + r_geom["curves"]
+            assert t_geom == entry["tracked_vector_geometry"], (
+                f"Tracked vector geometry mismatch for {entry['file']}: {t_geom} != {entry['tracked_vector_geometry']}"
+            )
+            assert r_geom == entry["reproduced_vector_geometry"], (
+                f"Reproduced vector geometry mismatch for {entry['reproduced_file']}: {r_geom} != {entry['reproduced_vector_geometry']}"
+            )
+            assert t_geom == r_geom, f"Vector geometry mismatch between tracked and reproduced for {entry['file']}"
+            assert entry["vector_geometry_exact_match"] is True
+
+            t_meta = {str(k): str(v) for k, v in (pt.metadata or {}).items()}
+            r_meta = {str(k): str(v) for k, v in (pr.metadata or {}).items()}
+            all_meta_keys = sorted(set(t_meta.keys()) | set(r_meta.keys()))
+            diff_meta_keys = [k for k in all_meta_keys if t_meta.get(k) != r_meta.get(k)]
+            assert diff_meta_keys == ["CreationDate"], (
+                f"Unexpected differing PDF metadata keys for {entry['file']}: {diff_meta_keys}"
+            )
+            assert entry["differing_pdf_metadata_keys"] == ["CreationDate"]
+
+    print("[PASS] pdf_latex_parity.json verified against all 5 tracked & 5 reproduced PDFs (hashes, CreationDate-stripped binary, text, pages, vector geometry & metadata)")
 
 
 def main() -> int:
