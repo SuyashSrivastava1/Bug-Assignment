@@ -1292,6 +1292,96 @@ with _tempfile.TemporaryDirectory(prefix="tr_cache_tests_") as _tr_tmp:
     test("LatencyTrCache: caller omitting expected dataset identity raises ValueError",
          "expected dataset identity" in _no_id_err, f"err={_no_id_err!r}")
 
+    # 2n-12..18. Identity consistency & expected_meta value validation (no override; loaders not called on failure)
+    from scripts.run_latency_benchmark import build_expected_transformer_meta as _build_exp_meta
+    _valid_exp_meta = _build_exp_meta(
+        train_bugs=_tr_bugs, resolutions=_tr_res, data_hash="hash_abc123",
+        model_name="distilroberta-base", revision=None, max_length=48,
+    )
+
+    # 2n-12. Explicit matching expected_meta loads successfully (with caller revision=None normalized to pinned)
+    with _mock_patch("src.models.transformer_classifier.AutoTokenizer.from_pretrained", return_value=_DummyTok()), \
+         _mock_patch("src.models.transformer_classifier.AutoModelForSequenceClassification.from_pretrained", return_value=_StubLoadedModel()):
+        _lat_exp_ok = _bench_tr(
+            _ckpt_dir, _tr_bugs, n_warmup=1, max_length=48, expected_meta=_valid_exp_meta,
+        )
+    test("LatencyTrIdentity: matching expected_meta with normalized pinned revision loads successfully",
+         isinstance(_lat_exp_ok, dict) and "total_e2e" in _lat_exp_ok,
+         f"Got {_lat_exp_ok}")
+
+    # 2n-13..15. Conflicting model_name, revision, and max_length (48 vs 64) raise ValueError without calling loaders
+    _ckpt_64_dir = Path(_tr_tmp) / "ckpt_len64"
+    _meta_64 = _json.loads(_json.dumps(_tr_base_meta))
+    _meta_64["max_length"] = 64
+    _write_fake_tr_ckpt(_ckpt_64_dir, _meta_64)
+
+    _id_conflict_cases = [
+        ("model_name", _ckpt_dir, {"model_name": "bert-base-uncased"}),
+        ("revision", _ckpt_dir, {"revision": "0" * 40}),
+        ("max_length", _ckpt_64_dir, {"max_length": 64}),
+    ]
+    for _id_field, _target_dir, _id_over in _id_conflict_cases:
+        _bad_exp = dict(_valid_exp_meta)
+        _bad_exp.update(_id_over)
+        _loader_called = [False]
+        def _forbid_load(*a, **kw):
+            _loader_called[0] = True
+            raise AssertionError("Model/tokenizer loader must not be called on identity conflict")
+
+        _id_err = ""
+        with _mock_patch("src.models.transformer_classifier.AutoTokenizer.from_pretrained", side_effect=_forbid_load), \
+             _mock_patch("src.models.transformer_classifier.AutoModelForSequenceClassification.from_pretrained", side_effect=_forbid_load):
+            try:
+                _bench_tr(_target_dir, _tr_bugs, n_warmup=1, max_length=48, expected_meta=_bad_exp)
+            except ValueError as _ve:
+                _id_err = str(_ve)
+        test(f"LatencyTrIdentity: conflicting expected_meta.{_id_field} raises ValueError without calling loaders",
+             (_id_field in _id_err) and (not _loader_called[0]),
+             f"err={_id_err!r}, loader_called={_loader_called[0]}")
+
+    # 2n-16. Direct TransformerBugClassifier.load() also refuses expected_meta identity override without calling loaders
+    _direct_loader_called = [False]
+    def _forbid_direct_load(*a, **kw):
+        _direct_loader_called[0] = True
+        raise AssertionError("Loader must not be called on direct load() identity conflict")
+    _direct_id_err = ""
+    with _mock_patch("src.models.transformer_classifier.AutoTokenizer.from_pretrained", side_effect=_forbid_direct_load), \
+         _mock_patch("src.models.transformer_classifier.AutoModelForSequenceClassification.from_pretrained", side_effect=_forbid_direct_load):
+        try:
+            _TTransClf(max_length=48).load(_ckpt_64_dir, expected_meta={"max_length": 64})
+        except ValueError as _ve:
+            _direct_id_err = str(_ve)
+    test("LatencyTrIdentity: TransformerBugClassifier.load() refuses max_length override without calling loaders",
+         ("max_length" in _direct_id_err) and (not _direct_loader_called[0]),
+         f"err={_direct_id_err!r}, loader_called={_direct_loader_called[0]}")
+
+    # 2n-17. Invalid expected_meta value types/formats rejected before calling loaders
+    _invalid_val_cases = [
+        ("empty data_hash", {"data_hash": "   "}),
+        ("non-hex train_bug_ids_hash", {"train_bug_ids_hash": "not-a-sha256"}),
+        ("boolean n_train", {"n_train": True}),
+        ("non-positive num_classes", {"num_classes": 0}),
+        ("boolean max_length", {"max_length": True}),
+        ("invalid class_ids_hash", {"class_ids_hash": "1234"}),
+    ]
+    for _val_label, _val_over in _invalid_val_cases:
+        _bad_val_exp = dict(_valid_exp_meta)
+        _bad_val_exp.update(_val_over)
+        _val_loader_called = [False]
+        def _forbid_val_load(*a, **kw):
+            _val_loader_called[0] = True
+            raise AssertionError("Loader must not be called on invalid expected_meta values")
+        _val_err = ""
+        with _mock_patch("src.models.transformer_classifier.AutoTokenizer.from_pretrained", side_effect=_forbid_val_load), \
+             _mock_patch("src.models.transformer_classifier.AutoModelForSequenceClassification.from_pretrained", side_effect=_forbid_val_load):
+            try:
+                _bench_tr(_ckpt_dir, _tr_bugs, n_warmup=1, max_length=48, expected_meta=_bad_val_exp)
+            except ValueError as _ve:
+                _val_err = str(_ve)
+        test(f"LatencyTrIdentity: invalid expected_meta ({_val_label}) raises ValueError without calling loaders",
+             bool(_val_err) and (not _val_loader_called[0]),
+             f"err={_val_err!r}, loader_called={_val_loader_called[0]}")
+
     # 2o. Deterministic fallback data_hash when data_hash=""
     _dh1 = _compute_training_data_hash(_tr_bugs, _tr_res)
     _dh2 = _compute_training_data_hash(_tr_bugs, _tr_res)

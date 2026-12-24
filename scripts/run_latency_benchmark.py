@@ -288,6 +288,70 @@ REQUIRED_LATENCY_EXPECTED_KEYS: tuple[str, ...] = (
     "class_ids_hash",
 )
 
+_HEX_CHARS = frozenset("0123456789abcdefABCDEF")
+
+
+def _is_sha256_hex(val) -> bool:
+    return isinstance(val, str) and len(val) == 64 and all(c in _HEX_CHARS for c in val)
+
+
+def _is_positive_int(val) -> bool:
+    return isinstance(val, int) and not isinstance(val, bool) and val > 0
+
+
+def validate_latency_expected_meta(
+    expected_meta: dict,
+    clf: TransformerBugClassifier,
+) -> None:
+    """
+    Validate that expected_meta contains all required dataset-identity keys with
+    valid types/values AND agrees with the constructed classifier's normalized
+    identity (model_name, revision, max_length) before any checkpoint load.
+    """
+    if not isinstance(expected_meta, dict):
+        raise ValueError("benchmark_transformer() expected_meta must be a dict.")
+
+    missing_expected = [k for k in REQUIRED_LATENCY_EXPECTED_KEYS if k not in expected_meta]
+    if missing_expected:
+        raise ValueError(
+            f"benchmark_transformer() expected_meta is missing required dataset-identity keys: {missing_expected}"
+        )
+
+    errors: list[str] = []
+    if not isinstance(expected_meta["model_name"], str) or not expected_meta["model_name"].strip():
+        errors.append(f"model_name must be a non-empty string, got {expected_meta['model_name']!r}")
+    if not isinstance(expected_meta["revision"], str) or not expected_meta["revision"].strip():
+        errors.append(f"revision must be a non-empty string, got {expected_meta['revision']!r}")
+    if not _is_positive_int(expected_meta["max_length"]):
+        errors.append(f"max_length must be a positive int (not bool), got {expected_meta['max_length']!r}")
+    if not isinstance(expected_meta["data_hash"], str) or not expected_meta["data_hash"].strip():
+        errors.append(f"data_hash must be a non-empty string, got {expected_meta['data_hash']!r}")
+    if not _is_sha256_hex(expected_meta["train_bug_ids_hash"]):
+        errors.append(f"train_bug_ids_hash must be a 64-char SHA-256 hex string, got {expected_meta['train_bug_ids_hash']!r}")
+    if not _is_positive_int(expected_meta["n_train"]):
+        errors.append(f"n_train must be a positive int (not bool), got {expected_meta['n_train']!r}")
+    if not _is_positive_int(expected_meta["num_classes"]):
+        errors.append(f"num_classes must be a positive int (not bool), got {expected_meta['num_classes']!r}")
+    if not _is_sha256_hex(expected_meta["class_ids_hash"]):
+        errors.append(f"class_ids_hash must be a 64-char SHA-256 hex string, got {expected_meta['class_ids_hash']!r}")
+
+    if errors:
+        raise ValueError(
+            "benchmark_transformer() invalid expected_meta values: " + "; ".join(errors)
+        )
+
+    # Enforce strict agreement with constructed classifier's normalized identity
+    for id_key, clf_val in (
+        ("model_name", clf.model_name),
+        ("revision", clf.revision),
+        ("max_length", clf.max_length),
+    ):
+        if expected_meta[id_key] != clf_val:
+            raise ValueError(
+                f"benchmark_transformer() expected_meta['{id_key}'] ({expected_meta[id_key]!r}) "
+                f"conflicts with classifier {id_key} ({clf_val!r})."
+            )
+
 
 def benchmark_transformer(
     clf_dir: Path,
@@ -309,9 +373,10 @@ def benchmark_transformer(
       containing no checkpoint files.
     - Raises ValueError if clf_dir is non-empty but missing required provenance
       files (meta.json, label_classes.json), has corrupted metadata, or fails
-      expected dataset-identity validation.
+      expected dataset-identity or classifier-identity validation.
     - Whenever a checkpoint exists, complete expected dataset identity MUST be
-      provided via expected_meta or (train_bugs, resolutions[, data_hash]).
+      provided via expected_meta or (train_bugs, resolutions[, data_hash]), and
+      expected_meta cannot override the constructed classifier's identity.
     """
     clf_dir = Path(clf_dir)
     if not clf_dir.exists():
@@ -331,6 +396,12 @@ def benchmark_transformer(
             f"Incomplete Transformer checkpoint at '{clf_dir}': missing required 'label_classes.json'."
         )
 
+    clf = TransformerBugClassifier(
+        model_name=model_name,
+        max_length=max_length,
+        revision=revision,
+    )
+
     if expected_meta is None:
         if train_bugs is None or resolutions is None:
             raise ValueError(
@@ -341,22 +412,12 @@ def benchmark_transformer(
             train_bugs=train_bugs,
             resolutions=resolutions,
             data_hash=data_hash,
-            model_name=model_name,
-            revision=revision,
-            max_length=max_length,
+            model_name=clf.model_name,
+            revision=clf.revision,
+            max_length=clf.max_length,
         )
 
-    missing_expected = [k for k in REQUIRED_LATENCY_EXPECTED_KEYS if k not in expected_meta]
-    if missing_expected:
-        raise ValueError(
-            f"benchmark_transformer() expected_meta is missing required dataset-identity keys: {missing_expected}"
-        )
-
-    clf = TransformerBugClassifier(
-        model_name=model_name,
-        max_length=max_length,
-        revision=revision,
-    )
+    validate_latency_expected_meta(expected_meta, clf)
     clf.load(clf_dir, expected_meta=expected_meta)
     clf.model.to("cpu")
     clf.model.eval()

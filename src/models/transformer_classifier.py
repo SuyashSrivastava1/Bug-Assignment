@@ -555,7 +555,28 @@ class TransformerBugClassifier:
             "max_length": self.max_length,
         }
         if expected_meta:
-            check_spec.update(expected_meta)
+            if not isinstance(expected_meta, dict):
+                raise ValueError("expected_meta must be a dict.")
+            # Never allow expected_meta to override the constructed classifier's identity
+            for id_key, clf_val in (
+                ("model_name", self.model_name),
+                ("revision", self.revision),
+                ("max_length", self.max_length),
+            ):
+                if id_key in expected_meta:
+                    exp_val = expected_meta[id_key]
+                    if id_key == "max_length" and isinstance(exp_val, bool):
+                        raise ValueError(
+                            f"expected_meta['max_length'] must be a positive int, not bool ({exp_val!r})."
+                        )
+                    if exp_val != clf_val:
+                        raise ValueError(
+                            f"expected_meta['{id_key}'] ({exp_val!r}) conflicts with "
+                            f"classifier {id_key} ({clf_val!r}); refusing to override classifier identity."
+                        )
+            for k, v in expected_meta.items():
+                if k not in ("model_name", "revision", "max_length"):
+                    check_spec[k] = v
 
         is_valid, reasons = self.validate_checkpoint_meta(
             meta, check_spec, label_classes=saved_classes
