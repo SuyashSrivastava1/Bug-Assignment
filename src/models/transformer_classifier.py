@@ -4,6 +4,20 @@ src/models/transformer_classifier.py
 Fine-tuned compact pretrained transformer classifier (Dipongkor & Moran, 2023):
 distilroberta-base with a multi-class sequence classification head trained
 end-to-end on (component: summary) -> developer_id over the training split.
+
+Checkpoint Provenance Policy (schema_version = 2):
+- Strictly enforced for cache reuse (any mismatch invalidates cache and retrains):
+    schema_version, model_name, revision, data_hash, train_bug_ids_hash,
+    n_train, num_classes, class_ids_hash, epochs, batch_size, lr, seed,
+    max_length, tokenizer_identity (class_name, model_name, revision,
+    vocab_size, pad_token_id), model_config (model_type, num_labels).
+- Required in meta.json as informational environment provenance (validated for
+  presence and non-empty string type; also compared if explicitly passed in
+  expected_meta or strict_env=True):
+    torch_version, transformers_version, trained_at_utc.
+- Post-load verification in load() confirms the loaded local tokenizer
+  (class_name, vocab_size, pad_token_id) and loaded local model.config
+  (model_type, num_labels, vocab_size, hidden_size) match meta.json.
 """
 
 from __future__ import annotations
@@ -75,6 +89,24 @@ REQUIRED_CACHE_KEYS: tuple[str, ...] = (
     "seed",
     "max_length",
     "tokenizer_identity",
+    "model_config",
+    "torch_version",
+    "transformers_version",
+    "trained_at_utc",
+)
+
+REQUIRED_TOKENIZER_IDENTITY_KEYS: tuple[str, ...] = (
+    "class_name",
+    "model_name",
+    "revision",
+    "vocab_size",
+    "pad_token_id",
+)
+
+INFORMATIONAL_ENV_KEYS: tuple[str, ...] = (
+    "torch_version",
+    "transformers_version",
+    "trained_at_utc",
 )
 
 
@@ -91,6 +123,16 @@ def compute_bug_ids_hash(bugs: list) -> str:
 def compute_class_ids_hash(class_ids: list[int]) -> str:
     """Deterministic SHA-256 over the ordered developer class IDs."""
     return _sha256_json([int(c) for c in class_ids])
+
+
+def compute_training_data_hash(train_bugs: list, resolutions: dict) -> str:
+    """Deterministic fallback SHA-256 over ordered training bug content and labels."""
+    records = [
+        [str(b.id), str(b.module), str(b.description), int(resolutions[b.id])]
+        for b in train_bugs
+        if b.id in resolutions
+    ]
+    return _sha256_json(records)[:16]
 
 
 class TransformerBugClassifier:
@@ -127,8 +169,9 @@ class TransformerBugClassifier:
         batch_size: int,
         lr: float,
         seed: int,
+        strict_env: bool = False,
     ) -> dict:
-        return {
+        spec = {
             "schema_version": CHECKPOINT_SCHEMA_VERSION,
             "model_name": self.model_name,
             "revision": self.revision,
@@ -143,6 +186,10 @@ class TransformerBugClassifier:
             "seed": int(seed),
             "max_length": int(self.max_length),
         }
+        if strict_env:
+            spec["torch_version"] = torch.__version__
+            spec["transformers_version"] = transformers.__version__
+        return spec
 
     @staticmethod
     def validate_checkpoint_meta(
@@ -165,11 +212,24 @@ class TransformerBugClassifier:
         if reasons:
             return False, reasons
 
+        # Validate required informational environment strings are non-empty
+        for env_key in INFORMATIONAL_ENV_KEYS:
+            val = meta.get(env_key)
+            if not isinstance(val, str) or not val.strip():
+                reasons.append(f"invalid or empty '{env_key}': {val!r}")
+
         # Validate tokenizer_identity structure & base-model provenance
         tok_id = meta.get("tokenizer_identity")
-        if not isinstance(tok_id, dict) or not tok_id.get("class_name"):
-            reasons.append("invalid or missing tokenizer_identity")
+        if not isinstance(tok_id, dict):
+            reasons.append("tokenizer_identity must be a dict")
         else:
+            for tk in REQUIRED_TOKENIZER_IDENTITY_KEYS:
+                if tk not in tok_id:
+                    reasons.append(f"tokenizer_identity missing required key '{tk}'")
+            if not isinstance(tok_id.get("class_name"), str) or not tok_id.get("class_name"):
+                reasons.append("tokenizer_identity.class_name must be a non-empty string")
+            if not isinstance(tok_id.get("vocab_size"), int) or tok_id.get("vocab_size", 0) <= 0:
+                reasons.append(f"tokenizer_identity.vocab_size must be a positive int, got {tok_id.get('vocab_size')!r}")
             if "model_name" in expected and tok_id.get("model_name") != expected["model_name"]:
                 reasons.append(
                     f"tokenizer_identity.model_name mismatch: {tok_id.get('model_name')!r} != {expected['model_name']!r}"
@@ -177,6 +237,18 @@ class TransformerBugClassifier:
             if "revision" in expected and tok_id.get("revision") != expected["revision"]:
                 reasons.append(
                     f"tokenizer_identity.revision mismatch: {tok_id.get('revision')!r} != {expected['revision']!r}"
+                )
+
+        # Validate model_config structure & consistency with num_classes
+        mcfg = meta.get("model_config")
+        if not isinstance(mcfg, dict) or not mcfg:
+            reasons.append("model_config must be a non-empty dict")
+        else:
+            if not isinstance(mcfg.get("model_type"), str) or not mcfg.get("model_type"):
+                reasons.append("model_config missing non-empty 'model_type'")
+            if mcfg.get("num_labels") != meta.get("num_classes"):
+                reasons.append(
+                    f"model_config.num_labels {mcfg.get('num_labels')!r} != num_classes {meta.get('num_classes')!r}"
                 )
 
         # Compare every expected provenance/hyperparameter field
@@ -207,6 +279,40 @@ class TransformerBugClassifier:
                     reasons.append("label_classes.json hash does not match meta.json class_ids_hash")
 
         return len(reasons) == 0, reasons
+
+    @staticmethod
+    def _verify_loaded_objects_against_meta(tokenizer, model, meta: dict) -> list[str]:
+        """Verify that loaded tokenizer & model.config match saved meta.json."""
+        reasons: list[str] = []
+        tok_meta = meta.get("tokenizer_identity", {})
+        actual_tok_cls = type(tokenizer).__name__
+        if tok_meta.get("class_name") and actual_tok_cls != tok_meta["class_name"]:
+            reasons.append(
+                f"loaded tokenizer class {actual_tok_cls!r} != meta.json {tok_meta['class_name']!r}"
+            )
+        actual_vocab = getattr(tokenizer, "vocab_size", None)
+        if actual_vocab is not None and tok_meta.get("vocab_size") is not None:
+            if int(actual_vocab) != int(tok_meta["vocab_size"]):
+                reasons.append(
+                    f"loaded tokenizer vocab_size {actual_vocab} != meta.json {tok_meta['vocab_size']}"
+                )
+        actual_pad = getattr(tokenizer, "pad_token_id", None)
+        if actual_pad != tok_meta.get("pad_token_id"):
+            reasons.append(
+                f"loaded tokenizer pad_token_id {actual_pad!r} != meta.json {tok_meta.get('pad_token_id')!r}"
+            )
+
+        cfg = getattr(model, "config", None)
+        mcfg = meta.get("model_config", {})
+        if cfg is not None and isinstance(mcfg, dict):
+            for field in ("model_type", "num_labels", "vocab_size", "hidden_size"):
+                if field in mcfg:
+                    actual_val = getattr(cfg, field, None)
+                    if actual_val is not None and actual_val != mcfg[field]:
+                        reasons.append(
+                            f"loaded model.config.{field} {actual_val!r} != meta.json {mcfg[field]!r}"
+                        )
+        return reasons
 
     def _try_load_cached_checkpoint(self, save_path: Path, expected: dict) -> dict | None:
         """
@@ -308,17 +414,20 @@ class TransformerBugClassifier:
         batch_size: int = 32,
         lr: float = 5e-5,
         seed: int = 42,
+        strict_env: bool = False,
     ) -> dict:
         """Fine-tune distilroberta-base on train_bugs (or load cached if full provenance matches)."""
+        resolved_data_hash = data_hash if data_hash else compute_training_data_hash(train_bugs, resolutions)
         train_dev_ids = sorted({resolutions[b.id] for b in train_bugs if b.id in resolutions})
         expected_spec = self._build_expected_cache_spec(
             train_bugs=train_bugs,
             train_dev_ids=train_dev_ids,
-            data_hash=data_hash,
+            data_hash=resolved_data_hash,
             epochs=epochs,
             batch_size=batch_size,
             lr=lr,
             seed=seed,
+            strict_env=strict_env,
         )
 
         if save_dir is not None:
@@ -412,8 +521,9 @@ class TransformerBugClassifier:
     def load(self, save_dir: str | Path, expected_meta: dict | None = None) -> dict:
         """
         Operation 2: Load a previously fine-tuned local checkpoint from save_dir and
-        validate its provenance metadata against this instance's base model/revision
-        (and optional expected_meta). Never falls back to untrained base weights.
+        validate its provenance metadata and loaded tokenizer/model.config against
+        this instance's base model/revision (and optional expected_meta).
+        Never falls back to untrained base weights.
         """
         save_path = Path(save_dir)
         classes_file = save_path / "label_classes.json"
@@ -456,8 +566,18 @@ class TransformerBugClassifier:
                 + "; ".join(reasons)
             )
 
-        self.tokenizer = AutoTokenizer.from_pretrained(str(save_path), local_files_only=True)
-        self.model = AutoModelForSequenceClassification.from_pretrained(str(save_path), local_files_only=True)
+        loaded_tok = AutoTokenizer.from_pretrained(str(save_path), local_files_only=True)
+        loaded_model = AutoModelForSequenceClassification.from_pretrained(str(save_path), local_files_only=True)
+
+        obj_reasons = self._verify_loaded_objects_against_meta(loaded_tok, loaded_model, meta)
+        if obj_reasons:
+            raise ValueError(
+                f"Loaded Transformer checkpoint at '{save_path}' does not match meta.json: "
+                + "; ".join(obj_reasons)
+            )
+
+        self.tokenizer = loaded_tok
+        self.model = loaded_model
         self.model.to(self.device)
         self.model.eval()
         self.class_ids = [int(x) for x in saved_classes]

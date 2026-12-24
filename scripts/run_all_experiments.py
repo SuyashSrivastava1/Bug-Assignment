@@ -287,6 +287,46 @@ def evaluate_assigner_exact(
 
 
 # ---------------------------------------------------------------------------
+# Canonical Transformer Reuse Helper (no manual data_hash-only bypass)
+# ---------------------------------------------------------------------------
+
+def fit_or_reuse_canonical_transformer(
+    train_bugs: list,
+    resolutions: dict,
+    save_dir: Path | str | None,
+    data_hash: str,
+    epochs: int,
+    batch_size: int,
+    lr: float = 5e-5,
+    seed: int = GLOBAL_SEED,
+    max_length: int = 48,
+    model_name: str = "distilroberta-base",
+    revision: str | None = None,
+) -> TransformerBugClassifier:
+    """
+    Canonical Transformer training/reuse entry point.
+    Always delegates checkpoint validation and reuse to TransformerBugClassifier.fit()
+    so every provenance field and hyperparameter is checked before reusing a checkpoint.
+    """
+    clf_tr = TransformerBugClassifier(
+        model_name=model_name,
+        max_length=max_length,
+        revision=revision,
+    )
+    clf_tr.fit(
+        train_bugs,
+        resolutions,
+        save_dir=save_dir,
+        data_hash=data_hash,
+        epochs=epochs,
+        batch_size=batch_size,
+        lr=lr,
+        seed=seed,
+    )
+    return clf_tr
+
+
+# ---------------------------------------------------------------------------
 # Split Evaluation (used for Single Split Test & Adjacent Validation Split)
 # ---------------------------------------------------------------------------
 
@@ -449,21 +489,17 @@ def run_split_suite(
     # 7. Fine-Tuned Transformer (Dipongkor & Moran, 2023)
     if not skip_transformer:
         tr_dir = Path("models") / (f"transformer_clf_{key}" if split_tag == "test" else f"transformer_clf_{key}_{split_tag}")
-        clf_tr = TransformerBugClassifier(model_name="distilroberta-base", max_length=48)
-        # Reuse existing Eclipse 5-epoch checkpoint if data_hash matches
-        meta_path = tr_dir / "meta.json"
-        reused = False
-        if meta_path.exists():
-            with open(meta_path, "r", encoding="utf-8") as mf:
-                meta = json.load(mf)
-            if meta.get("data_hash") == data_hash:
-                clf_tr.load(tr_dir)
-                reused = True
-        if not reused:
-            clf_tr.fit(
-                train_bugs, resolutions, save_dir=tr_dir, data_hash=data_hash,
-                epochs=transformer_epochs, batch_size=transformer_bs, lr=5e-5, seed=GLOBAL_SEED,
-            )
+        clf_tr = fit_or_reuse_canonical_transformer(
+            train_bugs=train_bugs,
+            resolutions=resolutions,
+            save_dir=tr_dir,
+            data_hash=data_hash,
+            epochs=transformer_epochs,
+            batch_size=transformer_bs,
+            lr=5e-5,
+            seed=GLOBAL_SEED,
+            max_length=48,
+        )
         r_tr_full, r_tr_cand = clf_tr.rank_test_bugs(eval_bugs, cand_pools=cand_pools)
         m_tr_full = _metrics_with_lists(r_tr_full, eval_bugs, resolutions)
         m_tr_cand = _metrics_with_lists(r_tr_cand, eval_bugs, resolutions)

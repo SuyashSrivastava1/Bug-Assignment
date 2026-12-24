@@ -919,7 +919,11 @@ with _tempfile.TemporaryDirectory(prefix="stale_ltr_test_") as _stale_ws:
 test("StaleLTR: train_isolated_temp_ltr_assigner ignores stale models/ltr_ranker.json & trains fresh temp LTR",
      _iso_ok, f"Loaded paths={_loaded_paths}")
 
-# 2. Transformer checkpoint cache hit/miss/corruption tests (Phase 3)
+# 2. Canonical Transformer checkpoint reuse & full metadata validation tests (Tasks 1 & 2)
+from types import SimpleNamespace as _SimpleNS
+from scripts.run_all_experiments import fit_or_reuse_canonical_transformer as _canonical_tr_fit
+from src.models.transformer_classifier import compute_training_data_hash as _compute_training_data_hash
+
 _tr_bugs = [
     _TBug(id=101, description="crash in layout parser", severity="critical", module="Core", created_at=100.0),
     _TBug(id=102, description="hang in ui toolbar", severity="normal", module="UI", created_at=200.0),
@@ -939,9 +943,9 @@ _tr_base_meta = {
     "batch_size": 16,
     "lr": 5e-5,
     "seed": 42,
-    "max_length": 64,
+    "max_length": 48,
     "tokenizer_identity": {
-        "class_name": "RobertaTokenizerFast",
+        "class_name": "_DummyTok",
         "model_name": "distilroberta-base",
         "revision": "fb53ab8802853c8e4fbdbcd0529f21fc6f459b2b",
         "name_or_path": "distilroberta-base",
@@ -950,7 +954,12 @@ _tr_base_meta = {
     },
     "torch_version": "2.13.0",
     "transformers_version": "4.57.6",
-    "model_config": {"model_type": "roberta", "num_labels": 2},
+    "model_config": {
+        "model_type": "roberta",
+        "num_labels": 2,
+        "vocab_size": 50265,
+        "hidden_size": 768,
+    },
     "trained_at_utc": "2026-12-23T00:00:00+00:00",
     "epoch_losses": [0.5],
     "train_time_s": 1.0,
@@ -960,6 +969,8 @@ def _write_fake_tr_ckpt(ckpt_dir: Path, meta_obj, classes_obj=_tr_classes) -> No
     ckpt_dir.mkdir(parents=True, exist_ok=True)
     with open(ckpt_dir / "label_classes.json", "w", encoding="utf-8") as f:
         _json.dump(classes_obj, f)
+    if meta_obj is None:
+        return
     if isinstance(meta_obj, str):
         (ckpt_dir / "meta.json").write_text(meta_obj, encoding="utf-8")
     else:
@@ -967,6 +978,13 @@ def _write_fake_tr_ckpt(ckpt_dir: Path, meta_obj, classes_obj=_tr_classes) -> No
             _json.dump(meta_obj, f)
 
 class _StubLoadedModel:
+    def __init__(self, model_type="roberta", num_labels=2, vocab_size=50265, hidden_size=768):
+        self.config = _SimpleNS(
+            model_type=model_type,
+            num_labels=num_labels,
+            vocab_size=vocab_size,
+            hidden_size=hidden_size,
+        )
     def to(self, dev): return self
     def eval(self): return self
 
@@ -974,62 +992,87 @@ with _tempfile.TemporaryDirectory(prefix="tr_cache_tests_") as _tr_tmp:
     _ckpt_dir = Path(_tr_tmp) / "ckpt_match"
     _write_fake_tr_ckpt(_ckpt_dir, _tr_base_meta)
 
-    # 2a. Matching configuration loads saved fine-tuned model (without calling _load_pretrained_base)
+    # 2a. Canonical runner reuses an exactly matching checkpoint without retraining
     _retrain_called = [False]
     def _fail_if_retrain(*a, **kw):
         _retrain_called[0] = True
         raise RuntimeError("should not retrain on valid cache hit")
 
-    _clf_hit = _TTransClf(model_name="distilroberta-base", max_length=64)
     with _mock_patch.object(_TTransClf, "_load_pretrained_base", side_effect=_fail_if_retrain), \
          _mock_patch("src.models.transformer_classifier.AutoTokenizer.from_pretrained", return_value=_DummyTok()), \
          _mock_patch("src.models.transformer_classifier.AutoModelForSequenceClassification.from_pretrained", return_value=_StubLoadedModel()):
-        _returned_meta = _clf_hit.fit(
-            _tr_bugs, _tr_res, save_dir=_ckpt_dir, data_hash="hash_abc123",
-            epochs=3, batch_size=16, lr=5e-5, seed=42,
+        _clf_hit = _canonical_tr_fit(
+            train_bugs=_tr_bugs, resolutions=_tr_res, save_dir=_ckpt_dir,
+            data_hash="hash_abc123", epochs=3, batch_size=16, lr=5e-5, seed=42, max_length=48,
         )
-    test("TrCache: matching config loads cached fine-tuned model without retraining",
-         (not _retrain_called[0]) and _returned_meta.get("data_hash") == "hash_abc123" and _clf_hit.class_ids == [10, 20],
+    test("CanonicalTrCache: exact match reused via run_all_experiments without retraining",
+         (not _retrain_called[0]) and _clf_hit.checkpoint_meta.get("data_hash") == "hash_abc123" and _clf_hit.class_ids == [10, 20],
          f"retrain={_retrain_called[0]}, class_ids={_clf_hit.class_ids}")
 
-    # 2b-2f. Mismatched provenance fields reject cache and trigger retraining from pinned base
-    _mismatch_cases = [
-        ("different base revision", {"revision": "0000000000000000000000000000000000000000"}, {}),
-        ("different data_hash", {}, {"data_hash": "hash_different_999"}),
-        ("different seed", {}, {"seed": 99}),
-        ("different learning rate", {}, {"lr": 1e-4}),
-        ("different max_length", {"max_length": 128}, {}),
+    # 2b-2h. Every single hyperparameter/provenance mismatch rejects cache via canonical runner
+    _canonical_mismatch_cases = [
+        ("different base revision", {"revision": "0000000000000000000000000000000000000000"}),
+        ("different data_hash", {"data_hash": "hash_different_999"}),
+        ("different epochs", {"epochs": 5}),
+        ("different batch_size", {"batch_size": 32}),
+        ("different lr", {"lr": 1e-4}),
+        ("different seed", {"seed": 99}),
+        ("different max_length", {"max_length": 64}),
     ]
-    for _label, _init_over, _fit_over in _mismatch_cases:
+    for _label, _over in _canonical_mismatch_cases:
         _retrain_hit = [False]
         def _mark_retrain(*a, **kw):
             _retrain_hit[0] = True
             raise RuntimeError("retrain_triggered")
 
-        _clf_m = _TTransClf(
-            model_name="distilroberta-base",
-            max_length=_init_over.get("max_length", 64),
-            revision=_init_over.get("revision", None),
+        _call_kw = dict(
+            train_bugs=_tr_bugs, resolutions=_tr_res, save_dir=_ckpt_dir,
+            data_hash="hash_abc123", epochs=3, batch_size=16, lr=5e-5, seed=42, max_length=48,
         )
-        _fit_kw = dict(save_dir=_ckpt_dir, data_hash="hash_abc123", epochs=3, batch_size=16, lr=5e-5, seed=42)
-        _fit_kw.update(_fit_over)
+        _call_kw.update(_over)
         with _mock_patch.object(_TTransClf, "_load_pretrained_base", side_effect=_mark_retrain):
             try:
-                _clf_m.fit(_tr_bugs, _tr_res, **_fit_kw)
+                _canonical_tr_fit(**_call_kw)
             except RuntimeError:
                 pass
-        test(f"TrCache: {_label} rejects cached checkpoint and triggers retrain",
+        test(f"CanonicalTrCache: {_label} rejects cached checkpoint and triggers retrain",
              _retrain_hit[0], f"retrain_hit={_retrain_hit[0]}")
 
-    # 2g. Corrupted checkpoint metadata is rejected by both load() (ValueError) and fit() (retrain)
+    # 2i. Missing meta.json rejected in both load() and canonical fit()
+    _missing_meta_dir = Path(_tr_tmp) / "ckpt_missing_meta"
+    _write_fake_tr_ckpt(_missing_meta_dir, None)
+    _missing_load_rejected = False
+    try:
+        _TTransClf(max_length=48).load(_missing_meta_dir)
+    except ValueError:
+        _missing_load_rejected = True
+    test("CanonicalTrCache: missing meta.json raises ValueError on load()",
+         _missing_load_rejected, "Expected ValueError on missing meta.json")
+
+    _missing_fit_retrain = [False]
+    def _mark_missing_retrain(*a, **kw):
+        _missing_fit_retrain[0] = True
+        raise RuntimeError("retrain_triggered")
+    with _mock_patch.object(_TTransClf, "_load_pretrained_base", side_effect=_mark_missing_retrain):
+        try:
+            _canonical_tr_fit(
+                train_bugs=_tr_bugs, resolutions=_tr_res, save_dir=_missing_meta_dir,
+                data_hash="hash_abc123", epochs=3, batch_size=16, lr=5e-5, seed=42, max_length=48,
+            )
+        except RuntimeError:
+            pass
+    test("CanonicalTrCache: missing meta.json rejected in canonical fit() and triggers retrain",
+         _missing_fit_retrain[0], "Expected missing meta.json to trigger retrain")
+
+    # 2j. Corrupted meta.json rejected in both load() and canonical fit()
     _corrupt_dir = Path(_tr_tmp) / "ckpt_corrupt"
     _write_fake_tr_ckpt(_corrupt_dir, "{not valid json!!!")
     _corrupt_load_rejected = False
     try:
-        _TTransClf().load(_corrupt_dir)
+        _TTransClf(max_length=48).load(_corrupt_dir)
     except ValueError:
         _corrupt_load_rejected = True
-    test("TrCache: corrupted meta.json raises ValueError on load()",
+    test("CanonicalTrCache: corrupted meta.json raises ValueError on load()",
          _corrupt_load_rejected, "Expected ValueError on corrupted meta.json")
 
     _corrupt_fit_retrain = [False]
@@ -1038,11 +1081,58 @@ with _tempfile.TemporaryDirectory(prefix="tr_cache_tests_") as _tr_tmp:
         raise RuntimeError("retrain_triggered")
     with _mock_patch.object(_TTransClf, "_load_pretrained_base", side_effect=_mark_corrupt_retrain):
         try:
-            _TTransClf().fit(_tr_bugs, _tr_res, save_dir=_corrupt_dir, data_hash="hash_abc123", epochs=3, batch_size=16, lr=5e-5, seed=42)
+            _canonical_tr_fit(
+                train_bugs=_tr_bugs, resolutions=_tr_res, save_dir=_corrupt_dir,
+                data_hash="hash_abc123", epochs=3, batch_size=16, lr=5e-5, seed=42, max_length=48,
+            )
         except RuntimeError:
             pass
-    test("TrCache: corrupted meta.json is rejected in fit() and triggers retrain",
+    test("CanonicalTrCache: corrupted meta.json rejected in canonical fit() and triggers retrain",
          _corrupt_fit_retrain[0], "Expected corrupted cache to trigger retrain")
+
+    # 2k. Missing required metadata fields (torch_version, transformers_version, model_config) rejected
+    for _drop_key in ("torch_version", "transformers_version", "model_config"):
+        _incomplete_meta = {k: v for k, v in _tr_base_meta.items() if k != _drop_key}
+        _inc_dir = Path(_tr_tmp) / f"ckpt_missing_{_drop_key}"
+        _write_fake_tr_ckpt(_inc_dir, _incomplete_meta)
+        _inc_rejected = False
+        try:
+            _TTransClf(max_length=48).load(_inc_dir)
+        except ValueError:
+            _inc_rejected = True
+        test(f"TrMeta: missing '{_drop_key}' in meta.json raises ValueError on load()",
+             _inc_rejected, f"Expected ValueError when '{_drop_key}' is missing")
+
+    # 2l. Loaded tokenizer mismatch (vocab_size / pad_token_id) and loaded model.config mismatch (num_labels) rejected
+    class _BadVocabTok(_DummyTok):
+        vocab_size = 30522
+    _tok_mismatch_rejected = False
+    with _mock_patch("src.models.transformer_classifier.AutoTokenizer.from_pretrained", return_value=_BadVocabTok()), \
+         _mock_patch("src.models.transformer_classifier.AutoModelForSequenceClassification.from_pretrained", return_value=_StubLoadedModel()):
+        try:
+            _TTransClf(max_length=48).load(_ckpt_dir)
+        except ValueError:
+            _tok_mismatch_rejected = True
+    test("TrMeta: loaded tokenizer class/vocab mismatch raises ValueError on load()",
+         _tok_mismatch_rejected, "Expected ValueError on tokenizer mismatch")
+
+    _cfg_mismatch_rejected = False
+    with _mock_patch("src.models.transformer_classifier.AutoTokenizer.from_pretrained", return_value=_DummyTok()), \
+         _mock_patch("src.models.transformer_classifier.AutoModelForSequenceClassification.from_pretrained", return_value=_StubLoadedModel(num_labels=99)):
+        try:
+            _TTransClf(max_length=48).load(_ckpt_dir)
+        except ValueError:
+            _cfg_mismatch_rejected = True
+    test("TrMeta: loaded model.config num_labels mismatch raises ValueError on load()",
+         _cfg_mismatch_rejected, "Expected ValueError on model.config mismatch")
+
+    # 2m. Deterministic fallback data_hash when data_hash=""
+    _dh1 = _compute_training_data_hash(_tr_bugs, _tr_res)
+    _dh2 = _compute_training_data_hash(_tr_bugs, _tr_res)
+    _dh3 = _compute_training_data_hash(list(reversed(_tr_bugs)), _tr_res)
+    test("TrMeta: deterministic fallback training data_hash is stable and order-sensitive",
+         len(_dh1) == 16 and _dh1 == _dh2 and _dh1 != _dh3,
+         f"dh1={_dh1}, dh2={_dh2}, dh3={_dh3}")
 
 # ===========================================================================
 # Summary

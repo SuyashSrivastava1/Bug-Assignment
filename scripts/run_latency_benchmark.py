@@ -243,10 +243,12 @@ def benchmark_ltr_recency_k20(
     return summarize_ms(times)
 
 
-def benchmark_transformer(clf_dir: Path, test_bugs: list, n_warmup: int = 10) -> dict | None:
+def benchmark_transformer(
+    clf_dir: Path, test_bugs: list, n_warmup: int = 10, max_length: int = 48
+) -> dict | None:
     if not (clf_dir / "meta.json").exists():
         return None
-    clf = TransformerBugClassifier()
+    clf = TransformerBugClassifier(model_name="distilroberta-base", max_length=max_length)
     clf.load(clf_dir)
     clf.model.to("cpu")
     clf.model.eval()
