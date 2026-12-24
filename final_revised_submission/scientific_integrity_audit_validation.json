@@ -1,15 +1,15 @@
 {
   "metadata": {
-    "generated_at_utc": "2026-12-24T13:53:58.230808+00:00",
+    "generated_at_utc": "2026-12-24T14:12:15.426253+00:00",
     "verifier_script": "scripts/verify_scientific_integrity_audit.py",
-    "verifier_script_version": "2.1.0-as-of-query-fail-closed",
-    "verifier_script_sha256": "63c048926cf91ac123cff10fcfacb0c55c44b878020e699a37fa166dcfab7b8a",
+    "verifier_script_version": "2.2.0-edge-audited-fail-closed",
+    "verifier_script_sha256": "0933f719c7fb121050b59efe89aeca7f3dde7f6d68618b0867375de12c7e9c17",
     "audited_source_snapshot_sha": "7c556c2b5d14dd1d39810eb78732c6d5c0d7df6a",
-    "repo_head_sha": "c84769dab0fc67cd64a6fad861682cfcca3adb08",
+    "repo_head_sha": "95c028ce237d433fc7f304ac3b4a9a9f06e2f521",
     "working_tree_dirty": false,
     "working_tree_dirty_files_count": 0,
     "working_tree_provenance_note": "Working tree was CLEAN (git status --porcelain empty) at verification start; execution matches committed repo_head_sha.",
-    "first_stage_audit_report_sha256": "72888a76bc51fc6e34603038955a945f6d5c531461284d98242686092ce22526",
+    "first_stage_audit_report_sha256": "2796352121e9cc1c76c2fa7fdb50e29792894ca4ea5c388c90cad7670e2d8d11",
     "mode": "with_local_msr2013",
     "msr_archive_label": "external_local_msr2013_archive (path redacted)",
     "stage1_recall_check_enabled": true,
@@ -460,8 +460,8 @@
       "path": "final_revised_submission/Scientific_Integrity_Audit_Report.md",
       "exists": true,
       "tracked_in_git": true,
-      "size_bytes": 59170,
-      "sha256": "72888a76bc51fc6e34603038955a945f6d5c531461284d98242686092ce22526"
+      "size_bytes": 59604,
+      "sha256": "2796352121e9cc1c76c2fa7fdb50e29792894ca4ea5c388c90cad7670e2d8d11"
     },
     "repro_report_md": {
       "path": "final_revised_submission/Full_Computational_Reproduction_Report.md",
@@ -892,21 +892,24 @@
       "msr2013_exact_fixed_and_assignee_leakage": {
         "status": "verified_from_local_msr2013_json",
         "required_checks_passed": true,
-        "checks_passed_count": 15,
-        "checks_total_count": 15,
+        "checks_passed_count": 18,
+        "checks_total_count": 18,
         "failed_checks": [],
         "checks": {
           "firefox_all_train_have_valid_resolution_history": true,
+          "firefox_zero_conflicting_same_ts_resolution_events": true,
           "firefox_all_train_have_exact_fixed": true,
           "firefox_all_train_assignees_match_csv": true,
           "firefox_nonzero_not_fixed_as_of_query_30d": true,
           "firefox_nonzero_future_assignee_30d": true,
           "core_all_train_have_valid_resolution_history": true,
+          "core_zero_conflicting_same_ts_resolution_events": true,
           "core_all_train_have_exact_fixed": true,
           "core_all_train_assignees_match_csv": true,
           "core_nonzero_not_fixed_as_of_query_30d": true,
           "core_nonzero_future_assignee_30d": true,
           "thunderbird_all_train_have_valid_resolution_history": true,
+          "thunderbird_zero_conflicting_same_ts_resolution_events": true,
           "thunderbird_all_train_have_exact_fixed": true,
           "thunderbird_all_train_assignees_match_csv": true,
           "thunderbird_nonzero_not_fixed_as_of_query_30d": true,
@@ -922,8 +925,8 @@
           },
           "Mozilla Firefox": {
             "status": "verified",
-            "basis": "exact_msr2013_as_of_query_resolution_state_and_csv_verified_assigned_to (no silent CSV Changed fallback)",
-            "filtering_condition": "Chronologically sorted resolution.json replay: consider strictly prior events (when < query_ts); historical bug is eligible as fixed iff the latest observable state before query_ts is 'FIXED'. Events at when == query_ts are unavailable. Missing/incomplete/malformed histories are excluded, never proxy-substituted.",
+            "basis": "exact_msr2013_as_of_query_resolution_state_and_csv_verified_assigned_to (no silent CSV Changed fallback; conflicting ties excluded as ambiguous)",
+            "filtering_condition": "Chronologically sorted resolution.json replay: consider strictly prior events (when < query_ts); historical bug is eligible as fixed iff the latest observable timestamp < query_ts has an unambiguous state {'FIXED'}. Events at when == query_ts are unavailable. Missing/incomplete/malformed histories and conflicting equal-timestamp states are excluded, never guessed or proxy-substituted.",
             "utc_to_csv_offset_seconds": -19800.0,
             "train_bugs_provenance_accounting": {
               "total_train_bugs": 9389,
@@ -933,10 +936,15 @@
               "resolution_history_malformed_count": 0,
               "exact_fixed_found_count": 9389,
               "exact_fixed_missing_count": 0,
-              "bugs_with_reopening_history_count": 904,
-              "bugs_with_reopening_history_pct": 9.63,
+              "bugs_with_post_fixed_non_fixed_transition_count": 904,
+              "bugs_with_post_fixed_non_fixed_transition_pct": 9.63,
+              "bugs_with_explicit_reopening_clear_after_fixed_count": 900,
+              "bugs_with_explicit_reopening_clear_after_fixed_pct": 9.59,
+              "bugs_with_direct_non_fixed_relabeling_only_count": 4,
+              "bugs_with_direct_non_fixed_relabeling_only_pct": 0.04,
               "bugs_with_multiple_fixed_events_count": 904,
-              "bugs_with_same_ts_resolution_events_count": 0,
+              "bugs_with_same_ts_identical_resolution_events_count": 0,
+              "bugs_with_same_ts_conflicting_resolution_events_count": 0,
               "silent_csv_changed_fallback_count": 0,
               "assignee_matched_csv_count": 9389,
               "assignee_mismatched_csv_count": 0,
@@ -949,6 +957,7 @@
               "denominator": 11745,
               "total_prior_30d_pairs": 11745,
               "excluded_invalid_resolution_pairs": 0,
+              "excluded_ambiguous_equal_ts_pairs": 0,
               "pct": 40.65,
               "comparison_vs_prior_last_fixed_scalar": {
                 "prior_last_fixed_not_fixed_numerator": 4896,
@@ -971,6 +980,7 @@
               "denominator": 64526,
               "total_prior_90d_pairs": 64526,
               "excluded_invalid_resolution_pairs": 0,
+              "excluded_ambiguous_equal_ts_pairs": 0,
               "pct": 15.71,
               "comparison_vs_prior_last_fixed_scalar": {
                 "prior_last_fixed_not_fixed_numerator": 10291,
@@ -991,8 +1001,8 @@
           },
           "Mozilla Core": {
             "status": "verified",
-            "basis": "exact_msr2013_as_of_query_resolution_state_and_csv_verified_assigned_to (no silent CSV Changed fallback)",
-            "filtering_condition": "Chronologically sorted resolution.json replay: consider strictly prior events (when < query_ts); historical bug is eligible as fixed iff the latest observable state before query_ts is 'FIXED'. Events at when == query_ts are unavailable. Missing/incomplete/malformed histories are excluded, never proxy-substituted.",
+            "basis": "exact_msr2013_as_of_query_resolution_state_and_csv_verified_assigned_to (no silent CSV Changed fallback; conflicting ties excluded as ambiguous)",
+            "filtering_condition": "Chronologically sorted resolution.json replay: consider strictly prior events (when < query_ts); historical bug is eligible as fixed iff the latest observable timestamp < query_ts has an unambiguous state {'FIXED'}. Events at when == query_ts are unavailable. Missing/incomplete/malformed histories and conflicting equal-timestamp states are excluded, never guessed or proxy-substituted.",
             "utc_to_csv_offset_seconds": -19800.0,
             "train_bugs_provenance_accounting": {
               "total_train_bugs": 50640,
@@ -1002,10 +1012,15 @@
               "resolution_history_malformed_count": 0,
               "exact_fixed_found_count": 50640,
               "exact_fixed_missing_count": 0,
-              "bugs_with_reopening_history_count": 4723,
-              "bugs_with_reopening_history_pct": 9.33,
+              "bugs_with_post_fixed_non_fixed_transition_count": 4723,
+              "bugs_with_post_fixed_non_fixed_transition_pct": 9.33,
+              "bugs_with_explicit_reopening_clear_after_fixed_count": 4711,
+              "bugs_with_explicit_reopening_clear_after_fixed_pct": 9.3,
+              "bugs_with_direct_non_fixed_relabeling_only_count": 12,
+              "bugs_with_direct_non_fixed_relabeling_only_pct": 0.02,
               "bugs_with_multiple_fixed_events_count": 4726,
-              "bugs_with_same_ts_resolution_events_count": 1,
+              "bugs_with_same_ts_identical_resolution_events_count": 1,
+              "bugs_with_same_ts_conflicting_resolution_events_count": 0,
               "silent_csv_changed_fallback_count": 0,
               "assignee_matched_csv_count": 50640,
               "assignee_mismatched_csv_count": 0,
@@ -1018,6 +1033,7 @@
               "denominator": 69808,
               "total_prior_30d_pairs": 69808,
               "excluded_invalid_resolution_pairs": 0,
+              "excluded_ambiguous_equal_ts_pairs": 0,
               "pct": 16.29,
               "comparison_vs_prior_last_fixed_scalar": {
                 "prior_last_fixed_not_fixed_numerator": 11450,
@@ -1040,6 +1056,7 @@
               "denominator": 289330,
               "total_prior_90d_pairs": 289330,
               "excluded_invalid_resolution_pairs": 0,
+              "excluded_ambiguous_equal_ts_pairs": 0,
               "pct": 6.28,
               "comparison_vs_prior_last_fixed_scalar": {
                 "prior_last_fixed_not_fixed_numerator": 18498,
@@ -1060,8 +1077,8 @@
           },
           "Thunderbird": {
             "status": "verified",
-            "basis": "exact_msr2013_as_of_query_resolution_state_and_csv_verified_assigned_to (no silent CSV Changed fallback)",
-            "filtering_condition": "Chronologically sorted resolution.json replay: consider strictly prior events (when < query_ts); historical bug is eligible as fixed iff the latest observable state before query_ts is 'FIXED'. Events at when == query_ts are unavailable. Missing/incomplete/malformed histories are excluded, never proxy-substituted.",
+            "basis": "exact_msr2013_as_of_query_resolution_state_and_csv_verified_assigned_to (no silent CSV Changed fallback; conflicting ties excluded as ambiguous)",
+            "filtering_condition": "Chronologically sorted resolution.json replay: consider strictly prior events (when < query_ts); historical bug is eligible as fixed iff the latest observable timestamp < query_ts has an unambiguous state {'FIXED'}. Events at when == query_ts are unavailable. Missing/incomplete/malformed histories and conflicting equal-timestamp states are excluded, never guessed or proxy-substituted.",
             "utc_to_csv_offset_seconds": -19800.0,
             "train_bugs_provenance_accounting": {
               "total_train_bugs": 2709,
@@ -1071,10 +1088,15 @@
               "resolution_history_malformed_count": 0,
               "exact_fixed_found_count": 2709,
               "exact_fixed_missing_count": 0,
-              "bugs_with_reopening_history_count": 182,
-              "bugs_with_reopening_history_pct": 6.72,
+              "bugs_with_post_fixed_non_fixed_transition_count": 182,
+              "bugs_with_post_fixed_non_fixed_transition_pct": 6.72,
+              "bugs_with_explicit_reopening_clear_after_fixed_count": 182,
+              "bugs_with_explicit_reopening_clear_after_fixed_pct": 6.72,
+              "bugs_with_direct_non_fixed_relabeling_only_count": 0,
+              "bugs_with_direct_non_fixed_relabeling_only_pct": 0.0,
               "bugs_with_multiple_fixed_events_count": 182,
-              "bugs_with_same_ts_resolution_events_count": 0,
+              "bugs_with_same_ts_identical_resolution_events_count": 0,
+              "bugs_with_same_ts_conflicting_resolution_events_count": 0,
               "silent_csv_changed_fallback_count": 0,
               "assignee_matched_csv_count": 2709,
               "assignee_mismatched_csv_count": 0,
@@ -1087,6 +1109,7 @@
               "denominator": 1527,
               "total_prior_30d_pairs": 1527,
               "excluded_invalid_resolution_pairs": 0,
+              "excluded_ambiguous_equal_ts_pairs": 0,
               "pct": 31.11,
               "comparison_vs_prior_last_fixed_scalar": {
                 "prior_last_fixed_not_fixed_numerator": 522,
@@ -1109,6 +1132,7 @@
               "denominator": 12448,
               "total_prior_90d_pairs": 12448,
               "excluded_invalid_resolution_pairs": 0,
+              "excluded_ambiguous_equal_ts_pairs": 0,
               "pct": 16.59,
               "comparison_vs_prior_last_fixed_scalar": {
                 "prior_last_fixed_not_fixed_numerator": 2126,
@@ -1197,6 +1221,16 @@
                 "denominator": 200,
                 "pct": 36.0
               },
+              "topk_slots_ambiguous_equal_ts": {
+                "numerator": 0,
+                "denominator": 4000,
+                "pct": 0.0
+              },
+              "queries_with_ge1_ambiguous_equal_ts": {
+                "numerator": 0,
+                "denominator": 200,
+                "pct": 0.0
+              },
               "topk_slots_eligibility_changed_vs_last_fixed_scalar": 8,
               "topk_slots_future_final_assignee": {
                 "numerator": 54,
@@ -1253,6 +1287,16 @@
                 "denominator": 200,
                 "pct": 16.0
               },
+              "topk_slots_ambiguous_equal_ts": {
+                "numerator": 0,
+                "denominator": 4000,
+                "pct": 0.0
+              },
+              "queries_with_ge1_ambiguous_equal_ts": {
+                "numerator": 0,
+                "denominator": 200,
+                "pct": 0.0
+              },
               "topk_slots_eligibility_changed_vs_last_fixed_scalar": 1,
               "topk_slots_future_final_assignee": {
                 "numerator": 15,
@@ -1308,6 +1352,16 @@
                 "numerator": 59,
                 "denominator": 200,
                 "pct": 29.5
+              },
+              "topk_slots_ambiguous_equal_ts": {
+                "numerator": 0,
+                "denominator": 4000,
+                "pct": 0.0
+              },
+              "queries_with_ge1_ambiguous_equal_ts": {
+                "numerator": 0,
+                "denominator": 200,
+                "pct": 0.0
               },
               "topk_slots_eligibility_changed_vs_last_fixed_scalar": 0,
               "topk_slots_future_final_assignee": {
