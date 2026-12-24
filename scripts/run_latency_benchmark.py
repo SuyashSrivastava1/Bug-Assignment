@@ -277,6 +277,18 @@ def build_expected_transformer_meta(
     }
 
 
+REQUIRED_LATENCY_EXPECTED_KEYS: tuple[str, ...] = (
+    "model_name",
+    "revision",
+    "max_length",
+    "data_hash",
+    "train_bug_ids_hash",
+    "n_train",
+    "num_classes",
+    "class_ids_hash",
+)
+
+
 def benchmark_transformer(
     clf_dir: Path,
     test_bugs: list,
@@ -289,9 +301,42 @@ def benchmark_transformer(
     model_name: str = "distilroberta-base",
     revision: str | None = None,
 ) -> dict | None:
-    if not (clf_dir / "meta.json").exists():
+    """
+    Benchmark CPU inference latency for a fine-tuned Transformer checkpoint.
+
+    Fail-closed checkpoint policy:
+    - Returns None ONLY when clf_dir does not exist or is an empty directory
+      containing no checkpoint files.
+    - Raises ValueError if clf_dir is non-empty but missing required provenance
+      files (meta.json, label_classes.json), has corrupted metadata, or fails
+      expected dataset-identity validation.
+    - Whenever a checkpoint exists, complete expected dataset identity MUST be
+      provided via expected_meta or (train_bugs, resolutions[, data_hash]).
+    """
+    clf_dir = Path(clf_dir)
+    if not clf_dir.exists():
         return None
-    if expected_meta is None and train_bugs is not None and resolutions is not None:
+    if not clf_dir.is_dir():
+        raise ValueError(f"Transformer checkpoint path '{clf_dir}' is not a directory.")
+    if not any(clf_dir.iterdir()):
+        return None
+
+    if not (clf_dir / "meta.json").exists():
+        raise ValueError(
+            f"Incomplete Transformer checkpoint at '{clf_dir}': directory contains files "
+            f"but is missing required 'meta.json'."
+        )
+    if not (clf_dir / "label_classes.json").exists():
+        raise ValueError(
+            f"Incomplete Transformer checkpoint at '{clf_dir}': missing required 'label_classes.json'."
+        )
+
+    if expected_meta is None:
+        if train_bugs is None or resolutions is None:
+            raise ValueError(
+                "benchmark_transformer() requires complete expected dataset identity "
+                "(pass expected_meta or train_bugs + resolutions + data_hash)."
+            )
         expected_meta = build_expected_transformer_meta(
             train_bugs=train_bugs,
             resolutions=resolutions,
@@ -300,6 +345,13 @@ def benchmark_transformer(
             revision=revision,
             max_length=max_length,
         )
+
+    missing_expected = [k for k in REQUIRED_LATENCY_EXPECTED_KEYS if k not in expected_meta]
+    if missing_expected:
+        raise ValueError(
+            f"benchmark_transformer() expected_meta is missing required dataset-identity keys: {missing_expected}"
+        )
+
     clf = TransformerBugClassifier(
         model_name=model_name,
         max_length=max_length,

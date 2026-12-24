@@ -1195,8 +1195,59 @@ with _tempfile.TemporaryDirectory(prefix="tr_cache_tests_") as _tr_tmp:
              f"model.config.{_cfg_field}" in _mc_err and _clf_mc.tokenizer is None and _clf_mc.model is None,
              f"err={_mc_err!r}, tok={_clf_mc.tokenizer}, model={_clf_mc.model}")
 
-    # 2n. Standalone latency benchmark_transformer() dataset-identity validation (Task 1)
+    # 2n. Standalone latency benchmark_transformer() fail-closed & dataset-identity tests (Tasks 1-3)
     from scripts.run_latency_benchmark import benchmark_transformer as _bench_tr
+
+    # 2n-1. Completely absent checkpoint directory returns None
+    _absent_dir = Path(_tr_tmp) / "ckpt_does_not_exist"
+    test("LatencyTrCache: absent checkpoint directory returns None",
+         _bench_tr(_absent_dir, _tr_bugs, n_warmup=1, max_length=48, train_bugs=_tr_bugs, resolutions=_tr_res, data_hash="hash_abc123") is None,
+         "Expected None for absent directory")
+
+    # 2n-2. Existing empty checkpoint directory returns None (documented policy)
+    _empty_dir = Path(_tr_tmp) / "ckpt_empty_dir"
+    _empty_dir.mkdir(parents=True, exist_ok=True)
+    test("LatencyTrCache: empty checkpoint directory returns None",
+         _bench_tr(_empty_dir, _tr_bugs, n_warmup=1, max_length=48, train_bugs=_tr_bugs, resolutions=_tr_res, data_hash="hash_abc123") is None,
+         "Expected None for empty directory")
+
+    # 2n-3. Partial checkpoint containing model weights but missing meta.json raises ValueError
+    _partial_no_meta = Path(_tr_tmp) / "ckpt_partial_no_meta"
+    _partial_no_meta.mkdir(parents=True, exist_ok=True)
+    (_partial_no_meta / "model.safetensors").write_bytes(b"fake_weights")
+    (_partial_no_meta / "label_classes.json").write_text("[10, 20]", encoding="utf-8")
+    _no_meta_err = ""
+    try:
+        _bench_tr(_partial_no_meta, _tr_bugs, n_warmup=1, max_length=48, train_bugs=_tr_bugs, resolutions=_tr_res, data_hash="hash_abc123")
+    except ValueError as _ve:
+        _no_meta_err = str(_ve)
+    test("LatencyTrCache: partial checkpoint missing meta.json raises ValueError",
+         "meta.json" in _no_meta_err, f"err={_no_meta_err!r}")
+
+    # 2n-4. Checkpoint missing label_classes.json raises ValueError
+    _no_classes_dir = Path(_tr_tmp) / "ckpt_no_classes"
+    _no_classes_dir.mkdir(parents=True, exist_ok=True)
+    (_no_classes_dir / "model.safetensors").write_bytes(b"fake_weights")
+    with open(_no_classes_dir / "meta.json", "w", encoding="utf-8") as _f:
+        _json.dump(_tr_base_meta, _f)
+    _no_cls_err = ""
+    try:
+        _bench_tr(_no_classes_dir, _tr_bugs, n_warmup=1, max_length=48, train_bugs=_tr_bugs, resolutions=_tr_res, data_hash="hash_abc123")
+    except ValueError as _ve:
+        _no_cls_err = str(_ve)
+    test("LatencyTrCache: checkpoint missing label_classes.json raises ValueError",
+         "label_classes.json" in _no_cls_err, f"err={_no_cls_err!r}")
+
+    # 2n-5. Corrupted meta.json raises ValueError
+    _lat_corrupt_err = ""
+    try:
+        _bench_tr(_corrupt_dir, _tr_bugs, n_warmup=1, max_length=48, train_bugs=_tr_bugs, resolutions=_tr_res, data_hash="hash_abc123")
+    except ValueError as _ve:
+        _lat_corrupt_err = str(_ve)
+    test("LatencyTrCache: corrupted meta.json raises ValueError",
+         "corrupted" in _lat_corrupt_err.lower(), f"err={_lat_corrupt_err!r}")
+
+    # 2n-6. Valid checkpoint and matching dataset identity load successfully
     with _mock_patch("src.models.transformer_classifier.AutoTokenizer.from_pretrained", return_value=_DummyTok()), \
          _mock_patch("src.models.transformer_classifier.AutoModelForSequenceClassification.from_pretrained", return_value=_StubLoadedModel()):
         _lat_ok = _bench_tr(
@@ -1207,22 +1258,39 @@ with _tempfile.TemporaryDirectory(prefix="tr_cache_tests_") as _tr_tmp:
          isinstance(_lat_ok, dict) and "total_e2e" in _lat_ok and _lat_ok["total_e2e"]["mean_ms"] >= 0.0,
          f"Got {_lat_ok}")
 
-    _stale_lat_meta = _json.loads(_json.dumps(_tr_base_meta))
-    _stale_lat_meta["data_hash"] = "stale_other_dataset_hash"
-    _stale_lat_dir = Path(_tr_tmp) / "ckpt_stale_lat"
-    _write_fake_tr_ckpt(_stale_lat_dir, _stale_lat_meta)
-    _lat_stale_err = ""
-    with _mock_patch("src.models.transformer_classifier.AutoTokenizer.from_pretrained", return_value=_DummyTok()), \
-         _mock_patch("src.models.transformer_classifier.AutoModelForSequenceClassification.from_pretrained", return_value=_StubLoadedModel()):
-        try:
-            _bench_tr(
-                _stale_lat_dir, _tr_bugs, n_warmup=1, max_length=48,
-                train_bugs=_tr_bugs, resolutions=_tr_res, data_hash="hash_abc123",
-            )
-        except ValueError as _ve:
-            _lat_stale_err = str(_ve)
-    test("LatencyTrCache: benchmark_transformer() rejects checkpoint with mismatched data_hash",
-         "data_hash" in _lat_stale_err, f"err={_lat_stale_err!r}")
+    # 2n-7..10. Mismatched data_hash, train_bug_ids_hash, n_train, and class_ids_hash are each rejected
+    _lat_mismatch_cases = [
+        ("data_hash", {"data_hash": "stale_other_dataset_hash"}, _tr_classes),
+        ("train_bug_ids_hash", {"train_bug_ids_hash": "0" * 64}, _tr_classes),
+        ("n_train", {"n_train": 999}, _tr_classes),
+        ("class_ids_hash", {"class_ids_hash": _compute_class_ids_hash([10, 99])}, [10, 99]),
+    ]
+    for _lat_field, _lat_over, _lat_cls in _lat_mismatch_cases:
+        _m_meta = _json.loads(_json.dumps(_tr_base_meta))
+        _m_meta.update(_lat_over)
+        _m_dir = Path(_tr_tmp) / f"ckpt_lat_bad_{_lat_field}"
+        _write_fake_tr_ckpt(_m_dir, _m_meta, classes_obj=_lat_cls)
+        _m_err = ""
+        with _mock_patch("src.models.transformer_classifier.AutoTokenizer.from_pretrained", return_value=_DummyTok()), \
+             _mock_patch("src.models.transformer_classifier.AutoModelForSequenceClassification.from_pretrained", return_value=_StubLoadedModel()):
+            try:
+                _bench_tr(
+                    _m_dir, _tr_bugs, n_warmup=1, max_length=48,
+                    train_bugs=_tr_bugs, resolutions=_tr_res, data_hash="hash_abc123",
+                )
+            except ValueError as _ve:
+                _m_err = str(_ve)
+        test(f"LatencyTrCache: mismatched {_lat_field} raises ValueError",
+             _lat_field in _m_err, f"err={_m_err!r}")
+
+    # 2n-11. Caller supplying no expected dataset identity is rejected
+    _no_id_err = ""
+    try:
+        _bench_tr(_ckpt_dir, _tr_bugs, n_warmup=1, max_length=48)
+    except ValueError as _ve:
+        _no_id_err = str(_ve)
+    test("LatencyTrCache: caller omitting expected dataset identity raises ValueError",
+         "expected dataset identity" in _no_id_err, f"err={_no_id_err!r}")
 
     # 2o. Deterministic fallback data_hash when data_hash=""
     _dh1 = _compute_training_data_hash(_tr_bugs, _tr_res)
