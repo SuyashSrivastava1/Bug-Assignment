@@ -177,3 +177,7 @@ jobs:
       - name: Run public-clone artifact & source-import verification
         run: |
           python scripts/verify_consistency.py --public-clone-only
+
+      - name: Verify reproduction evidence SHA-256 manifest, JSON reconciliation & PDF parity
+        run: |
+          python scripts/verify_repro_evidence.py

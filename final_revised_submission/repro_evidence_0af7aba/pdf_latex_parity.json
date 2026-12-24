@@ -41,7 +41,8 @@
       },
       "differing_pdf_metadata_keys": [
         "CreationDate"
-      ]
+      ],
+      "reproduced_file": "final_revised_submission/repro_evidence_0af7aba/reproduced_figures/dataset_characteristics.pdf"
     },
     {
       "file": "figures/dev_long_tail.pdf",
@@ -84,7 +85,8 @@
       },
       "differing_pdf_metadata_keys": [
         "CreationDate"
-      ]
+      ],
+      "reproduced_file": "final_revised_submission/repro_evidence_0af7aba/reproduced_figures/dev_long_tail.pdf"
     },
     {
       "file": "figures/perf_grouped_bar.pdf",
@@ -127,7 +129,8 @@
       },
       "differing_pdf_metadata_keys": [
         "CreationDate"
-      ]
+      ],
+      "reproduced_file": "final_revised_submission/repro_evidence_0af7aba/reproduced_figures/perf_grouped_bar.pdf"
     },
     {
       "file": "figures/proto_similarity_heatmap.pdf",
@@ -170,7 +173,8 @@
       },
       "differing_pdf_metadata_keys": [
         "CreationDate"
-      ]
+      ],
+      "reproduced_file": "final_revised_submission/repro_evidence_0af7aba/reproduced_figures/proto_similarity_heatmap.pdf"
     },
     {
       "file": "figures/stage1_recall_curve.pdf",
@@ -213,7 +217,8 @@
       },
       "differing_pdf_metadata_keys": [
         "CreationDate"
-      ]
+      ],
+      "reproduced_file": "final_revised_submission/repro_evidence_0af7aba/reproduced_figures/stage1_recall_curve.pdf"
     }
   ],
   "tables_tex": [

@@ -1,0 +1,6 @@
+# Guarantee identical LF bytes in Git objects and on checkout across Linux, macOS, and Windows
+# for the SHA-256 verified reproducibility evidence bundle.
+final_revised_submission/repro_evidence_0af7aba/*.json text eol=lf
+final_revised_submission/repro_evidence_0af7aba/SHA256SUMS.txt text eol=lf
+final_revised_submission/repro_evidence_0af7aba/*.gz binary
+final_revised_submission/repro_evidence_0af7aba/reproduced_figures/*.pdf binary

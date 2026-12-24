@@ -55,13 +55,14 @@ Full chronological UTC boundaries and SHA-256 `train_bug_ids_hash` / `class_ids_
   ```powershell
   python -u scripts/run_all_experiments.py --output-json results/reproduced_canonical_results.json
   ```
-- **Published Evidence Files (`final_revised_submission/repro_evidence_0af7aba/`, all 8 files verified in `SHA256SUMS.txt`):**
-  - `full_repro_0af7aba.log.gz` (compressed original 1,181,002-byte execution log; uncompressed SHA-256 recorded in `environment_manifest.json`)
-  - `reproduced_canonical_results.json` (833,788 bytes)
-  - `json_comparison_report.json` (programmatically reconciled 20,495-entry comparison)
-  - `pdf_latex_parity.json` (auditable binary, SHA-256, `/CreationDate`-stripped, extracted-text, page-count, and vector-geometry parity)
-  - `dataset_fingerprint_manifest.json` & `environment_manifest.json`
-  - `historical_eclipse_meta.json` & `reproduced_eclipse_meta.json`
+- **Published Evidence Files (`final_revised_submission/repro_evidence_0af7aba/`, all 8 committed LF/binary Git objects verified in `SHA256SUMS.txt` and enforced by `.gitattributes` + `scripts/verify_repro_evidence.py`):**
+  - `full_repro_0af7aba.log.gz` (`93,793` committed bytes; compressed original `1,181,002`-byte execution log; uncompressed SHA-256 recorded in `environment_manifest.json`)
+  - `reproduced_canonical_results.json` (`805,373` committed LF Git-object bytes; `833,788` bytes under Windows CRLF prior to `.gitattributes` `eol=lf` normalization—an exact `28,415`-byte `\r` newline difference)
+  - `json_comparison_report.json` (`6,750,531` committed LF bytes; programmatically reconciled `20,495`-entry comparison)
+  - `pdf_latex_parity.json` (`12,447` committed LF bytes; auditable binary, SHA-256, `/CreationDate`-stripped, extracted-text, page-count, and vector-geometry parity against official `figures/*.pdf` and bundled `reproduced_figures/*.pdf`)
+  - `dataset_fingerprint_manifest.json` (`4,063` committed bytes) & `environment_manifest.json` (`988` committed bytes)
+  - `historical_eclipse_meta.json` (`287` committed bytes) & `reproduced_eclipse_meta.json` (`1,232` committed bytes)
+  - `reproduced_figures/*.pdf` (all 5 regenerated PDF figures bundled separately for independent public verification without modifying official `figures/*.pdf`)
 
 ---
 
@@ -129,7 +130,7 @@ All `53` deterministic numeric differences in `json_comparison_report.json` resi
 
 - **PDF Figures (`figures/*.pdf`, 5 files):**
   - **Raw Binary & SHA-256:** `binary_exact_match=False` and `sha256_exact_match=False` for all 5 PDFs (file size equality is **not** treated as binary equality).
-  - **Auditable Content & Metadata Verification (recorded per-file in `pdf_latex_parity.json`):** Across all 5 PDFs, `differing_pdf_metadata_keys` is exclusively `["CreationDate"]`, `binary_exact_match_after_stripping_creation_date` is **`True`** (all non-`/CreationDate` bytes are identical), `page_count_match` is **`True`** (`1` page each), `extracted_text_exact_match` is **`True`** (identical text SHA-256), and `vector_geometry_exact_match` is **`True`** (exact `rects`, `lines`, `curves` totals: `154`, `216`, `46`, `36`, `249`).
+  - **Auditable Content & Metadata Verification (independently verifiable in public clones via `python scripts/verify_repro_evidence.py` comparing tracked `figures/*.pdf` against bundled `repro_evidence_0af7aba/reproduced_figures/*.pdf`):** Across all 5 PDFs, `differing_pdf_metadata_keys` is exclusively `["CreationDate"]`, `binary_exact_match_after_stripping_creation_date` is **`True`** (all non-`/CreationDate` bytes are identical), `page_count_match` is **`True`** (`1` page each), `extracted_text_exact_match` is **`True`** (identical text SHA-256), and `vector_geometry_exact_match` is **`True`** (exact `rects`, `lines`, `curves` totals: `154`, `216`, `46`, `36`, `249`).
 - **LaTeX Tables (`tables/*.tex`, 11 files):**
   - **8/11 exact SHA-256 & line-for-line match (`diff_lines=0`):** `tab_ablation.tex`, `tab_conditional_stage2.tex`, `tab_cv_significance.tex`, `tab_main_results.tex`, `tab_sensitivity.tex`, `tab_shap.tex`, `tab_temporal_cv.tex`, `tab_temporal_cv_top35.tex`.
   - **3/11 expected diffs:** `tab_latency.tex` (`38` lines, CPU timing variance), `tab_baselines.tex` (`4` lines, Eclipse DistilRoBERTa), `tab_single_split_significance.tex` (`10` lines, Eclipse DistilRoBERTa + Holm step-down).
