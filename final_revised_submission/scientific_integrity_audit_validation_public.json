@@ -1,15 +1,15 @@
 {
   "metadata": {
-    "generated_at_utc": "2026-12-24T13:29:19.967357+00:00",
+    "generated_at_utc": "2026-12-24T13:53:36.960435+00:00",
     "verifier_script": "scripts/verify_scientific_integrity_audit.py",
-    "verifier_script_version": "2.0.0-fail-closed",
-    "verifier_script_sha256": "8cc31e9d8df2c1493e68d643a08c981c659568eb6e1000a2224faa55f8ea2456",
+    "verifier_script_version": "2.1.0-as-of-query-fail-closed",
+    "verifier_script_sha256": "63c048926cf91ac123cff10fcfacb0c55c44b878020e699a37fa166dcfab7b8a",
     "audited_source_snapshot_sha": "7c556c2b5d14dd1d39810eb78732c6d5c0d7df6a",
-    "repo_head_sha": "ffcabf07ceb400d69e783133edc9f2922688d973",
+    "repo_head_sha": "c84769dab0fc67cd64a6fad861682cfcca3adb08",
     "working_tree_dirty": false,
     "working_tree_dirty_files_count": 0,
     "working_tree_provenance_note": "Working tree was CLEAN (git status --porcelain empty) at verification start; execution matches committed repo_head_sha.",
-    "first_stage_audit_report_sha256": "708b26f2c7cb1d8bf9cfaab919077becef4a5e9f9f094c4c3137abe799586868",
+    "first_stage_audit_report_sha256": "72888a76bc51fc6e34603038955a945f6d5c531461284d98242686092ce22526",
     "mode": "public_tracked_only_no_msr",
     "msr_archive_label": null,
     "stage1_recall_check_enabled": false,
@@ -25,7 +25,7 @@
       {
         "check": "C-1_msr2013_exact_fixed_and_assignee",
         "status": "conditional_unavailable_raw_msr2013_not_supplied",
-        "note": "Raw MSR 2013 JSONs not supplied; exact FIXED and assigned_to rates are conditional and unverified in this run."
+        "note": "Raw MSR 2013 JSONs not supplied; as-of-query FIXED resolution-state and assigned_to rates are conditional and unverified in this run."
       },
       {
         "check": "C-1_stage1_top20_recall_impact",
@@ -475,8 +475,8 @@
       "path": "final_revised_submission/Scientific_Integrity_Audit_Report.md",
       "exists": true,
       "tracked_in_git": true,
-      "size_bytes": 58561,
-      "sha256": "708b26f2c7cb1d8bf9cfaab919077becef4a5e9f9f094c4c3137abe799586868"
+      "size_bytes": 59170,
+      "sha256": "72888a76bc51fc6e34603038955a945f6d5c531461284d98242686092ce22526"
     },
     "repro_report_md": {
       "path": "final_revised_submission/Full_Computational_Reproduction_Report.md",
@@ -859,7 +859,7 @@
         "status": "conditional_unavailable_raw_msr2013_not_supplied",
         "verified": false,
         "required_when_supplied_passed": true,
-        "explanation": "Raw MSR 2013 JSONs not supplied; exact FIXED and assigned_to rates are conditional and unverified in this run.",
+        "explanation": "Raw MSR 2013 JSONs not supplied; as-of-query FIXED resolution-state and assigned_to rates are conditional and unverified in this run.",
         "datasets": {}
       },
       "stage1_top20_recall_impact": {

@@ -1,15 +1,15 @@
 {
   "metadata": {
-    "generated_at_utc": "2026-12-24T13:29:40.876198+00:00",
+    "generated_at_utc": "2026-12-24T13:53:58.230808+00:00",
     "verifier_script": "scripts/verify_scientific_integrity_audit.py",
-    "verifier_script_version": "2.0.0-fail-closed",
-    "verifier_script_sha256": "8cc31e9d8df2c1493e68d643a08c981c659568eb6e1000a2224faa55f8ea2456",
+    "verifier_script_version": "2.1.0-as-of-query-fail-closed",
+    "verifier_script_sha256": "63c048926cf91ac123cff10fcfacb0c55c44b878020e699a37fa166dcfab7b8a",
     "audited_source_snapshot_sha": "7c556c2b5d14dd1d39810eb78732c6d5c0d7df6a",
-    "repo_head_sha": "ffcabf07ceb400d69e783133edc9f2922688d973",
+    "repo_head_sha": "c84769dab0fc67cd64a6fad861682cfcca3adb08",
     "working_tree_dirty": false,
     "working_tree_dirty_files_count": 0,
     "working_tree_provenance_note": "Working tree was CLEAN (git status --porcelain empty) at verification start; execution matches committed repo_head_sha.",
-    "first_stage_audit_report_sha256": "708b26f2c7cb1d8bf9cfaab919077becef4a5e9f9f094c4c3137abe799586868",
+    "first_stage_audit_report_sha256": "72888a76bc51fc6e34603038955a945f6d5c531461284d98242686092ce22526",
     "mode": "with_local_msr2013",
     "msr_archive_label": "external_local_msr2013_archive (path redacted)",
     "stage1_recall_check_enabled": true,
@@ -460,8 +460,8 @@
       "path": "final_revised_submission/Scientific_Integrity_Audit_Report.md",
       "exists": true,
       "tracked_in_git": true,
-      "size_bytes": 58561,
-      "sha256": "708b26f2c7cb1d8bf9cfaab919077becef4a5e9f9f094c4c3137abe799586868"
+      "size_bytes": 59170,
+      "sha256": "72888a76bc51fc6e34603038955a945f6d5c531461284d98242686092ce22526"
     },
     "repro_report_md": {
       "path": "final_revised_submission/Full_Computational_Reproduction_Report.md",
@@ -892,42 +892,51 @@
       "msr2013_exact_fixed_and_assignee_leakage": {
         "status": "verified_from_local_msr2013_json",
         "required_checks_passed": true,
-        "checks_passed_count": 12,
-        "checks_total_count": 12,
+        "checks_passed_count": 15,
+        "checks_total_count": 15,
         "failed_checks": [],
         "checks": {
+          "firefox_all_train_have_valid_resolution_history": true,
           "firefox_all_train_have_exact_fixed": true,
           "firefox_all_train_assignees_match_csv": true,
-          "firefox_nonzero_not_yet_fixed_30d": true,
+          "firefox_nonzero_not_fixed_as_of_query_30d": true,
           "firefox_nonzero_future_assignee_30d": true,
+          "core_all_train_have_valid_resolution_history": true,
           "core_all_train_have_exact_fixed": true,
           "core_all_train_assignees_match_csv": true,
-          "core_nonzero_not_yet_fixed_30d": true,
+          "core_nonzero_not_fixed_as_of_query_30d": true,
           "core_nonzero_future_assignee_30d": true,
+          "thunderbird_all_train_have_valid_resolution_history": true,
           "thunderbird_all_train_have_exact_fixed": true,
           "thunderbird_all_train_assignees_match_csv": true,
-          "thunderbird_nonzero_not_yet_fixed_30d": true,
+          "thunderbird_nonzero_not_fixed_as_of_query_30d": true,
           "thunderbird_nonzero_future_assignee_30d": true
         },
-        "explanation": "Exact FIXED transitions (100% matched, 0 missing, 0 silent fallbacks) and CSV-verified final assignees (100% matched, 0 mismatched) confirmed across all 3 Mozilla repositories; Eclipse remains unverified.",
+        "explanation": "As-of-query resolution-state replay (100% valid histories, 0 missing/incomplete/malformed, 0 silent fallbacks) and CSV-verified final assignees (100% matched, 0 mismatched) confirmed across all 3 Mozilla repositories; Eclipse remains unverified.",
         "verified": true,
         "required_when_supplied_passed": true,
         "datasets": {
           "Eclipse IDE": {
             "status": "unverified_no_raw_eclipse_activity_log",
-            "note": "Eclipse dataset is a static CSV snapshot without raw Bugzilla event logs; exact FIXED vs. Changed cannot be verified."
+            "note": "Eclipse dataset is a static CSV snapshot without raw Bugzilla event logs; exact as-of-query FIXED vs. Changed cannot be verified."
           },
           "Mozilla Firefox": {
             "status": "verified",
-            "basis": "exact_msr2013_fixed_and_csv_verified_assigned_to (no silent CSV Changed fallback)",
-            "filtering_condition": "Exact last FIXED transition from resolution.json and CSV-verified final assignee from assigned_to.json, aligned to csv_loader local-time epoch via reports.json opening offset; missing/unmatched rows excluded (NaN), never substituted.",
+            "basis": "exact_msr2013_as_of_query_resolution_state_and_csv_verified_assigned_to (no silent CSV Changed fallback)",
+            "filtering_condition": "Chronologically sorted resolution.json replay: consider strictly prior events (when < query_ts); historical bug is eligible as fixed iff the latest observable state before query_ts is 'FIXED'. Events at when == query_ts are unavailable. Missing/incomplete/malformed histories are excluded, never proxy-substituted.",
             "utc_to_csv_offset_seconds": -19800.0,
             "train_bugs_provenance_accounting": {
               "total_train_bugs": 9389,
+              "valid_resolution_history_count": 9389,
+              "resolution_history_missing_count": 0,
+              "resolution_history_incomplete_count": 0,
+              "resolution_history_malformed_count": 0,
               "exact_fixed_found_count": 9389,
               "exact_fixed_missing_count": 0,
-              "resolution_history_missing_count": 0,
-              "fixed_missing_timestamp_count": 0,
+              "bugs_with_reopening_history_count": 904,
+              "bugs_with_reopening_history_pct": 9.63,
+              "bugs_with_multiple_fixed_events_count": 904,
+              "bugs_with_same_ts_resolution_events_count": 0,
               "silent_csv_changed_fallback_count": 0,
               "assignee_matched_csv_count": 9389,
               "assignee_mismatched_csv_count": 0,
@@ -935,12 +944,20 @@
               "assignee_missing_timestamp_count": 0,
               "assignee_fallback_count": 0
             },
-            "test_prior_30d_not_yet_fixed": {
-              "numerator": 4896,
+            "test_prior_30d_not_fixed_as_of_query": {
+              "numerator": 4774,
               "denominator": 11745,
               "total_prior_30d_pairs": 11745,
-              "excluded_missing_fixed_pairs": 0,
-              "pct": 41.69
+              "excluded_invalid_resolution_pairs": 0,
+              "pct": 40.65,
+              "comparison_vs_prior_last_fixed_scalar": {
+                "prior_last_fixed_not_fixed_numerator": 4896,
+                "prior_last_fixed_not_fixed_pct": 41.69,
+                "pairs_eligibility_changed_total": 122,
+                "pairs_old_eligible_to_new_ineligible": 0,
+                "pairs_old_ineligible_to_new_eligible": 122,
+                "delta_pct_pp": -1.04
+              }
             },
             "test_prior_30d_final_assignee_in_future": {
               "numerator": 3653,
@@ -949,12 +966,20 @@
               "excluded_unmatched_assignee_pairs": 0,
               "pct": 31.1
             },
-            "test_prior_90d_not_yet_fixed": {
-              "numerator": 10291,
+            "test_prior_90d_not_fixed_as_of_query": {
+              "numerator": 10137,
               "denominator": 64526,
               "total_prior_90d_pairs": 64526,
-              "excluded_missing_fixed_pairs": 0,
-              "pct": 15.95
+              "excluded_invalid_resolution_pairs": 0,
+              "pct": 15.71,
+              "comparison_vs_prior_last_fixed_scalar": {
+                "prior_last_fixed_not_fixed_numerator": 10291,
+                "prior_last_fixed_not_fixed_pct": 15.95,
+                "pairs_eligibility_changed_total": 154,
+                "pairs_old_eligible_to_new_ineligible": 0,
+                "pairs_old_ineligible_to_new_eligible": 154,
+                "delta_pct_pp": -0.24
+              }
             },
             "test_prior_90d_final_assignee_in_future": {
               "numerator": 6191,
@@ -966,15 +991,21 @@
           },
           "Mozilla Core": {
             "status": "verified",
-            "basis": "exact_msr2013_fixed_and_csv_verified_assigned_to (no silent CSV Changed fallback)",
-            "filtering_condition": "Exact last FIXED transition from resolution.json and CSV-verified final assignee from assigned_to.json, aligned to csv_loader local-time epoch via reports.json opening offset; missing/unmatched rows excluded (NaN), never substituted.",
+            "basis": "exact_msr2013_as_of_query_resolution_state_and_csv_verified_assigned_to (no silent CSV Changed fallback)",
+            "filtering_condition": "Chronologically sorted resolution.json replay: consider strictly prior events (when < query_ts); historical bug is eligible as fixed iff the latest observable state before query_ts is 'FIXED'. Events at when == query_ts are unavailable. Missing/incomplete/malformed histories are excluded, never proxy-substituted.",
             "utc_to_csv_offset_seconds": -19800.0,
             "train_bugs_provenance_accounting": {
               "total_train_bugs": 50640,
+              "valid_resolution_history_count": 50640,
+              "resolution_history_missing_count": 0,
+              "resolution_history_incomplete_count": 0,
+              "resolution_history_malformed_count": 0,
               "exact_fixed_found_count": 50640,
               "exact_fixed_missing_count": 0,
-              "resolution_history_missing_count": 0,
-              "fixed_missing_timestamp_count": 0,
+              "bugs_with_reopening_history_count": 4723,
+              "bugs_with_reopening_history_pct": 9.33,
+              "bugs_with_multiple_fixed_events_count": 4726,
+              "bugs_with_same_ts_resolution_events_count": 1,
               "silent_csv_changed_fallback_count": 0,
               "assignee_matched_csv_count": 50640,
               "assignee_mismatched_csv_count": 0,
@@ -982,12 +1013,20 @@
               "assignee_missing_timestamp_count": 0,
               "assignee_fallback_count": 0
             },
-            "test_prior_30d_not_yet_fixed": {
-              "numerator": 11450,
+            "test_prior_30d_not_fixed_as_of_query": {
+              "numerator": 11371,
               "denominator": 69808,
               "total_prior_30d_pairs": 69808,
-              "excluded_missing_fixed_pairs": 0,
-              "pct": 16.4
+              "excluded_invalid_resolution_pairs": 0,
+              "pct": 16.29,
+              "comparison_vs_prior_last_fixed_scalar": {
+                "prior_last_fixed_not_fixed_numerator": 11450,
+                "prior_last_fixed_not_fixed_pct": 16.4,
+                "pairs_eligibility_changed_total": 79,
+                "pairs_old_eligible_to_new_ineligible": 0,
+                "pairs_old_ineligible_to_new_eligible": 79,
+                "delta_pct_pp": -0.11
+              }
             },
             "test_prior_30d_final_assignee_in_future": {
               "numerator": 3632,
@@ -996,12 +1035,20 @@
               "excluded_unmatched_assignee_pairs": 0,
               "pct": 5.2
             },
-            "test_prior_90d_not_yet_fixed": {
-              "numerator": 18498,
+            "test_prior_90d_not_fixed_as_of_query": {
+              "numerator": 18182,
               "denominator": 289330,
               "total_prior_90d_pairs": 289330,
-              "excluded_missing_fixed_pairs": 0,
-              "pct": 6.39
+              "excluded_invalid_resolution_pairs": 0,
+              "pct": 6.28,
+              "comparison_vs_prior_last_fixed_scalar": {
+                "prior_last_fixed_not_fixed_numerator": 18498,
+                "prior_last_fixed_not_fixed_pct": 6.39,
+                "pairs_eligibility_changed_total": 316,
+                "pairs_old_eligible_to_new_ineligible": 0,
+                "pairs_old_ineligible_to_new_eligible": 316,
+                "delta_pct_pp": -0.11
+              }
             },
             "test_prior_90d_final_assignee_in_future": {
               "numerator": 5634,
@@ -1013,15 +1060,21 @@
           },
           "Thunderbird": {
             "status": "verified",
-            "basis": "exact_msr2013_fixed_and_csv_verified_assigned_to (no silent CSV Changed fallback)",
-            "filtering_condition": "Exact last FIXED transition from resolution.json and CSV-verified final assignee from assigned_to.json, aligned to csv_loader local-time epoch via reports.json opening offset; missing/unmatched rows excluded (NaN), never substituted.",
+            "basis": "exact_msr2013_as_of_query_resolution_state_and_csv_verified_assigned_to (no silent CSV Changed fallback)",
+            "filtering_condition": "Chronologically sorted resolution.json replay: consider strictly prior events (when < query_ts); historical bug is eligible as fixed iff the latest observable state before query_ts is 'FIXED'. Events at when == query_ts are unavailable. Missing/incomplete/malformed histories are excluded, never proxy-substituted.",
             "utc_to_csv_offset_seconds": -19800.0,
             "train_bugs_provenance_accounting": {
               "total_train_bugs": 2709,
+              "valid_resolution_history_count": 2709,
+              "resolution_history_missing_count": 0,
+              "resolution_history_incomplete_count": 0,
+              "resolution_history_malformed_count": 0,
               "exact_fixed_found_count": 2709,
               "exact_fixed_missing_count": 0,
-              "resolution_history_missing_count": 0,
-              "fixed_missing_timestamp_count": 0,
+              "bugs_with_reopening_history_count": 182,
+              "bugs_with_reopening_history_pct": 6.72,
+              "bugs_with_multiple_fixed_events_count": 182,
+              "bugs_with_same_ts_resolution_events_count": 0,
               "silent_csv_changed_fallback_count": 0,
               "assignee_matched_csv_count": 2709,
               "assignee_mismatched_csv_count": 0,
@@ -1029,12 +1082,20 @@
               "assignee_missing_timestamp_count": 0,
               "assignee_fallback_count": 0
             },
-            "test_prior_30d_not_yet_fixed": {
-              "numerator": 522,
+            "test_prior_30d_not_fixed_as_of_query": {
+              "numerator": 475,
               "denominator": 1527,
               "total_prior_30d_pairs": 1527,
-              "excluded_missing_fixed_pairs": 0,
-              "pct": 34.18
+              "excluded_invalid_resolution_pairs": 0,
+              "pct": 31.11,
+              "comparison_vs_prior_last_fixed_scalar": {
+                "prior_last_fixed_not_fixed_numerator": 522,
+                "prior_last_fixed_not_fixed_pct": 34.18,
+                "pairs_eligibility_changed_total": 47,
+                "pairs_old_eligible_to_new_ineligible": 0,
+                "pairs_old_ineligible_to_new_eligible": 47,
+                "delta_pct_pp": -3.07
+              }
             },
             "test_prior_30d_final_assignee_in_future": {
               "numerator": 337,
@@ -1043,12 +1104,20 @@
               "excluded_unmatched_assignee_pairs": 0,
               "pct": 22.07
             },
-            "test_prior_90d_not_yet_fixed": {
-              "numerator": 2126,
+            "test_prior_90d_not_fixed_as_of_query": {
+              "numerator": 2065,
               "denominator": 12448,
               "total_prior_90d_pairs": 12448,
-              "excluded_missing_fixed_pairs": 0,
-              "pct": 17.08
+              "excluded_invalid_resolution_pairs": 0,
+              "pct": 16.59,
+              "comparison_vs_prior_last_fixed_scalar": {
+                "prior_last_fixed_not_fixed_numerator": 2126,
+                "prior_last_fixed_not_fixed_pct": 17.08,
+                "pairs_eligibility_changed_total": 61,
+                "pairs_old_eligible_to_new_ineligible": 0,
+                "pairs_old_ineligible_to_new_eligible": 61,
+                "delta_pct_pp": -0.49
+              }
             },
             "test_prior_90d_final_assignee_in_future": {
               "numerator": 1668,
@@ -1063,7 +1132,7 @@
       "stage1_top20_recall_impact": {
         "status": "verified_read_only",
         "verified": true,
-        "explanation": "Read-only Stage-1 Recall@20 unclosed-bug impact verified from pre-existing embedding caches.",
+        "explanation": "Read-only Stage-1 Recall@20 unclosed-bug impact verified from pre-existing embedding caches using exact as-of-query resolution-state replay.",
         "datasets": {
           "Eclipse IDE": {
             "status": "verified_read_only",
@@ -1116,18 +1185,19 @@
               },
               "delta_r20_closed_pp": -4.0
             },
-            "exact_msr_fixed_basis": {
-              "excluded_missing_fixed_train_bugs": 0,
-              "topk_slots_not_yet_fixed": {
-                "numerator": 125,
+            "exact_msr_as_of_query_fixed_basis": {
+              "excluded_invalid_resolution_train_bugs": 0,
+              "topk_slots_not_fixed_as_of_query": {
+                "numerator": 117,
                 "denominator": 4000,
-                "pct": 3.12
+                "pct": 2.93
               },
-              "queries_with_ge1_not_yet_fixed": {
-                "numerator": 76,
+              "queries_with_ge1_not_fixed_as_of_query": {
+                "numerator": 72,
                 "denominator": 200,
-                "pct": 38.0
+                "pct": 36.0
               },
+              "topk_slots_eligibility_changed_vs_last_fixed_scalar": 8,
               "topk_slots_future_final_assignee": {
                 "numerator": 54,
                 "denominator": 4000,
@@ -1138,12 +1208,12 @@
                 "denominator": 200,
                 "pct": 18.5
               },
-              "recall_at_20_strict_fixed_lt_t": {
+              "recall_at_20_strict_as_of_query_fixed": {
                 "numerator": 120,
                 "denominator": 200,
                 "pct": 60.0
               },
-              "delta_r20_fixed_pp": -3.0
+              "delta_r20_as_of_query_fixed_pp": -3.0
             }
           },
           "Mozilla Core": {
@@ -1171,18 +1241,19 @@
               },
               "delta_r20_closed_pp": 0.0
             },
-            "exact_msr_fixed_basis": {
-              "excluded_missing_fixed_train_bugs": 0,
-              "topk_slots_not_yet_fixed": {
-                "numerator": 43,
+            "exact_msr_as_of_query_fixed_basis": {
+              "excluded_invalid_resolution_train_bugs": 0,
+              "topk_slots_not_fixed_as_of_query": {
+                "numerator": 42,
                 "denominator": 4000,
-                "pct": 1.07
+                "pct": 1.05
               },
-              "queries_with_ge1_not_yet_fixed": {
-                "numerator": 33,
+              "queries_with_ge1_not_fixed_as_of_query": {
+                "numerator": 32,
                 "denominator": 200,
-                "pct": 16.5
+                "pct": 16.0
               },
+              "topk_slots_eligibility_changed_vs_last_fixed_scalar": 1,
               "topk_slots_future_final_assignee": {
                 "numerator": 15,
                 "denominator": 4000,
@@ -1193,12 +1264,12 @@
                 "denominator": 200,
                 "pct": 6.0
               },
-              "recall_at_20_strict_fixed_lt_t": {
+              "recall_at_20_strict_as_of_query_fixed": {
                 "numerator": 107,
                 "denominator": 200,
                 "pct": 53.5
               },
-              "delta_r20_fixed_pp": 0.0
+              "delta_r20_as_of_query_fixed_pp": 0.0
             }
           },
           "Thunderbird": {
@@ -1226,18 +1297,19 @@
               },
               "delta_r20_closed_pp": -2.5
             },
-            "exact_msr_fixed_basis": {
-              "excluded_missing_fixed_train_bugs": 0,
-              "topk_slots_not_yet_fixed": {
+            "exact_msr_as_of_query_fixed_basis": {
+              "excluded_invalid_resolution_train_bugs": 0,
+              "topk_slots_not_fixed_as_of_query": {
                 "numerator": 85,
                 "denominator": 4000,
                 "pct": 2.12
               },
-              "queries_with_ge1_not_yet_fixed": {
+              "queries_with_ge1_not_fixed_as_of_query": {
                 "numerator": 59,
                 "denominator": 200,
                 "pct": 29.5
               },
+              "topk_slots_eligibility_changed_vs_last_fixed_scalar": 0,
               "topk_slots_future_final_assignee": {
                 "numerator": 57,
                 "denominator": 4000,
@@ -1248,12 +1320,12 @@
                 "denominator": 200,
                 "pct": 25.0
               },
-              "recall_at_20_strict_fixed_lt_t": {
+              "recall_at_20_strict_as_of_query_fixed": {
                 "numerator": 123,
                 "denominator": 200,
                 "pct": 61.5
               },
-              "delta_r20_fixed_pp": -2.0
+              "delta_r20_as_of_query_fixed_pp": -2.0
             }
           }
         }
