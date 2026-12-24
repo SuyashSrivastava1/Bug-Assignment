@@ -1,15 +1,15 @@
 {
   "metadata": {
-    "generated_at_utc": "2026-12-24T14:12:15.426253+00:00",
+    "generated_at_utc": "2026-12-24T19:11:57.156038+00:00",
     "verifier_script": "scripts/verify_scientific_integrity_audit.py",
-    "verifier_script_version": "2.2.0-edge-audited-fail-closed",
-    "verifier_script_sha256": "0933f719c7fb121050b59efe89aeca7f3dde7f6d68618b0867375de12c7e9c17",
+    "verifier_script_version": "2.3.0-joint-status-resolution-fail-closed",
+    "verifier_script_sha256": "c2a6a41719a4385c2042f395d531dd69c463cce2514e1d75e71fa3c8f3d56a71",
     "audited_source_snapshot_sha": "7c556c2b5d14dd1d39810eb78732c6d5c0d7df6a",
-    "repo_head_sha": "95c028ce237d433fc7f304ac3b4a9a9f06e2f521",
+    "repo_head_sha": "bd8cc0cca231efdbf112324b168dee8bef0f9e7b",
     "working_tree_dirty": false,
     "working_tree_dirty_files_count": 0,
     "working_tree_provenance_note": "Working tree was CLEAN (git status --porcelain empty) at verification start; execution matches committed repo_head_sha.",
-    "first_stage_audit_report_sha256": "2796352121e9cc1c76c2fa7fdb50e29792894ca4ea5c388c90cad7670e2d8d11",
+    "first_stage_audit_report_sha256": "3e2b5973bbcabfff2d88dc7abc3c2ecc147e2a8282d68be5a2f57afbdf8f4ce2",
     "mode": "with_local_msr2013",
     "msr_archive_label": "external_local_msr2013_archive (path redacted)",
     "stage1_recall_check_enabled": true,
@@ -460,8 +460,8 @@
       "path": "final_revised_submission/Scientific_Integrity_Audit_Report.md",
       "exists": true,
       "tracked_in_git": true,
-      "size_bytes": 59604,
-      "sha256": "2796352121e9cc1c76c2fa7fdb50e29792894ca4ea5c388c90cad7670e2d8d11"
+      "size_bytes": 61058,
+      "sha256": "3e2b5973bbcabfff2d88dc7abc3c2ecc147e2a8282d68be5a2f57afbdf8f4ce2"
     },
     "repro_report_md": {
       "path": "final_revised_submission/Full_Computational_Reproduction_Report.md",
@@ -701,6 +701,13 @@
       "size_bytes": 40768511,
       "sha256": "70e6aa5678e0973ef65e71ffc4e27e077c1cb4c1d9050c151fbbe236027b6ca0"
     },
+    "msr_raw_bug_status.json": {
+      "path": "external_local_msr2013_archive (path redacted)/bug_status.json",
+      "exists": true,
+      "tracked_in_git": false,
+      "size_bytes": 54999263,
+      "sha256": "0cd856ac8657399613479c62239d1815a8edefcd78ef0f6db9d0a62d5657f0c6"
+    },
     "msr_raw_assigned_to.json": {
       "path": "external_local_msr2013_archive (path redacted)/assigned_to.json",
       "exists": true,
@@ -892,41 +899,47 @@
       "msr2013_exact_fixed_and_assignee_leakage": {
         "status": "verified_from_local_msr2013_json",
         "required_checks_passed": true,
-        "checks_passed_count": 18,
-        "checks_total_count": 18,
+        "checks_passed_count": 24,
+        "checks_total_count": 24,
         "failed_checks": [],
         "checks": {
           "firefox_all_train_have_valid_resolution_history": true,
+          "firefox_all_train_have_valid_status_history": true,
           "firefox_zero_conflicting_same_ts_resolution_events": true,
+          "firefox_zero_conflicting_same_ts_status_events": true,
           "firefox_all_train_have_exact_fixed": true,
           "firefox_all_train_assignees_match_csv": true,
           "firefox_nonzero_not_fixed_as_of_query_30d": true,
           "firefox_nonzero_future_assignee_30d": true,
           "core_all_train_have_valid_resolution_history": true,
+          "core_all_train_have_valid_status_history": true,
           "core_zero_conflicting_same_ts_resolution_events": true,
+          "core_zero_conflicting_same_ts_status_events": true,
           "core_all_train_have_exact_fixed": true,
           "core_all_train_assignees_match_csv": true,
           "core_nonzero_not_fixed_as_of_query_30d": true,
           "core_nonzero_future_assignee_30d": true,
           "thunderbird_all_train_have_valid_resolution_history": true,
+          "thunderbird_all_train_have_valid_status_history": true,
           "thunderbird_zero_conflicting_same_ts_resolution_events": true,
+          "thunderbird_zero_conflicting_same_ts_status_events": true,
           "thunderbird_all_train_have_exact_fixed": true,
           "thunderbird_all_train_assignees_match_csv": true,
           "thunderbird_nonzero_not_fixed_as_of_query_30d": true,
           "thunderbird_nonzero_future_assignee_30d": true
         },
-        "explanation": "As-of-query resolution-state replay (100% valid histories, 0 missing/incomplete/malformed, 0 silent fallbacks) and CSV-verified final assignees (100% matched, 0 mismatched) confirmed across all 3 Mozilla repositories; Eclipse remains unverified.",
+        "explanation": "Joint as-of-query resolution+bug_status replay (100% valid resolution & status histories, 0 missing/incomplete/malformed, 0 eligibility-conflicting same-ts ties, 0 silent fallbacks) and CSV-verified final assignees (100% matched, 0 mismatched) confirmed across all 3 Mozilla repositories; Eclipse remains unverified.",
         "verified": true,
         "required_when_supplied_passed": true,
         "datasets": {
           "Eclipse IDE": {
             "status": "unverified_no_raw_eclipse_activity_log",
-            "note": "Eclipse dataset is a static CSV snapshot without raw Bugzilla event logs; exact as-of-query FIXED vs. Changed cannot be verified."
+            "note": "Eclipse dataset is a static CSV snapshot without raw Bugzilla event logs; exact as-of-query FIXED+status vs. Changed cannot be verified."
           },
           "Mozilla Firefox": {
             "status": "verified",
-            "basis": "exact_msr2013_as_of_query_resolution_state_and_csv_verified_assigned_to (no silent CSV Changed fallback; conflicting ties excluded as ambiguous)",
-            "filtering_condition": "Chronologically sorted resolution.json replay: consider strictly prior events (when < query_ts); historical bug is eligible as fixed iff the latest observable timestamp < query_ts has an unambiguous state {'FIXED'}. Events at when == query_ts are unavailable. Missing/incomplete/malformed histories and conflicting equal-timestamp states are excluded, never guessed or proxy-substituted.",
+            "basis": "exact_msr2013_joint_resolution_and_bug_status_as_of_query_and_csv_verified_assigned_to (no silent CSV Changed or reports.current_status fallback; conflicting ties excluded as ambiguous)",
+            "filtering_condition": "Joint chronologically sorted replay of resolution.json AND bug_status.json strictly before query_ts (when < query_ts): historical bug is eligible as fixed iff latest observable resolution is unambiguously {'FIXED'} AND latest observable bug_status is unambiguously closed (subset of {'RESOLVED', 'VERIFIED', 'CLOSED'}). Events at when == query_ts are unavailable. Missing/incomplete/malformed resolution or status histories and conflicting equal-timestamp states in either stream are excluded, never guessed or proxy-substituted.",
             "utc_to_csv_offset_seconds": -19800.0,
             "train_bugs_provenance_accounting": {
               "total_train_bugs": 9389,
@@ -934,6 +947,10 @@
               "resolution_history_missing_count": 0,
               "resolution_history_incomplete_count": 0,
               "resolution_history_malformed_count": 0,
+              "valid_status_history_count": 9389,
+              "status_history_missing_count": 0,
+              "status_history_incomplete_count": 0,
+              "status_history_malformed_count": 0,
               "exact_fixed_found_count": 9389,
               "exact_fixed_missing_count": 0,
               "bugs_with_post_fixed_non_fixed_transition_count": 904,
@@ -945,6 +962,15 @@
               "bugs_with_multiple_fixed_events_count": 904,
               "bugs_with_same_ts_identical_resolution_events_count": 0,
               "bugs_with_same_ts_conflicting_resolution_events_count": 0,
+              "bugs_with_same_ts_identical_status_events_count": 0,
+              "bugs_with_same_ts_identical_status_bug_ids": [],
+              "bugs_with_same_ts_same_class_status_events_count": 1,
+              "bugs_with_same_ts_same_class_status_bug_ids": [
+                "607518"
+              ],
+              "bugs_with_same_ts_conflicting_status_events_count": 0,
+              "bugs_with_unclosed_final_status_count": 0,
+              "bugs_with_unclosed_final_status_bug_ids": [],
               "silent_csv_changed_fallback_count": 0,
               "assignee_matched_csv_count": 9389,
               "assignee_mismatched_csv_count": 0,
@@ -952,13 +978,129 @@
               "assignee_missing_timestamp_count": 0,
               "assignee_fallback_count": 0
             },
+            "joint_status_resolution_discrepancy_inventory": {
+              "total_bugs_ever_fixed_while_status_open": 0,
+              "mutually_exclusive_partition": {
+                "legacy_reopened_without_res_clear": 0,
+                "unclosed_final_bug_status_log": 0,
+                "initial_res_fixed_while_open_migration": 0,
+                "delayed_res_clear_after_open_status": 0,
+                "post_fixed_new_or_assigned_without_res_clear": 0,
+                "conflicting_equal_ts_ambiguous": 0
+              },
+              "legacy_reopened_without_res_clear_bug_ids": [],
+              "legacy_reopened_open_duration_hours_median": 0.0,
+              "legacy_reopened_open_duration_hours_max": 0.0,
+              "legacy_reopened_final_status_breakdown": {},
+              "unclosed_final_bug_status_log_bug_ids": []
+            },
+            "historical_training_and_feature_impact_joint_vs_res_only": {
+              "all_discrepant_bugs_combined": {
+                "bug_count": 0,
+                "bugs_overlapping_ge1_train_query": 0,
+                "affected_train_queries_count": 0,
+                "affected_train_queries_pct": 0.0,
+                "affected_train_query_prior_bug_pairs": 0,
+                "affected_dev_experience_query_dev_pairs": 0,
+                "affected_dev_same_component_query_dev_pairs": 0,
+                "affected_dev_recency_30d_query_dev_pairs": 0,
+                "affected_dev_recency_90d_query_dev_pairs": 0,
+                "c1_linspace_500_sample_overlapping_queries": 0,
+                "cv_fold_test_window_overlapping_queries": {
+                  "fold_1": 0,
+                  "fold_2": 0,
+                  "fold_3": 0,
+                  "fold_4": 0,
+                  "fold_5": 0
+                },
+                "test_200_prior_30d_changed_pairs": 0,
+                "test_200_prior_90d_changed_pairs": 0,
+                "test_200_all_prior_changed_pairs": 0
+              },
+              "all_finite_interval_discrepant_bugs_excl_unclosed_tail": {
+                "bug_count": 0,
+                "bugs_overlapping_ge1_train_query": 0,
+                "affected_train_queries_count": 0,
+                "affected_train_queries_pct": 0.0,
+                "affected_train_query_prior_bug_pairs": 0,
+                "affected_dev_experience_query_dev_pairs": 0,
+                "affected_dev_same_component_query_dev_pairs": 0,
+                "affected_dev_recency_30d_query_dev_pairs": 0,
+                "affected_dev_recency_90d_query_dev_pairs": 0,
+                "c1_linspace_500_sample_overlapping_queries": 0,
+                "cv_fold_test_window_overlapping_queries": {
+                  "fold_1": 0,
+                  "fold_2": 0,
+                  "fold_3": 0,
+                  "fold_4": 0,
+                  "fold_5": 0
+                },
+                "test_200_prior_30d_changed_pairs": 0,
+                "test_200_prior_90d_changed_pairs": 0,
+                "test_200_all_prior_changed_pairs": 0
+              },
+              "legacy_reopened_without_res_clear_only": {
+                "bug_count": 0,
+                "bugs_overlapping_ge1_train_query": 0,
+                "affected_train_queries_count": 0,
+                "affected_train_queries_pct": 0.0,
+                "affected_train_query_prior_bug_pairs": 0,
+                "affected_dev_experience_query_dev_pairs": 0,
+                "affected_dev_same_component_query_dev_pairs": 0,
+                "affected_dev_recency_30d_query_dev_pairs": 0,
+                "affected_dev_recency_90d_query_dev_pairs": 0,
+                "c1_linspace_500_sample_overlapping_queries": 0,
+                "cv_fold_test_window_overlapping_queries": {
+                  "fold_1": 0,
+                  "fold_2": 0,
+                  "fold_3": 0,
+                  "fold_4": 0,
+                  "fold_5": 0
+                },
+                "test_200_prior_30d_changed_pairs": 0,
+                "test_200_prior_90d_changed_pairs": 0,
+                "test_200_all_prior_changed_pairs": 0
+              },
+              "unclosed_final_status_bugs_only": {
+                "bug_count": 0,
+                "bugs_overlapping_ge1_train_query": 0,
+                "affected_train_queries_count": 0,
+                "affected_train_queries_pct": 0.0,
+                "affected_train_query_prior_bug_pairs": 0,
+                "affected_dev_experience_query_dev_pairs": 0,
+                "affected_dev_same_component_query_dev_pairs": 0,
+                "affected_dev_recency_30d_query_dev_pairs": 0,
+                "affected_dev_recency_90d_query_dev_pairs": 0,
+                "c1_linspace_500_sample_overlapping_queries": 0,
+                "cv_fold_test_window_overlapping_queries": {
+                  "fold_1": 0,
+                  "fold_2": 0,
+                  "fold_3": 0,
+                  "fold_4": 0,
+                  "fold_5": 0
+                },
+                "test_200_prior_30d_changed_pairs": 0,
+                "test_200_prior_90d_changed_pairs": 0,
+                "test_200_all_prior_changed_pairs": 0
+              }
+            },
             "test_prior_30d_not_fixed_as_of_query": {
               "numerator": 4774,
               "denominator": 11745,
               "total_prior_30d_pairs": 11745,
               "excluded_invalid_resolution_pairs": 0,
+              "excluded_invalid_status_pairs": 0,
+              "excluded_invalid_joint_pairs": 0,
               "excluded_ambiguous_equal_ts_pairs": 0,
               "pct": 40.65,
+              "comparison_vs_resolution_only": {
+                "resolution_only_not_fixed_numerator": 4774,
+                "resolution_only_not_fixed_pct": 40.65,
+                "pairs_eligibility_changed_total": 0,
+                "pairs_res_only_eligible_to_joint_ineligible": 0,
+                "pairs_res_only_ineligible_to_joint_eligible": 0,
+                "delta_pct_pp": 0.0
+              },
               "comparison_vs_prior_last_fixed_scalar": {
                 "prior_last_fixed_not_fixed_numerator": 4896,
                 "prior_last_fixed_not_fixed_pct": 41.69,
@@ -980,8 +1122,18 @@
               "denominator": 64526,
               "total_prior_90d_pairs": 64526,
               "excluded_invalid_resolution_pairs": 0,
+              "excluded_invalid_status_pairs": 0,
+              "excluded_invalid_joint_pairs": 0,
               "excluded_ambiguous_equal_ts_pairs": 0,
               "pct": 15.71,
+              "comparison_vs_resolution_only": {
+                "resolution_only_not_fixed_numerator": 10137,
+                "resolution_only_not_fixed_pct": 15.71,
+                "pairs_eligibility_changed_total": 0,
+                "pairs_res_only_eligible_to_joint_ineligible": 0,
+                "pairs_res_only_ineligible_to_joint_eligible": 0,
+                "delta_pct_pp": 0.0
+              },
               "comparison_vs_prior_last_fixed_scalar": {
                 "prior_last_fixed_not_fixed_numerator": 10291,
                 "prior_last_fixed_not_fixed_pct": 15.95,
@@ -1001,8 +1153,8 @@
           },
           "Mozilla Core": {
             "status": "verified",
-            "basis": "exact_msr2013_as_of_query_resolution_state_and_csv_verified_assigned_to (no silent CSV Changed fallback; conflicting ties excluded as ambiguous)",
-            "filtering_condition": "Chronologically sorted resolution.json replay: consider strictly prior events (when < query_ts); historical bug is eligible as fixed iff the latest observable timestamp < query_ts has an unambiguous state {'FIXED'}. Events at when == query_ts are unavailable. Missing/incomplete/malformed histories and conflicting equal-timestamp states are excluded, never guessed or proxy-substituted.",
+            "basis": "exact_msr2013_joint_resolution_and_bug_status_as_of_query_and_csv_verified_assigned_to (no silent CSV Changed or reports.current_status fallback; conflicting ties excluded as ambiguous)",
+            "filtering_condition": "Joint chronologically sorted replay of resolution.json AND bug_status.json strictly before query_ts (when < query_ts): historical bug is eligible as fixed iff latest observable resolution is unambiguously {'FIXED'} AND latest observable bug_status is unambiguously closed (subset of {'RESOLVED', 'VERIFIED', 'CLOSED'}). Events at when == query_ts are unavailable. Missing/incomplete/malformed resolution or status histories and conflicting equal-timestamp states in either stream are excluded, never guessed or proxy-substituted.",
             "utc_to_csv_offset_seconds": -19800.0,
             "train_bugs_provenance_accounting": {
               "total_train_bugs": 50640,
@@ -1010,6 +1162,10 @@
               "resolution_history_missing_count": 0,
               "resolution_history_incomplete_count": 0,
               "resolution_history_malformed_count": 0,
+              "valid_status_history_count": 50640,
+              "status_history_missing_count": 0,
+              "status_history_incomplete_count": 0,
+              "status_history_malformed_count": 0,
               "exact_fixed_found_count": 50640,
               "exact_fixed_missing_count": 0,
               "bugs_with_post_fixed_non_fixed_transition_count": 4723,
@@ -1021,6 +1177,19 @@
               "bugs_with_multiple_fixed_events_count": 4726,
               "bugs_with_same_ts_identical_resolution_events_count": 1,
               "bugs_with_same_ts_conflicting_resolution_events_count": 0,
+              "bugs_with_same_ts_identical_status_events_count": 1,
+              "bugs_with_same_ts_identical_status_bug_ids": [
+                "711095"
+              ],
+              "bugs_with_same_ts_same_class_status_events_count": 1,
+              "bugs_with_same_ts_same_class_status_bug_ids": [
+                "589529"
+              ],
+              "bugs_with_same_ts_conflicting_status_events_count": 0,
+              "bugs_with_unclosed_final_status_count": 1,
+              "bugs_with_unclosed_final_status_bug_ids": [
+                "8184"
+              ],
               "silent_csv_changed_fallback_count": 0,
               "assignee_matched_csv_count": 50640,
               "assignee_mismatched_csv_count": 0,
@@ -1028,13 +1197,207 @@
               "assignee_missing_timestamp_count": 0,
               "assignee_fallback_count": 0
             },
+            "joint_status_resolution_discrepancy_inventory": {
+              "total_bugs_ever_fixed_while_status_open": 616,
+              "mutually_exclusive_partition": {
+                "legacy_reopened_without_res_clear": 72,
+                "unclosed_final_bug_status_log": 1,
+                "initial_res_fixed_while_open_migration": 35,
+                "delayed_res_clear_after_open_status": 470,
+                "post_fixed_new_or_assigned_without_res_clear": 38,
+                "conflicting_equal_ts_ambiguous": 0
+              },
+              "legacy_reopened_without_res_clear_bug_ids": [
+                644,
+                809,
+                1042,
+                1049,
+                1157,
+                1190,
+                1260,
+                1357,
+                1485,
+                1827,
+                1838,
+                1848,
+                1858,
+                1970,
+                1978,
+                3249,
+                3262,
+                3448,
+                3597,
+                3822,
+                3930,
+                4220,
+                4396,
+                4575,
+                4709,
+                5301,
+                5516,
+                5732,
+                5874,
+                6084,
+                6103,
+                6153,
+                6354,
+                6476,
+                6480,
+                6612,
+                6746,
+                6787,
+                7035,
+                7615,
+                7957,
+                8915,
+                9635,
+                9693,
+                9698,
+                9926,
+                10144,
+                11141,
+                11803,
+                12094,
+                12148,
+                12585,
+                13289,
+                13688,
+                14160,
+                15153,
+                15371,
+                15487,
+                15842,
+                16355,
+                17205,
+                17697,
+                18134,
+                18683,
+                19058,
+                19132,
+                19606,
+                20071,
+                20408,
+                21412,
+                21459,
+                21864
+              ],
+              "legacy_reopened_open_duration_hours_median": 4.22,
+              "legacy_reopened_open_duration_hours_max": 2353.67,
+              "legacy_reopened_final_status_breakdown": {
+                "RESOLVED": 3,
+                "VERIFIED": 69
+              },
+              "unclosed_final_bug_status_log_bug_ids": [
+                "8184"
+              ]
+            },
+            "historical_training_and_feature_impact_joint_vs_res_only": {
+              "all_discrepant_bugs_combined": {
+                "bug_count": 616,
+                "bugs_overlapping_ge1_train_query": 366,
+                "affected_train_queries_count": 50473,
+                "affected_train_queries_pct": 99.67,
+                "affected_train_query_prior_bug_pairs": 80401,
+                "affected_dev_experience_query_dev_pairs": 71275,
+                "affected_dev_same_component_query_dev_pairs": 2852,
+                "affected_dev_recency_30d_query_dev_pairs": 7167,
+                "affected_dev_recency_90d_query_dev_pairs": 13209,
+                "c1_linspace_500_sample_overlapping_queries": 499,
+                "cv_fold_test_window_overlapping_queries": {
+                  "fold_1": 500,
+                  "fold_2": 500,
+                  "fold_3": 500,
+                  "fold_4": 500,
+                  "fold_5": 300
+                },
+                "test_200_prior_30d_changed_pairs": 0,
+                "test_200_prior_90d_changed_pairs": 0,
+                "test_200_all_prior_changed_pairs": 200
+              },
+              "all_finite_interval_discrepant_bugs_excl_unclosed_tail": {
+                "bug_count": 615,
+                "bugs_overlapping_ge1_train_query": 365,
+                "affected_train_queries_count": 10422,
+                "affected_train_queries_pct": 20.58,
+                "affected_train_query_prior_bug_pairs": 32059,
+                "affected_dev_experience_query_dev_pairs": 22935,
+                "affected_dev_same_component_query_dev_pairs": 1509,
+                "affected_dev_recency_30d_query_dev_pairs": 7167,
+                "affected_dev_recency_90d_query_dev_pairs": 12913,
+                "c1_linspace_500_sample_overlapping_queries": 103,
+                "cv_fold_test_window_overlapping_queries": {
+                  "fold_1": 500,
+                  "fold_2": 0,
+                  "fold_3": 0,
+                  "fold_4": 0,
+                  "fold_5": 0
+                },
+                "test_200_prior_30d_changed_pairs": 0,
+                "test_200_prior_90d_changed_pairs": 0,
+                "test_200_all_prior_changed_pairs": 0
+              },
+              "legacy_reopened_without_res_clear_only": {
+                "bug_count": 72,
+                "bugs_overlapping_ge1_train_query": 50,
+                "affected_train_queries_count": 1384,
+                "affected_train_queries_pct": 2.73,
+                "affected_train_query_prior_bug_pairs": 1947,
+                "affected_dev_experience_query_dev_pairs": 1915,
+                "affected_dev_same_component_query_dev_pairs": 192,
+                "affected_dev_recency_30d_query_dev_pairs": 798,
+                "affected_dev_recency_90d_query_dev_pairs": 1462,
+                "c1_linspace_500_sample_overlapping_queries": 13,
+                "cv_fold_test_window_overlapping_queries": {
+                  "fold_1": 0,
+                  "fold_2": 0,
+                  "fold_3": 0,
+                  "fold_4": 0,
+                  "fold_5": 0
+                },
+                "test_200_prior_30d_changed_pairs": 0,
+                "test_200_prior_90d_changed_pairs": 0,
+                "test_200_all_prior_changed_pairs": 0
+              },
+              "unclosed_final_status_bugs_only": {
+                "bug_count": 1,
+                "bugs_overlapping_ge1_train_query": 1,
+                "affected_train_queries_count": 48342,
+                "affected_train_queries_pct": 95.46,
+                "affected_train_query_prior_bug_pairs": 48342,
+                "affected_dev_experience_query_dev_pairs": 48342,
+                "affected_dev_same_component_query_dev_pairs": 1343,
+                "affected_dev_recency_30d_query_dev_pairs": 0,
+                "affected_dev_recency_90d_query_dev_pairs": 296,
+                "c1_linspace_500_sample_overlapping_queries": 478,
+                "cv_fold_test_window_overlapping_queries": {
+                  "fold_1": 500,
+                  "fold_2": 500,
+                  "fold_3": 500,
+                  "fold_4": 500,
+                  "fold_5": 300
+                },
+                "test_200_prior_30d_changed_pairs": 0,
+                "test_200_prior_90d_changed_pairs": 0,
+                "test_200_all_prior_changed_pairs": 200
+              }
+            },
             "test_prior_30d_not_fixed_as_of_query": {
               "numerator": 11371,
               "denominator": 69808,
               "total_prior_30d_pairs": 69808,
               "excluded_invalid_resolution_pairs": 0,
+              "excluded_invalid_status_pairs": 0,
+              "excluded_invalid_joint_pairs": 0,
               "excluded_ambiguous_equal_ts_pairs": 0,
               "pct": 16.29,
+              "comparison_vs_resolution_only": {
+                "resolution_only_not_fixed_numerator": 11371,
+                "resolution_only_not_fixed_pct": 16.29,
+                "pairs_eligibility_changed_total": 0,
+                "pairs_res_only_eligible_to_joint_ineligible": 0,
+                "pairs_res_only_ineligible_to_joint_eligible": 0,
+                "delta_pct_pp": 0.0
+              },
               "comparison_vs_prior_last_fixed_scalar": {
                 "prior_last_fixed_not_fixed_numerator": 11450,
                 "prior_last_fixed_not_fixed_pct": 16.4,
@@ -1056,8 +1419,18 @@
               "denominator": 289330,
               "total_prior_90d_pairs": 289330,
               "excluded_invalid_resolution_pairs": 0,
+              "excluded_invalid_status_pairs": 0,
+              "excluded_invalid_joint_pairs": 0,
               "excluded_ambiguous_equal_ts_pairs": 0,
               "pct": 6.28,
+              "comparison_vs_resolution_only": {
+                "resolution_only_not_fixed_numerator": 18182,
+                "resolution_only_not_fixed_pct": 6.28,
+                "pairs_eligibility_changed_total": 0,
+                "pairs_res_only_eligible_to_joint_ineligible": 0,
+                "pairs_res_only_ineligible_to_joint_eligible": 0,
+                "delta_pct_pp": 0.0
+              },
               "comparison_vs_prior_last_fixed_scalar": {
                 "prior_last_fixed_not_fixed_numerator": 18498,
                 "prior_last_fixed_not_fixed_pct": 6.39,
@@ -1077,8 +1450,8 @@
           },
           "Thunderbird": {
             "status": "verified",
-            "basis": "exact_msr2013_as_of_query_resolution_state_and_csv_verified_assigned_to (no silent CSV Changed fallback; conflicting ties excluded as ambiguous)",
-            "filtering_condition": "Chronologically sorted resolution.json replay: consider strictly prior events (when < query_ts); historical bug is eligible as fixed iff the latest observable timestamp < query_ts has an unambiguous state {'FIXED'}. Events at when == query_ts are unavailable. Missing/incomplete/malformed histories and conflicting equal-timestamp states are excluded, never guessed or proxy-substituted.",
+            "basis": "exact_msr2013_joint_resolution_and_bug_status_as_of_query_and_csv_verified_assigned_to (no silent CSV Changed or reports.current_status fallback; conflicting ties excluded as ambiguous)",
+            "filtering_condition": "Joint chronologically sorted replay of resolution.json AND bug_status.json strictly before query_ts (when < query_ts): historical bug is eligible as fixed iff latest observable resolution is unambiguously {'FIXED'} AND latest observable bug_status is unambiguously closed (subset of {'RESOLVED', 'VERIFIED', 'CLOSED'}). Events at when == query_ts are unavailable. Missing/incomplete/malformed resolution or status histories and conflicting equal-timestamp states in either stream are excluded, never guessed or proxy-substituted.",
             "utc_to_csv_offset_seconds": -19800.0,
             "train_bugs_provenance_accounting": {
               "total_train_bugs": 2709,
@@ -1086,6 +1459,10 @@
               "resolution_history_missing_count": 0,
               "resolution_history_incomplete_count": 0,
               "resolution_history_malformed_count": 0,
+              "valid_status_history_count": 2709,
+              "status_history_missing_count": 0,
+              "status_history_incomplete_count": 0,
+              "status_history_malformed_count": 0,
               "exact_fixed_found_count": 2709,
               "exact_fixed_missing_count": 0,
               "bugs_with_post_fixed_non_fixed_transition_count": 182,
@@ -1097,6 +1474,13 @@
               "bugs_with_multiple_fixed_events_count": 182,
               "bugs_with_same_ts_identical_resolution_events_count": 0,
               "bugs_with_same_ts_conflicting_resolution_events_count": 0,
+              "bugs_with_same_ts_identical_status_events_count": 0,
+              "bugs_with_same_ts_identical_status_bug_ids": [],
+              "bugs_with_same_ts_same_class_status_events_count": 0,
+              "bugs_with_same_ts_same_class_status_bug_ids": [],
+              "bugs_with_same_ts_conflicting_status_events_count": 0,
+              "bugs_with_unclosed_final_status_count": 0,
+              "bugs_with_unclosed_final_status_bug_ids": [],
               "silent_csv_changed_fallback_count": 0,
               "assignee_matched_csv_count": 2709,
               "assignee_mismatched_csv_count": 0,
@@ -1104,13 +1488,129 @@
               "assignee_missing_timestamp_count": 0,
               "assignee_fallback_count": 0
             },
+            "joint_status_resolution_discrepancy_inventory": {
+              "total_bugs_ever_fixed_while_status_open": 0,
+              "mutually_exclusive_partition": {
+                "legacy_reopened_without_res_clear": 0,
+                "unclosed_final_bug_status_log": 0,
+                "initial_res_fixed_while_open_migration": 0,
+                "delayed_res_clear_after_open_status": 0,
+                "post_fixed_new_or_assigned_without_res_clear": 0,
+                "conflicting_equal_ts_ambiguous": 0
+              },
+              "legacy_reopened_without_res_clear_bug_ids": [],
+              "legacy_reopened_open_duration_hours_median": 0.0,
+              "legacy_reopened_open_duration_hours_max": 0.0,
+              "legacy_reopened_final_status_breakdown": {},
+              "unclosed_final_bug_status_log_bug_ids": []
+            },
+            "historical_training_and_feature_impact_joint_vs_res_only": {
+              "all_discrepant_bugs_combined": {
+                "bug_count": 0,
+                "bugs_overlapping_ge1_train_query": 0,
+                "affected_train_queries_count": 0,
+                "affected_train_queries_pct": 0.0,
+                "affected_train_query_prior_bug_pairs": 0,
+                "affected_dev_experience_query_dev_pairs": 0,
+                "affected_dev_same_component_query_dev_pairs": 0,
+                "affected_dev_recency_30d_query_dev_pairs": 0,
+                "affected_dev_recency_90d_query_dev_pairs": 0,
+                "c1_linspace_500_sample_overlapping_queries": 0,
+                "cv_fold_test_window_overlapping_queries": {
+                  "fold_1": 0,
+                  "fold_2": 0,
+                  "fold_3": 0,
+                  "fold_4": 0,
+                  "fold_5": 0
+                },
+                "test_200_prior_30d_changed_pairs": 0,
+                "test_200_prior_90d_changed_pairs": 0,
+                "test_200_all_prior_changed_pairs": 0
+              },
+              "all_finite_interval_discrepant_bugs_excl_unclosed_tail": {
+                "bug_count": 0,
+                "bugs_overlapping_ge1_train_query": 0,
+                "affected_train_queries_count": 0,
+                "affected_train_queries_pct": 0.0,
+                "affected_train_query_prior_bug_pairs": 0,
+                "affected_dev_experience_query_dev_pairs": 0,
+                "affected_dev_same_component_query_dev_pairs": 0,
+                "affected_dev_recency_30d_query_dev_pairs": 0,
+                "affected_dev_recency_90d_query_dev_pairs": 0,
+                "c1_linspace_500_sample_overlapping_queries": 0,
+                "cv_fold_test_window_overlapping_queries": {
+                  "fold_1": 0,
+                  "fold_2": 0,
+                  "fold_3": 0,
+                  "fold_4": 0,
+                  "fold_5": 0
+                },
+                "test_200_prior_30d_changed_pairs": 0,
+                "test_200_prior_90d_changed_pairs": 0,
+                "test_200_all_prior_changed_pairs": 0
+              },
+              "legacy_reopened_without_res_clear_only": {
+                "bug_count": 0,
+                "bugs_overlapping_ge1_train_query": 0,
+                "affected_train_queries_count": 0,
+                "affected_train_queries_pct": 0.0,
+                "affected_train_query_prior_bug_pairs": 0,
+                "affected_dev_experience_query_dev_pairs": 0,
+                "affected_dev_same_component_query_dev_pairs": 0,
+                "affected_dev_recency_30d_query_dev_pairs": 0,
+                "affected_dev_recency_90d_query_dev_pairs": 0,
+                "c1_linspace_500_sample_overlapping_queries": 0,
+                "cv_fold_test_window_overlapping_queries": {
+                  "fold_1": 0,
+                  "fold_2": 0,
+                  "fold_3": 0,
+                  "fold_4": 0,
+                  "fold_5": 0
+                },
+                "test_200_prior_30d_changed_pairs": 0,
+                "test_200_prior_90d_changed_pairs": 0,
+                "test_200_all_prior_changed_pairs": 0
+              },
+              "unclosed_final_status_bugs_only": {
+                "bug_count": 0,
+                "bugs_overlapping_ge1_train_query": 0,
+                "affected_train_queries_count": 0,
+                "affected_train_queries_pct": 0.0,
+                "affected_train_query_prior_bug_pairs": 0,
+                "affected_dev_experience_query_dev_pairs": 0,
+                "affected_dev_same_component_query_dev_pairs": 0,
+                "affected_dev_recency_30d_query_dev_pairs": 0,
+                "affected_dev_recency_90d_query_dev_pairs": 0,
+                "c1_linspace_500_sample_overlapping_queries": 0,
+                "cv_fold_test_window_overlapping_queries": {
+                  "fold_1": 0,
+                  "fold_2": 0,
+                  "fold_3": 0,
+                  "fold_4": 0,
+                  "fold_5": 0
+                },
+                "test_200_prior_30d_changed_pairs": 0,
+                "test_200_prior_90d_changed_pairs": 0,
+                "test_200_all_prior_changed_pairs": 0
+              }
+            },
             "test_prior_30d_not_fixed_as_of_query": {
               "numerator": 475,
               "denominator": 1527,
               "total_prior_30d_pairs": 1527,
               "excluded_invalid_resolution_pairs": 0,
+              "excluded_invalid_status_pairs": 0,
+              "excluded_invalid_joint_pairs": 0,
               "excluded_ambiguous_equal_ts_pairs": 0,
               "pct": 31.11,
+              "comparison_vs_resolution_only": {
+                "resolution_only_not_fixed_numerator": 475,
+                "resolution_only_not_fixed_pct": 31.11,
+                "pairs_eligibility_changed_total": 0,
+                "pairs_res_only_eligible_to_joint_ineligible": 0,
+                "pairs_res_only_ineligible_to_joint_eligible": 0,
+                "delta_pct_pp": 0.0
+              },
               "comparison_vs_prior_last_fixed_scalar": {
                 "prior_last_fixed_not_fixed_numerator": 522,
                 "prior_last_fixed_not_fixed_pct": 34.18,
@@ -1132,8 +1632,18 @@
               "denominator": 12448,
               "total_prior_90d_pairs": 12448,
               "excluded_invalid_resolution_pairs": 0,
+              "excluded_invalid_status_pairs": 0,
+              "excluded_invalid_joint_pairs": 0,
               "excluded_ambiguous_equal_ts_pairs": 0,
               "pct": 16.59,
+              "comparison_vs_resolution_only": {
+                "resolution_only_not_fixed_numerator": 2065,
+                "resolution_only_not_fixed_pct": 16.59,
+                "pairs_eligibility_changed_total": 0,
+                "pairs_res_only_eligible_to_joint_ineligible": 0,
+                "pairs_res_only_ineligible_to_joint_eligible": 0,
+                "delta_pct_pp": 0.0
+              },
               "comparison_vs_prior_last_fixed_scalar": {
                 "prior_last_fixed_not_fixed_numerator": 2126,
                 "prior_last_fixed_not_fixed_pct": 17.08,
@@ -1156,7 +1666,7 @@
       "stage1_top20_recall_impact": {
         "status": "verified_read_only",
         "verified": true,
-        "explanation": "Read-only Stage-1 Recall@20 unclosed-bug impact verified from pre-existing embedding caches using exact as-of-query resolution-state replay.",
+        "explanation": "Read-only Stage-1 Recall@20 unclosed-bug impact verified from pre-existing embedding caches using joint as-of-query (resolution + bug_status) replay.",
         "datasets": {
           "Eclipse IDE": {
             "status": "verified_read_only",
@@ -1210,7 +1720,10 @@
               "delta_r20_closed_pp": -4.0
             },
             "exact_msr_as_of_query_fixed_basis": {
+              "eligibility_mode": "joint_resolution_and_bug_status",
               "excluded_invalid_resolution_train_bugs": 0,
+              "excluded_invalid_status_train_bugs": 0,
+              "excluded_invalid_joint_train_bugs": 0,
               "topk_slots_not_fixed_as_of_query": {
                 "numerator": 117,
                 "denominator": 4000,
@@ -1231,6 +1744,7 @@
                 "denominator": 200,
                 "pct": 0.0
               },
+              "topk_slots_eligibility_changed_vs_resolution_only": 0,
               "topk_slots_eligibility_changed_vs_last_fixed_scalar": 8,
               "topk_slots_future_final_assignee": {
                 "numerator": 54,
@@ -1247,6 +1761,12 @@
                 "denominator": 200,
                 "pct": 60.0
               },
+              "recall_at_20_resolution_only_as_of_query": {
+                "numerator": 120,
+                "denominator": 200,
+                "pct": 60.0
+              },
+              "delta_r20_joint_vs_resolution_only_pp": 0.0,
               "delta_r20_as_of_query_fixed_pp": -3.0
             }
           },
@@ -1276,7 +1796,10 @@
               "delta_r20_closed_pp": 0.0
             },
             "exact_msr_as_of_query_fixed_basis": {
+              "eligibility_mode": "joint_resolution_and_bug_status",
               "excluded_invalid_resolution_train_bugs": 0,
+              "excluded_invalid_status_train_bugs": 0,
+              "excluded_invalid_joint_train_bugs": 0,
               "topk_slots_not_fixed_as_of_query": {
                 "numerator": 42,
                 "denominator": 4000,
@@ -1297,6 +1820,7 @@
                 "denominator": 200,
                 "pct": 0.0
               },
+              "topk_slots_eligibility_changed_vs_resolution_only": 0,
               "topk_slots_eligibility_changed_vs_last_fixed_scalar": 1,
               "topk_slots_future_final_assignee": {
                 "numerator": 15,
@@ -1313,7 +1837,46 @@
                 "denominator": 200,
                 "pct": 53.5
               },
+              "recall_at_20_resolution_only_as_of_query": {
+                "numerator": 107,
+                "denominator": 200,
+                "pct": 53.5
+              },
+              "delta_r20_joint_vs_resolution_only_pp": 0.0,
               "delta_r20_as_of_query_fixed_pp": 0.0
+            },
+            "historical_train_stage1_joint_vs_res_only": {
+              "finite_interval_discrepancy_window": {
+                "overlapping_train_queries": 10422,
+                "actual_ltr_groups_in_overlapping_window": 5919,
+                "all_finite_interval_bugs": {
+                  "published_top20_slots_hitting_affected_bugs": 497,
+                  "published_top20_queries_hitting_affected_bugs": 431,
+                  "filtered_asof_top20_candidate_pool_changed_queries": 431,
+                  "ltr_training_groups_top20_hit": 297,
+                  "ltr_training_groups_actual_dev_sole_top20_support": 6,
+                  "ltr_training_groups_candidate_dev_feature_changed": 2462,
+                  "ltr_training_candidate_rows_feature_changed": 3252
+                },
+                "legacy_reopened_without_res_clear_only": {
+                  "published_top20_slots_hitting_affected_bugs": 74,
+                  "published_top20_queries_hitting_affected_bugs": 73,
+                  "filtered_asof_top20_candidate_pool_changed_queries": 63,
+                  "ltr_training_groups_top20_hit": 48,
+                  "ltr_training_groups_actual_dev_sole_top20_support": 0,
+                  "ltr_training_groups_candidate_dev_feature_changed": 357,
+                  "ltr_training_candidate_rows_feature_changed": 407
+                }
+              },
+              "unclosed_final_status_tail_bugs": {
+                "8184": {
+                  "subsequent_train_queries": 48342,
+                  "bug_in_published_top20_queries": 65,
+                  "bug_in_ltr_training_groups": 29,
+                  "resolver_in_published_top20_queries": 2764,
+                  "resolver_in_ltr_training_groups": 1306
+                }
+              }
             }
           },
           "Thunderbird": {
@@ -1342,7 +1905,10 @@
               "delta_r20_closed_pp": -2.5
             },
             "exact_msr_as_of_query_fixed_basis": {
+              "eligibility_mode": "joint_resolution_and_bug_status",
               "excluded_invalid_resolution_train_bugs": 0,
+              "excluded_invalid_status_train_bugs": 0,
+              "excluded_invalid_joint_train_bugs": 0,
               "topk_slots_not_fixed_as_of_query": {
                 "numerator": 85,
                 "denominator": 4000,
@@ -1363,6 +1929,7 @@
                 "denominator": 200,
                 "pct": 0.0
               },
+              "topk_slots_eligibility_changed_vs_resolution_only": 0,
               "topk_slots_eligibility_changed_vs_last_fixed_scalar": 0,
               "topk_slots_future_final_assignee": {
                 "numerator": 57,
@@ -1379,6 +1946,12 @@
                 "denominator": 200,
                 "pct": 61.5
               },
+              "recall_at_20_resolution_only_as_of_query": {
+                "numerator": 123,
+                "denominator": 200,
+                "pct": 61.5
+              },
+              "delta_r20_joint_vs_resolution_only_pp": 0.0,
               "delta_r20_as_of_query_fixed_pp": -2.0
             }
           }
