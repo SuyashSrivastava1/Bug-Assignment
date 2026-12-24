@@ -62,7 +62,7 @@ from src.loaders.base import build_developers, build_developers_for_subset
 from src.loaders.csv_loader import load as csv_load
 from src.models.transformer_classifier import compute_bug_ids_hash, compute_class_ids_hash
 
-VERIFIER_VERSION = "2.1.0-as-of-query-fail-closed"
+VERIFIER_VERSION = "2.2.0-edge-audited-fail-closed"
 AUDITED_SOURCE_SNAPSHOT_SHA = "7c556c2b5d14dd1d39810eb78732c6d5c0d7df6a"
 REDACTED_MSR_LABEL = "external_local_msr2013_archive (path redacted)"
 
@@ -346,27 +346,71 @@ def parse_resolution_history(
     return ("ok", whens, states)
 
 
+def evaluate_resolution_as_of_query(
+    whens_local: list[float],
+    states_upper: list[str],
+    query_ts: float,
+) -> str:
+    """
+    Evaluate a historical bug's observable resolution state strictly before `query_ts`
+    (`when < query_ts`).
+
+    Returns one of:
+      - "fixed"     : latest observable timestamp < query_ts has unambiguous state {"FIXED"}
+      - "not_fixed" : no event < query_ts, OR latest observable timestamp has unambiguous non-FIXED state
+      - "ambiguous" : multiple events share the latest observable timestamp < query_ts with
+                      conflicting resolution values; JSON array order is NOT treated as authoritative.
+
+    Events occurring at `when == query_ts` are strictly unavailable at `query_ts`.
+    """
+    if not whens_local:
+        return "not_fixed"
+    pos = bisect.bisect_left(whens_local, query_ts)
+    if pos <= 0:
+        return "not_fixed"
+    t_last = whens_local[pos - 1]
+    lo = bisect.bisect_left(whens_local, t_last)
+    states_at_last_ts = set(states_upper[lo:pos])
+    if len(states_at_last_ts) > 1:
+        return "ambiguous"
+    return "fixed" if next(iter(states_at_last_ts)) == "FIXED" else "not_fixed"
+
+
 def is_fixed_as_of_query(
     whens_local: list[float],
     states_upper: list[str],
     query_ts: float,
 ) -> bool:
+    """Return True iff the unambiguous observable resolution state strictly before `query_ts` is FIXED."""
+    return evaluate_resolution_as_of_query(whens_local, states_upper, query_ts) == "fixed"
+
+
+def classify_same_ts_resolution_events(
+    whens_local: list[float],
+    states_upper: list[str],
+) -> tuple[bool, bool]:
     """
-    Return True iff the latest resolution event strictly before `query_ts`
-    (`when < query_ts`) has state == "FIXED".
-
-    Events occurring at `when == query_ts` are strictly unavailable at `query_ts`.
+    Inspect a bug's sorted resolution history for equal-timestamp ties.
+    Returns (has_identical_same_ts_tie, has_conflicting_same_ts_tie).
     """
-    if not whens_local:
-        return False
-    pos = bisect.bisect_left(whens_local, query_ts)
-    if pos <= 0:
-        return False
-    return states_upper[pos - 1] == "FIXED"
+    by_ts: dict[float, set[str]] = {}
+    counts: dict[float, int] = {}
+    for w, st in zip(whens_local, states_upper):
+        counts[w] = counts.get(w, 0) + 1
+        by_ts.setdefault(w, set()).add(st)
+    has_identical = False
+    has_conflicting = False
+    for w, cnt in counts.items():
+        if cnt > 1:
+            if len(by_ts[w]) > 1:
+                has_conflicting = True
+            else:
+                has_identical = True
+    return (has_identical, has_conflicting)
 
 
-def has_reopening_after_fixed(states_upper: list[str]) -> bool:
-    """Return True if any FIXED event is subsequently followed by a non-FIXED resolution state."""
+def has_post_fixed_non_fixed_transition(states_upper: list[str]) -> bool:
+    """Return True if any FIXED event is subsequently followed by any non-FIXED resolution state."""
     seen_fixed = False
     for st in states_upper:
         if st == "FIXED":
@@ -374,6 +418,31 @@ def has_reopening_after_fixed(states_upper: list[str]) -> bool:
         elif seen_fixed:
             return True
     return False
+
+
+def has_explicit_reopening_clear_after_fixed(states_upper: list[str]) -> bool:
+    """
+    Return True if any FIXED event is subsequently followed by an explicit reopening
+    resolution clear ('') or explicit 'REOPENED' state in resolution.json.
+    """
+    seen_fixed = False
+    for st in states_upper:
+        if st == "FIXED":
+            seen_fixed = True
+        elif seen_fixed and st in ("", "REOPENED"):
+            return True
+    return False
+
+
+def has_direct_non_fixed_relabeling_only_after_fixed(states_upper: list[str]) -> bool:
+    """
+    Return True if a FIXED event is followed by non-empty non-FIXED resolution states
+    (e.g., WONTFIX, WORKSFORME, INCOMPLETE) without any explicit reopening clear ('').
+    """
+    return (
+        has_post_fixed_non_fixed_transition(states_upper)
+        and not has_explicit_reopening_clear_after_fixed(states_upper)
+    )
 
 
 def evaluate_stage1_as_of_query_recall(
@@ -391,7 +460,8 @@ def evaluate_stage1_as_of_query_recall(
     Compute Stage-1 Top-K recall and unclosed/not-fixed slot diagnostics under:
       1) Conservative CSV Changed basis (`closed_at < query_ts`)
       2) Exact as-of-query MSR resolution-state basis (`latest(when < query_ts) == "FIXED"`),
-         never substituting CSV Changed for missing/incomplete/malformed histories.
+         never substituting CSV Changed for missing/incomplete/malformed histories and
+         excluding conflicting equal-timestamp ambiguous states with explicit accounting.
     Shared by both live local-cache diagnostics and synthetic regression tests.
     """
     n_tr = len(tr_bugs)
@@ -402,7 +472,7 @@ def evaluate_stage1_as_of_query_recall(
 
     unc_slots = q_unc = rec_orig = rec_closed = 0
     has_msr = res_parsed is not None
-    unfx_slots = unas_slots = q_unfx = q_unas = rec_asof = 0
+    unfx_slots = ambig_slots = unas_slots = q_unfx = q_ambig = q_unas = rec_asof = 0
     slots_changed_vs_scalar = 0
     excl_invalid_tr = 0
     if has_msr:
@@ -416,7 +486,7 @@ def evaluate_stage1_as_of_query_recall(
         topk = np.argsort(s)[-k_eff:][::-1]
 
         c_orig = set()
-        h_unc = h_fx = h_as = False
+        h_unc = h_fx = h_ambig = h_as = False
         for idx in topk:
             if s[idx] < 0:
                 continue
@@ -425,14 +495,22 @@ def evaluate_stage1_as_of_query_recall(
                 h_unc = True
             if has_msr:
                 st_flag, w_list, s_list = res_parsed[idx]
-                asof_elig = (st_flag == "ok") and is_fixed_as_of_query(w_list, s_list, tq)
-                if not asof_elig:
+                if st_flag != "ok":
                     unfx_slots += 1
                     h_fx = True
-                if last_fixed_scalar is not None and st_flag == "ok" and not np.isnan(last_fixed_scalar[idx]):
-                    scalar_elig = bool(last_fixed_scalar[idx] < tq)
-                    if scalar_elig != asof_elig:
-                        slots_changed_vs_scalar += 1
+                else:
+                    asof_state = evaluate_resolution_as_of_query(w_list, s_list, tq)
+                    if asof_state == "ambiguous":
+                        ambig_slots += 1
+                        h_ambig = True
+                    elif asof_state != "fixed":
+                        unfx_slots += 1
+                        h_fx = True
+                    if last_fixed_scalar is not None and not np.isnan(last_fixed_scalar[idx]):
+                        scalar_elig = bool(last_fixed_scalar[idx] < tq)
+                        asof_elig = (asof_state == "fixed")
+                        if scalar_elig != asof_elig:
+                            slots_changed_vs_scalar += 1
                 if assign_local is not None and not np.isnan(assign_local[idx]) and assign_local[idx] >= tq:
                     unas_slots += 1
                     h_as = True
@@ -459,12 +537,18 @@ def evaluate_stage1_as_of_query_recall(
         if has_msr:
             if h_fx:
                 q_unfx += 1
+            if h_ambig:
+                q_ambig += 1
             if h_as:
                 q_unas += 1
-            # True as-of-query resolution-state mask (invalid/missing histories excluded, never proxy-substituted)
+            # True as-of-query resolution-state mask: only unambiguously "fixed" bugs are eligible;
+            # missing/incomplete/malformed AND conflicting equal-ts "ambiguous" bugs are excluded!
             asof_inelig_mask = np.array(
                 [
-                    not ((res_parsed[j][0] == "ok") and is_fixed_as_of_query(res_parsed[j][1], res_parsed[j][2], tq))
+                    not (
+                        (res_parsed[j][0] == "ok")
+                        and evaluate_resolution_as_of_query(res_parsed[j][1], res_parsed[j][2], tq) == "fixed"
+                    )
                     for j in range(n_tr)
                 ],
                 dtype=bool,
@@ -494,6 +578,8 @@ def evaluate_stage1_as_of_query_recall(
             "excluded_invalid_resolution_train_bugs": excl_invalid_tr,
             "topk_slots_not_fixed_as_of_query": {"numerator": unfx_slots, "denominator": n_te * k_eff, "pct": round(unfx_slots / max(n_te * k_eff, 1) * 100.0, 2)},
             "queries_with_ge1_not_fixed_as_of_query": {"numerator": q_unfx, "denominator": n_te, "pct": round(q_unfx / max(n_te, 1) * 100.0, 2)},
+            "topk_slots_ambiguous_equal_ts": {"numerator": ambig_slots, "denominator": n_te * k_eff, "pct": round(ambig_slots / max(n_te * k_eff, 1) * 100.0, 2)},
+            "queries_with_ge1_ambiguous_equal_ts": {"numerator": q_ambig, "denominator": n_te, "pct": round(q_ambig / max(n_te, 1) * 100.0, 2)},
             "topk_slots_eligibility_changed_vs_last_fixed_scalar": slots_changed_vs_scalar,
             "topk_slots_future_final_assignee": {"numerator": unas_slots, "denominator": n_te * k_eff, "pct": round(unas_slots / max(n_te * k_eff, 1) * 100.0, 2)},
             "queries_with_ge1_future_final_assignee": {"numerator": q_unas, "denominator": n_te, "pct": round(q_unas / max(n_te, 1) * 100.0, 2)},
@@ -915,9 +1001,12 @@ def verify_c1_unclosed_temporal_leakage(
                 res_hist_malformed = 0
                 exact_fixed_found = 0
                 exact_fixed_missing = 0
-                reopening_hist_bugs = 0
+                post_fixed_non_fixed_bugs = 0
+                explicit_reopening_clear_bugs = 0
+                direct_non_fixed_relabeling_only_bugs = 0
                 multi_fixed_bugs = 0
-                same_ts_res_bugs = 0
+                same_ts_identical_bugs = 0
+                same_ts_conflicting_bugs = 0
 
                 assign_hist_missing = 0
                 assign_matched_csv = 0
@@ -940,8 +1029,11 @@ def verify_c1_unclosed_temporal_leakage(
                         exact_fixed_missing += 1
                     else:
                         valid_res_hist += 1
-                        if len(w_list) != len(set(w_list)):
-                            same_ts_res_bugs += 1
+                        has_ident, has_conf = classify_same_ts_resolution_events(w_list, s_list)
+                        if has_conf:
+                            same_ts_conflicting_bugs += 1
+                        elif has_ident:
+                            same_ts_identical_bugs += 1
                         fx_whens = [w for w, s in zip(w_list, s_list) if s == "FIXED"]
                         if not fx_whens:
                             exact_fixed_missing += 1
@@ -950,8 +1042,12 @@ def verify_c1_unclosed_temporal_leakage(
                             last_fixed_scalar[idx] = fx_whens[-1]
                             if len(fx_whens) > 1:
                                 multi_fixed_bugs += 1
-                            if has_reopening_after_fixed(s_list):
-                                reopening_hist_bugs += 1
+                            if has_post_fixed_non_fixed_transition(s_list):
+                                post_fixed_non_fixed_bugs += 1
+                            if has_explicit_reopening_clear_after_fixed(s_list):
+                                explicit_reopening_clear_bugs += 1
+                            if has_direct_non_fixed_relabeling_only_after_fixed(s_list):
+                                direct_non_fixed_relabeling_only_bugs += 1
 
                     ah_raw = assign_hist.get(bid, [])
                     if not ah_raw:
@@ -975,8 +1071,8 @@ def verify_c1_unclosed_temporal_leakage(
                 valid_res_mask = np.array([st == "ok" for st, _, _ in res_parsed], dtype=bool)
                 valid_as = ~np.isnan(assign_local)
                 tot_30 = tot_90 = 0
-                fx_denom_30 = unfx_30 = fx_excl_30 = 0
-                fx_denom_90 = unfx_90 = fx_excl_90 = 0
+                fx_denom_30 = unfx_30 = fx_excl_30 = fx_ambig_30 = 0
+                fx_denom_90 = unfx_90 = fx_excl_90 = fx_ambig_90 = 0
                 old_unfx_30 = chg_30_e2i = chg_30_i2e = 0
                 old_unfx_90 = chg_90_e2i = chg_90_i2e = 0
                 as_denom_30 = unas_30 = as_excl_30 = 0
@@ -989,7 +1085,7 @@ def verify_c1_unclosed_temporal_leakage(
                     tot_30 += int(m30.sum())
                     tot_90 += int(m90.sum())
 
-                    # Evaluate valid-history prior-90d (and subset prior-30d) using true as-of-query state
+                    # Evaluate valid-history prior-90d (and subset prior-30d) using conflict-safe as-of-query state
                     idx90 = np.flatnonzero(m90)
                     for idx in idx90:
                         in30 = bool(m30[idx])
@@ -999,7 +1095,14 @@ def verify_c1_unclosed_temporal_leakage(
                                 fx_excl_30 += 1
                             continue
                         _, w_list, s_list = res_parsed[idx]
-                        new_elig = is_fixed_as_of_query(w_list, s_list, tq)
+                        asof_state = evaluate_resolution_as_of_query(w_list, s_list, tq)
+                        if asof_state == "ambiguous":
+                            # Conflicting equal-timestamp resolution events: DO NOT invent order; exclude from exact claims!
+                            fx_ambig_90 += 1
+                            if in30:
+                                fx_ambig_30 += 1
+                            continue
+                        new_elig = (asof_state == "fixed")
                         old_elig = (not np.isnan(last_fixed_scalar[idx])) and bool(last_fixed_scalar[idx] < tq)
 
                         fx_denom_90 += 1
@@ -1039,11 +1142,11 @@ def verify_c1_unclosed_temporal_leakage(
 
                 msr_datasets[sp["name"]] = {
                     "status": "verified",
-                    "basis": "exact_msr2013_as_of_query_resolution_state_and_csv_verified_assigned_to (no silent CSV Changed fallback)",
+                    "basis": "exact_msr2013_as_of_query_resolution_state_and_csv_verified_assigned_to (no silent CSV Changed fallback; conflicting ties excluded as ambiguous)",
                     "filtering_condition": (
                         "Chronologically sorted resolution.json replay: consider strictly prior events (when < query_ts); "
-                        "historical bug is eligible as fixed iff the latest observable state before query_ts is 'FIXED'. "
-                        "Events at when == query_ts are unavailable. Missing/incomplete/malformed histories are excluded, never proxy-substituted."
+                        "historical bug is eligible as fixed iff the latest observable timestamp < query_ts has an unambiguous state {'FIXED'}. "
+                        "Events at when == query_ts are unavailable. Missing/incomplete/malformed histories and conflicting equal-timestamp states are excluded, never guessed or proxy-substituted."
                     ),
                     "utc_to_csv_offset_seconds": utc_offset,
                     "train_bugs_provenance_accounting": {
@@ -1054,10 +1157,15 @@ def verify_c1_unclosed_temporal_leakage(
                         "resolution_history_malformed_count": res_hist_malformed,
                         "exact_fixed_found_count": exact_fixed_found,
                         "exact_fixed_missing_count": exact_fixed_missing,
-                        "bugs_with_reopening_history_count": reopening_hist_bugs,
-                        "bugs_with_reopening_history_pct": round(reopening_hist_bugs / max(len(tr), 1) * 100.0, 2),
+                        "bugs_with_post_fixed_non_fixed_transition_count": post_fixed_non_fixed_bugs,
+                        "bugs_with_post_fixed_non_fixed_transition_pct": round(post_fixed_non_fixed_bugs / max(len(tr), 1) * 100.0, 2),
+                        "bugs_with_explicit_reopening_clear_after_fixed_count": explicit_reopening_clear_bugs,
+                        "bugs_with_explicit_reopening_clear_after_fixed_pct": round(explicit_reopening_clear_bugs / max(len(tr), 1) * 100.0, 2),
+                        "bugs_with_direct_non_fixed_relabeling_only_count": direct_non_fixed_relabeling_only_bugs,
+                        "bugs_with_direct_non_fixed_relabeling_only_pct": round(direct_non_fixed_relabeling_only_bugs / max(len(tr), 1) * 100.0, 2),
                         "bugs_with_multiple_fixed_events_count": multi_fixed_bugs,
-                        "bugs_with_same_ts_resolution_events_count": same_ts_res_bugs,
+                        "bugs_with_same_ts_identical_resolution_events_count": same_ts_identical_bugs,
+                        "bugs_with_same_ts_conflicting_resolution_events_count": same_ts_conflicting_bugs,
                         "silent_csv_changed_fallback_count": 0,
                         "assignee_matched_csv_count": assign_matched_csv,
                         "assignee_mismatched_csv_count": assign_mismatched_csv,
@@ -1070,6 +1178,7 @@ def verify_c1_unclosed_temporal_leakage(
                         "denominator": fx_denom_30,
                         "total_prior_30d_pairs": tot_30,
                         "excluded_invalid_resolution_pairs": fx_excl_30,
+                        "excluded_ambiguous_equal_ts_pairs": fx_ambig_30,
                         "pct": new_30_pct,
                         "comparison_vs_prior_last_fixed_scalar": {
                             "prior_last_fixed_not_fixed_numerator": old_unfx_30,
@@ -1092,6 +1201,7 @@ def verify_c1_unclosed_temporal_leakage(
                         "denominator": fx_denom_90,
                         "total_prior_90d_pairs": tot_90,
                         "excluded_invalid_resolution_pairs": fx_excl_90,
+                        "excluded_ambiguous_equal_ts_pairs": fx_ambig_90,
                         "pct": new_90_pct,
                         "comparison_vs_prior_last_fixed_scalar": {
                             "prior_last_fixed_not_fixed_numerator": old_unfx_90,
@@ -1117,6 +1227,7 @@ def verify_c1_unclosed_temporal_leakage(
                     and res_hist_incomplete == 0
                     and res_hist_malformed == 0
                 )
+                msr_checks[f"{key}_zero_conflicting_same_ts_resolution_events"] = (same_ts_conflicting_bugs == 0)
                 msr_checks[f"{key}_all_train_have_exact_fixed"] = (exact_fixed_found == len(tr) and exact_fixed_missing == 0)
                 msr_checks[f"{key}_all_train_assignees_match_csv"] = (assign_matched_csv == len(tr) and assign_mismatched_csv == 0)
                 msr_checks[f"{key}_nonzero_not_fixed_as_of_query_30d"] = unfx_30 > 0

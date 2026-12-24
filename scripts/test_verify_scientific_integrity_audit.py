@@ -19,6 +19,8 @@ private MSR 2013 files), proves that:
  10. Privacy path redaction detects local Windows/POSIX paths and public-mode output contains zero local paths.
  11. As-of-query resolution state replay (unit + C-1 integration + Stage-1 Recall@K diagnostics) across all 6 synthetic
      reopening, exact-boundary, and missing/incomplete/malformed history scenarios.
+ 12. Equal-timestamp resolution ties (identical vs. conflicting in both JSON orderings), explicit reopening clear vs.
+     direct non-FIXED relabeling classification, and exclusion of ambiguous equal-timestamp pairs in C-1 & Stage-1.
 
 Usage:
     python scripts/test_verify_scientific_integrity_audit.py
@@ -475,16 +477,34 @@ def test_9_as_of_query_resolution_state_all_six_scenarios() -> None:
     ])
     assert st == "ok" and w == [100.0, 200.0] and s == ["", "FIXED"]
     assert vsia.is_fixed_as_of_query(w, s, 300.0) is True
-    assert vsia.has_reopening_after_fixed(s) is False
+    assert vsia.has_post_fixed_non_fixed_transition(s) is False
+    assert vsia.has_explicit_reopening_clear_after_fixed(s) is False
+    assert vsia.has_direct_non_fixed_relabeling_only_after_fixed(s) is False
 
-    # 2. FIXED followed by reopening before query -> ineligible
+    # 2. FIXED followed by explicit reopening clear ('') before query -> ineligible
     st, w, s = vsia.parse_resolution_history([
         {"when": 100, "what": ""},
         {"when": 200, "what": "FIXED"},
         {"when": 250, "what": ""},
     ])
-    assert st == "ok" and vsia.has_reopening_after_fixed(s) is True
+    assert st == "ok" and vsia.has_post_fixed_non_fixed_transition(s) is True
+    assert vsia.has_explicit_reopening_clear_after_fixed(s) is True
+    assert vsia.has_direct_non_fixed_relabeling_only_after_fixed(s) is False
     assert vsia.is_fixed_as_of_query(w, s, 300.0) is False
+
+    # 2b. Direct non-FIXED relabeling (FIXED -> WONTFIX -> FIXED without '') distinguished from reopening clear
+    st_rel, w_rel, s_rel = vsia.parse_resolution_history([
+        {"when": 100, "what": ""},
+        {"when": 200, "what": "FIXED"},
+        {"when": 250, "what": "WONTFIX"},
+        {"when": 350, "what": "FIXED"},
+    ])
+    assert st_rel == "ok"
+    assert vsia.has_post_fixed_non_fixed_transition(s_rel) is True
+    assert vsia.has_explicit_reopening_clear_after_fixed(s_rel) is False
+    assert vsia.has_direct_non_fixed_relabeling_only_after_fixed(s_rel) is True
+    assert vsia.is_fixed_as_of_query(w_rel, s_rel, 300.0) is False  # state at 300 is WONTFIX -> not FIXED!
+    assert vsia.is_fixed_as_of_query(w_rel, s_rel, 400.0) is True   # re-fixed at 350 -> FIXED!
 
     # 3. FIXED followed by reopening AFTER query -> eligible at earlier query (250)
     st, w, s = vsia.parse_resolution_history([
@@ -493,7 +513,7 @@ def test_9_as_of_query_resolution_state_all_six_scenarios() -> None:
         {"when": 350, "what": ""},
         {"when": 450, "what": "FIXED"},
     ])
-    assert st == "ok" and vsia.has_reopening_after_fixed(s) is True
+    assert st == "ok" and vsia.has_explicit_reopening_clear_after_fixed(s) is True
     assert vsia.is_fixed_as_of_query(w, s, 250.0) is True
 
     # 4. FIXED -> reopening -> FIXED again: eligibility toggles strictly by query timestamp
@@ -583,7 +603,9 @@ def test_10_c1_reopening_and_malformed_integration() -> None:
         acct = ff["train_bugs_provenance_accounting"]
         assert acct["valid_resolution_history_count"] == 5
         assert acct["resolution_history_malformed_count"] == 1
-        assert acct["bugs_with_reopening_history_count"] == 3  # b2, b3, b4
+        assert acct["bugs_with_post_fixed_non_fixed_transition_count"] == 3  # b2, b3, b4
+        assert acct["bugs_with_explicit_reopening_clear_after_fixed_count"] == 3
+        assert acct["bugs_with_direct_non_fixed_relabeling_only_count"] == 0
         assert acct["silent_csv_changed_fallback_count"] == 0
 
         p30 = ff["test_prior_30d_not_fixed_as_of_query"]
@@ -684,6 +706,132 @@ def test_11_stage1_retrieval_uses_same_as_of_query_resolution_logic() -> None:
     print("[PASS] Test 11: Stage-1 retrieval diagnostics use exact as-of-query resolution replay with zero proxy fallback")
 
 
+def test_12_conflicting_equal_timestamp_resolution_events_ambiguous_and_excluded() -> None:
+    """
+    Verify identical equal-timestamp ties (like Core bug 711095) are unambiguous, whereas
+    conflicting equal-timestamp ties are marked 'ambiguous' regardless of JSON array order
+    and excluded from exact claims in both C-1 30d/90d stats and Stage-1 Recall@K.
+    """
+    # A. Identical tied events (Core bug 711095 pattern) -> unambiguous FIXED after t=200
+    st_id, w_id, s_id = vsia.parse_resolution_history([
+        {"when": 100, "what": ""},
+        {"when": 200, "what": "FIXED"},
+        {"when": 200, "what": "FIXED"},
+    ])
+    assert st_id == "ok"
+    assert vsia.classify_same_ts_resolution_events(w_id, s_id) == (True, False)
+    assert vsia.evaluate_resolution_as_of_query(w_id, s_id, 200.0) == "not_fixed"
+    assert vsia.evaluate_resolution_as_of_query(w_id, s_id, 250.0) == "fixed"
+
+    # B. Conflicting tied events in BOTH JSON orderings -> order-invariant "ambiguous"
+    for order in (
+        [{"when": 100, "what": ""}, {"when": 200, "what": "FIXED"}, {"when": 200, "what": ""}],
+        [{"when": 100, "what": ""}, {"when": 200, "what": ""}, {"when": 200, "what": "FIXED"}],
+    ):
+        st_c, w_c, s_c = vsia.parse_resolution_history(order)
+        assert st_c == "ok"
+        assert vsia.classify_same_ts_resolution_events(w_c, s_c) == (False, True)
+        assert vsia.evaluate_resolution_as_of_query(w_c, s_c, 150.0) == "not_fixed"
+        assert vsia.evaluate_resolution_as_of_query(w_c, s_c, 200.0) == "not_fixed"
+        assert vsia.evaluate_resolution_as_of_query(w_c, s_c, 250.0) == "ambiguous"
+        assert vsia.is_fixed_as_of_query(w_c, s_c, 250.0) is False
+
+    # C. Conflicting tie at t=200 superseded by a later unambiguous event at t=300
+    st_sup, w_sup, s_sup = vsia.parse_resolution_history([
+        {"when": 100, "what": ""},
+        {"when": 200, "what": "FIXED"},
+        {"when": 200, "what": ""},
+        {"when": 300, "what": "FIXED"},
+    ])
+    assert st_sup == "ok"
+    assert vsia.evaluate_resolution_as_of_query(w_sup, s_sup, 250.0) == "ambiguous"
+    assert vsia.evaluate_resolution_as_of_query(w_sup, s_sup, 300.0) == "ambiguous"
+    assert vsia.evaluate_resolution_as_of_query(w_sup, s_sup, 350.0) == "fixed"
+
+    # D. End-to-end C-1 30d accounting excludes ambiguous pair and fails closed on conflicting tie
+    with tempfile.TemporaryDirectory() as td:
+        troot = Path(td)
+        msr = troot / "msr"
+        msr.mkdir()
+        base_ts = 1_700_000_000.0
+        q_ts = base_ts + 10 * 86400.0
+        splits, reports_data, res_data, assign_data = {}, {}, {}, {}
+
+        for key, name in [("eclipse", "Eclipse IDE"), ("firefox", "Mozilla Firefox"), ("core", "Mozilla Core"), ("thunderbird", "Thunderbird")]:
+            rel_csv = f"{key}.csv"
+            rows, tr_bugs = [], []
+            # b1: unambiguous FIXED (day 2)
+            # b2: identical tie FIXED/FIXED (day 2) -> unambiguous FIXED
+            # b3: conflicting tie FIXED/'' (day 2) on Firefox -> ambiguous at day 10 -> MUST be excluded!
+            # b4: direct relabeling FIXED (day 2) -> WONTFIX (day 3) -> FIXED (day 12) -> unambiguously not_fixed at day 10!
+            specs = [
+                (1, base_ts + 1 * 86400.0, base_ts + 2 * 86400.0, [{"when": int(base_ts + 1 * 86400), "what": ""}, {"when": int(base_ts + 2 * 86400), "what": "FIXED"}]),
+                (2, base_ts + 1.1 * 86400.0, base_ts + 2 * 86400.0, [{"when": int(base_ts + 1.1 * 86400), "what": ""}, {"when": int(base_ts + 2 * 86400), "what": "FIXED"}, {"when": int(base_ts + 2 * 86400), "what": "FIXED"}]),
+                (3, base_ts + 1.2 * 86400.0, base_ts + 2 * 86400.0, [{"when": int(base_ts + 1.2 * 86400), "what": ""}, {"when": int(base_ts + 2 * 86400), "what": "FIXED"}, {"when": int(base_ts + 2 * 86400), "what": ""}] if key == "firefox" else [{"when": int(base_ts + 1.2 * 86400), "what": ""}, {"when": int(base_ts + 2 * 86400), "what": "FIXED"}]),
+                (4, base_ts + 1.3 * 86400.0, base_ts + 12 * 86400.0, [{"when": int(base_ts + 1.3 * 86400), "what": ""}, {"when": int(base_ts + 2 * 86400), "what": "FIXED"}, {"when": int(base_ts + 3 * 86400), "what": "WONTFIX"}, {"when": int(base_ts + 12 * 86400), "what": "FIXED"}]),
+            ]
+            for i, cr, cl, rh in specs:
+                bid = f"{key}_{i}"
+                tr_bugs.append(Bug(id=bid, description="crash", severity="normal", module="UI", created_at=cr, closed_at=cl, fix_time_hours=10.0))
+                rows.append({"Bug ID": bid, "Assignee": f"dev{i}@x"})
+                if key != "eclipse":
+                    reports_data[bid] = {"opening": int(cr)}
+                    res_data[bid] = rh
+                    assign_data[bid] = [{"when": int(cr + 60), "what": f"dev{i}@x"}]
+            te_bugs = [Bug(id=f"{key}_q", description="crash", severity="normal", module="UI", created_at=q_ts, closed_at=q_ts + 86400.0, fix_time_hours=10.0)]
+            rows.append({"Bug ID": f"{key}_q", "Assignee": "dev1@x"})
+            with open(troot / rel_csv, "w", newline="", encoding="utf-8") as f:
+                w = csv.DictWriter(f, fieldnames=["Bug ID", "Assignee"])
+                w.writeheader()
+                w.writerows(rows)
+            splits[key] = {"name": name, "csv": rel_csv, "all_bugs": tr_bugs + te_bugs, "train_bugs": tr_bugs, "test_bugs": te_bugs, "resolutions": {}, "train_devs": []}
+
+        (msr / "reports.json").write_text(json.dumps({"reports": reports_data}), encoding="utf-8")
+        (msr / "resolution.json").write_text(json.dumps({"resolution": res_data}), encoding="utf-8")
+        (msr / "assigned_to.json").write_text(json.dumps({"assigned_to": assign_data}), encoding="utf-8")
+
+        inv: dict = {}
+        out = vsia.verify_c1_unclosed_temporal_leakage(troot, splits, {"required_checks_passed": True}, msr, True, False, inv, set())
+        ff = out["msr2013_exact_fixed_and_assignee_leakage"]["datasets"]["Mozilla Firefox"]
+        acct = ff["train_bugs_provenance_accounting"]
+        assert acct["bugs_with_same_ts_identical_resolution_events_count"] == 1  # b2
+        assert acct["bugs_with_same_ts_conflicting_resolution_events_count"] == 1  # b3
+        assert acct["bugs_with_direct_non_fixed_relabeling_only_count"] == 1  # b4
+        assert acct["bugs_with_explicit_reopening_clear_after_fixed_count"] == 1  # b3 (FIXED -> '')
+        p30 = ff["test_prior_30d_not_fixed_as_of_query"]
+        # b3 excluded as ambiguous; remaining 3 unambiguous: b1(fixed), b2(fixed), b4(not_fixed) -> 1/3
+        assert p30["excluded_ambiguous_equal_ts_pairs"] == 1
+        assert p30["denominator"] == 3 and p30["numerator"] == 1
+        assert out["msr2013_exact_fixed_and_assignee_leakage"]["verified"] is False
+        assert "firefox_zero_conflicting_same_ts_resolution_events" in out["msr2013_exact_fixed_and_assignee_leakage"]["failed_checks"]
+
+    # E. Stage-1 retrieval excludes conflicting equal-timestamp bug and accounts for it as ambiguous
+    tr_s1 = [
+        Bug(id="t0", description="x", severity="normal", module="M", created_at=100.0, closed_at=150.0, fix_time_hours=1.0),
+        Bug(id="t1", description="x", severity="normal", module="M", created_at=100.0, closed_at=150.0, fix_time_hours=1.0),
+    ]
+    te_s1 = [
+        Bug(id="q0", description="x", severity="normal", module="M", created_at=300.0, closed_at=310.0, fix_time_hours=1.0),
+        Bug(id="q1", description="x", severity="normal", module="M", created_at=300.0, closed_at=310.0, fix_time_hours=1.0),
+    ]
+    res_s1 = [
+        vsia.parse_resolution_history([{"when": 100, "what": ""}, {"when": 200, "what": "FIXED"}, {"when": 200, "what": "FIXED"}]),
+        vsia.parse_resolution_history([{"when": 100, "what": ""}, {"when": 200, "what": "FIXED"}, {"when": 200, "what": ""}]),
+    ]
+    sims_s1 = np.array([[0.99, 0.10], [0.10, 0.99]], dtype=np.float64)
+    s1_out = vsia.evaluate_stage1_as_of_query_recall(
+        sims=sims_s1, tr_bugs=tr_s1, te_bugs=te_s1,
+        resolutions={"t0": 1, "t1": 2, "q0": 1, "q1": 2}, dev_set={1, 2},
+        res_parsed=res_s1, last_fixed_scalar=np.array([200.0, 200.0]), assign_local=np.array([120.0, 120.0]), k=1,
+    )
+    asof_s1 = s1_out["exact_msr_as_of_query_fixed_basis"]
+    assert asof_s1["recall_at_20_strict_as_of_query_fixed"]["numerator"] == 1  # q0 hits (identical tie), q1 excluded (conflicting tie)
+    assert asof_s1["topk_slots_ambiguous_equal_ts"]["numerator"] == 1
+    assert asof_s1["queries_with_ge1_ambiguous_equal_ts"]["numerator"] == 1
+    assert asof_s1["topk_slots_not_fixed_as_of_query"]["numerator"] == 0
+    print("[PASS] Test 12: Identical ties stay unambiguous; conflicting equal-ts ties are marked ambiguous and excluded")
+
+
 def main() -> int:
     tests = [
         test_1_missing_required_file_fails_closed,
@@ -697,6 +845,7 @@ def main() -> int:
         test_9_as_of_query_resolution_state_all_six_scenarios,
         test_10_c1_reopening_and_malformed_integration,
         test_11_stage1_retrieval_uses_same_as_of_query_resolution_logic,
+        test_12_conflicting_equal_timestamp_resolution_events_ambiguous_and_excluded,
     ]
     print("=== FAIL-CLOSED SCIENTIFIC INTEGRITY VERIFIER REGRESSION SUITE ===")
     for fn in tests:
