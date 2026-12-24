@@ -1355,13 +1355,36 @@ with _tempfile.TemporaryDirectory(prefix="tr_cache_tests_") as _tr_tmp:
          ("max_length" in _direct_id_err) and (not _direct_loader_called[0]),
          f"err={_direct_id_err!r}, loader_called={_direct_loader_called[0]}")
 
-    # 2n-17. Invalid expected_meta value types/formats rejected before calling loaders
+    # 2n-17. Complete expected_meta validation coverage: missing each required key + every invalid value case
+    from scripts.run_latency_benchmark import REQUIRED_LATENCY_EXPECTED_KEYS as _REQ_LAT_KEYS
+    for _missing_k in _REQ_LAT_KEYS:
+        _incomplete_exp = {k: v for k, v in _valid_exp_meta.items() if k != _missing_k}
+        _mk_loader_called = [False]
+        def _forbid_mk_load(*a, **kw):
+            _mk_loader_called[0] = True
+            raise AssertionError("Loader must not be called when required expected_meta key is missing")
+        _mk_err = ""
+        with _mock_patch("src.models.transformer_classifier.AutoTokenizer.from_pretrained", side_effect=_forbid_mk_load), \
+             _mock_patch("src.models.transformer_classifier.AutoModelForSequenceClassification.from_pretrained", side_effect=_forbid_mk_load):
+            try:
+                _bench_tr(_ckpt_dir, _tr_bugs, n_warmup=1, max_length=48, expected_meta=_incomplete_exp)
+            except ValueError as _ve:
+                _mk_err = str(_ve)
+        test(f"LatencyTrIdentity: missing expected_meta key '{_missing_k}' raises ValueError without calling loaders",
+             (_missing_k in _mk_err) and (not _mk_loader_called[0]),
+             f"err={_mk_err!r}, loader_called={_mk_loader_called[0]}")
+
     _invalid_val_cases = [
+        ("empty model_name", {"model_name": "   "}),
+        ("empty revision", {"revision": "   "}),
+        ("non-positive max_length", {"max_length": 0}),
+        ("boolean max_length", {"max_length": True}),
         ("empty data_hash", {"data_hash": "   "}),
         ("non-hex train_bug_ids_hash", {"train_bug_ids_hash": "not-a-sha256"}),
+        ("zero n_train", {"n_train": 0}),
         ("boolean n_train", {"n_train": True}),
-        ("non-positive num_classes", {"num_classes": 0}),
-        ("boolean max_length", {"max_length": True}),
+        ("zero num_classes", {"num_classes": 0}),
+        ("boolean num_classes", {"num_classes": False}),
         ("invalid class_ids_hash", {"class_ids_hash": "1234"}),
     ]
     for _val_label, _val_over in _invalid_val_cases:
@@ -1381,6 +1404,45 @@ with _tempfile.TemporaryDirectory(prefix="tr_cache_tests_") as _tr_tmp:
         test(f"LatencyTrIdentity: invalid expected_meta ({_val_label}) raises ValueError without calling loaders",
              bool(_val_err) and (not _val_loader_called[0]),
              f"err={_val_err!r}, loader_called={_val_loader_called[0]}")
+
+    # 2n-18. Canonical latency pinned-revision enforcement tests
+    _pinned_tr_rev = _PINNED_TR_REVS["distilroberta-base"]
+
+    # Explicit correct pinned revision succeeds
+    with _mock_patch("src.models.transformer_classifier.AutoTokenizer.from_pretrained", return_value=_DummyTok()), \
+         _mock_patch("src.models.transformer_classifier.AutoModelForSequenceClassification.from_pretrained", return_value=_StubLoadedModel()):
+        _lat_explicit_pin = _bench_tr(
+            _ckpt_dir, _tr_bugs, n_warmup=1, max_length=48,
+            revision=_pinned_tr_rev, expected_meta=_valid_exp_meta,
+        )
+    test("LatencyTrPin: explicit documented pinned revision loads successfully",
+         isinstance(_lat_explicit_pin, dict) and "total_e2e" in _lat_explicit_pin,
+         f"Got {_lat_explicit_pin}")
+
+    # Unpinned revisions ('main', arbitrary 40-char SHA, internally-consistent unpinned rev+expected_meta, unsupported model)
+    _unpinned_cases = [
+        ("revision='main'", {"revision": "main"}, {}),
+        ("arbitrary 40-char SHA", {"revision": "a" * 40}, {}),
+        ("matching unpinned rev + expected_meta['revision']", {"revision": "main"}, {"revision": "main"}),
+        ("unsupported model_name", {"model_name": "bert-base-uncased", "revision": "main"}, {"model_name": "bert-base-uncased", "revision": "main"}),
+    ]
+    for _pin_label, _bench_over, _exp_over in _unpinned_cases:
+        _pin_exp = dict(_valid_exp_meta)
+        _pin_exp.update(_exp_over)
+        _pin_loader_called = [False]
+        def _forbid_pin_load(*a, **kw):
+            _pin_loader_called[0] = True
+            raise AssertionError("Loader must not be called for unpinned revision or unsupported model")
+        _pin_err = ""
+        with _mock_patch("src.models.transformer_classifier.AutoTokenizer.from_pretrained", side_effect=_forbid_pin_load), \
+             _mock_patch("src.models.transformer_classifier.AutoModelForSequenceClassification.from_pretrained", side_effect=_forbid_pin_load):
+            try:
+                _bench_tr(_ckpt_dir, _tr_bugs, n_warmup=1, max_length=48, expected_meta=_pin_exp, **_bench_over)
+            except ValueError as _ve:
+                _pin_err = str(_ve)
+        test(f"LatencyTrPin: {_pin_label} raises ValueError without calling loaders",
+             bool(_pin_err) and (not _pin_loader_called[0]),
+             f"err={_pin_err!r}, loader_called={_pin_loader_called[0]}")
 
     # 2o. Deterministic fallback data_hash when data_hash=""
     _dh1 = _compute_training_data_hash(_tr_bugs, _tr_res)

@@ -304,10 +304,26 @@ def validate_latency_expected_meta(
     clf: TransformerBugClassifier,
 ) -> None:
     """
-    Validate that expected_meta contains all required dataset-identity keys with
-    valid types/values AND agrees with the constructed classifier's normalized
-    identity (model_name, revision, max_length) before any checkpoint load.
+    Validate that:
+    1. The constructed classifier uses a supported model in PINNED_TRANSFORMER_REVISIONS
+       at its exact documented pinned revision (rejecting 'main', tags, arbitrary SHAs,
+       or unsupported models in the canonical latency benchmark).
+    2. expected_meta contains all required dataset-identity keys with valid types/values.
+    3. expected_meta agrees with the constructed classifier's normalized identity
+       (model_name, pinned revision, max_length) before any checkpoint load.
     """
+    if clf.model_name not in PINNED_TRANSFORMER_REVISIONS:
+        raise ValueError(
+            f"benchmark_transformer() unsupported model_name {clf.model_name!r}; "
+            f"canonical latency benchmark requires a pinned model in {sorted(PINNED_TRANSFORMER_REVISIONS)}."
+        )
+    pinned_rev = PINNED_TRANSFORMER_REVISIONS[clf.model_name]
+    if clf.revision != pinned_rev:
+        raise ValueError(
+            f"benchmark_transformer() unpinned revision {clf.revision!r} for '{clf.model_name}'; "
+            f"canonical latency benchmark requires exact pinned revision {pinned_rev!r}."
+        )
+
     if not isinstance(expected_meta, dict):
         raise ValueError("benchmark_transformer() expected_meta must be a dict.")
 
@@ -340,10 +356,10 @@ def validate_latency_expected_meta(
             "benchmark_transformer() invalid expected_meta values: " + "; ".join(errors)
         )
 
-    # Enforce strict agreement with constructed classifier's normalized identity
+    # Enforce strict agreement with constructed classifier's normalized pinned identity
     for id_key, clf_val in (
         ("model_name", clf.model_name),
-        ("revision", clf.revision),
+        ("revision", pinned_rev),
         ("max_length", clf.max_length),
     ):
         if expected_meta[id_key] != clf_val:
