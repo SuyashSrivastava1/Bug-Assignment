@@ -135,6 +135,8 @@ python test_model.py --quick       # Includes isolated 200-bug Eclipse LTR evalu
 python test_model.py               # Includes isolated full 1,912-bug Eclipse LTR evaluation
 ```
 
+For full 4-dataset computational reproduction details, machine-readable comparison evidence (`19,173` leaves), and SHA-256 checksums from a fresh public clone (`0af7aba`), see [`final_revised_submission/Full_Computational_Reproduction_Report.md`](final_revised_submission/Full_Computational_Reproduction_Report.md) and [`final_revised_submission/Reproducibility_Audit_Report.md`](final_revised_submission/Reproducibility_Audit_Report.md). *(Note: GitHub Actions Linux CI checks imports, pinned revisions, metadata validation, `--unit-only`, and `--public-clone-only` artifact parity; it does not run the 8.75-hour 4-dataset benchmark.)*
+
 ### 2. Run the Canonical Benchmark Suite
 
 Run the full 4-repository experiment suite (writes `results/canonical_results.json` with `seed=42`):

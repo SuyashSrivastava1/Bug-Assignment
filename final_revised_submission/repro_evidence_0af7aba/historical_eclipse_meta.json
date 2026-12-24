@@ -1,0 +1,18 @@
+{
+  "model_name": "distilroberta-base",
+  "num_classes": 167,
+  "n_train": 9362,
+  "epochs": 5,
+  "batch_size": 32,
+  "lr": 5e-05,
+  "seed": 42,
+  "data_hash": "e6fddaaea959",
+  "epoch_losses": [
+    3.2559,
+    2.1669,
+    1.9255,
+    1.7692,
+    1.6637
+  ],
+  "train_time_s": 4359.88
+}

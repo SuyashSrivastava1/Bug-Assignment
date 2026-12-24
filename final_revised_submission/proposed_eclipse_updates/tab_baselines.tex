@@ -1,0 +1,63 @@
+\begin{table*}[t]
+\centering
+\caption{Comprehensive baseline comparison on identical 200-bug chronological test splits across all four repositories. Holm--Bonferroni-adjusted two-tailed paired bootstrap MRR significance markers ($^{*}p_{\mathrm{holm}}<0.05$, $^{\dagger}p_{\mathrm{holm}}<0.01$; full 95\% CIs and exact McNemar's test in Table~\ref{tab:single_split_sig}) compare Hybrid SPW + LTR vs.\ each baseline: $\uparrow$ denotes Hybrid SPW + LTR significantly outperforms the baseline; $\downarrow$ denotes the baseline significantly outperforms Hybrid SPW + LTR. Bottom rows report Stage-2 Conditional Ranking metrics ($d^* \in C_i$).}
+\label{tab:baselines}
+\renewcommand{\arraystretch}{1.12}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}l cccc cccc@{}}
+\toprule
+& \multicolumn{4}{c}{\textbf{Eclipse IDE}} & \multicolumn{4}{c}{\textbf{Mozilla Firefox}} \\
+\cmidrule(lr){2-5} \cmidrule(lr){6-9}
+\textbf{Method} & \textbf{Top-1} & \textbf{Top-3} & \textbf{Top-5} & \textbf{MRR} & \textbf{Top-1} & \textbf{Top-3} & \textbf{Top-5} & \textbf{MRR} \\
+\midrule
+In-Train Resolver Upper Bound (\%) & \multicolumn{4}{c}{78.50\%} & \multicolumn{4}{c}{96.50\%} \\
+Stage-1 Recall@20 Upper Bound (\%) & \multicolumn{4}{c}{49.00\%} & \multicolumn{4}{c}{63.00\%} \\
+\midrule
+Most-Frequent-Developer (Popularity) & 0.00 & 27.50 & 32.50 & 0.1646$^{\dagger\uparrow}$ & 0.50 & 3.50 & 6.50 & 0.0520$^{\dagger\uparrow}$ \\
+TF-IDF + Cosine (Val-Selected) & 18.00 & 27.50 & 35.00 & 0.2663$^{\dagger\uparrow}$ & 22.00 & 40.00 & 48.50 & 0.3398$^{\dagger\uparrow}$ \\
+BM25 Sparse Retrieval (Val-Selected) & 16.00 & 29.50 & 33.50 & 0.2551$^{\dagger\uparrow}$ & 24.00 & 38.00 & 46.00 & 0.3475$^{\dagger\uparrow}$ \\
+SBERT + Cosine (Val-Selected) & 14.50 & 24.50 & 34.00 & 0.2351$^{\dagger\uparrow}$ & 25.50 & 44.00 & 52.00 & 0.3769 \\
+kNN Majority Voting & 18.50 & 31.50 & 40.00 & 0.2661$^{\dagger\uparrow}$ & 24.50 & 44.50 & 53.50 & 0.3648$^{\dagger\uparrow}$ \\
+SVM (Candidate Space) & 21.00 & 33.00 & 40.00 & 0.2848$^{*\uparrow}$ & 23.50 & 44.00 & 54.50 & 0.3562$^{\dagger\uparrow}$ \\
+SVM (Full Pool) & 21.00 & 32.00 & 37.50 & 0.2883 & 22.00 & 39.50 & 49.00 & 0.3295$^{\dagger\uparrow}$ \\
+Alkhazi et al. (2020) [TF-IDF Pool] & 30.50 & 46.00 & 49.00 & 0.3811 & 36.00 & 50.00 & 56.50 & 0.4355 \\
+Alkhazi et al. (2020) [Hybrid Pool] & 29.00 & 43.00 & 46.00 & 0.3658 & 35.50 & 55.50 & 62.00 & 0.4558 \\
+DistilRoBERTa (Dipongkor 2023, Full Pool) & 15.50 & 28.50 & 35.00 & 0.2645$^{*\uparrow}$ & 28.00 & 35.00 & 36.00 & 0.3536 \\
+DistilRoBERTa (Dipongkor 2023, Cand. Space) & 18.00 & 34.50 & 43.00 & 0.2783$^{*\uparrow}$ & 26.50 & 38.50 & 51.00 & 0.3610$^{\dagger\uparrow}$ \\
+WSM-Uniform ($W_j=1/6$) & 4.00 & 28.50 & 40.00 & 0.1815$^{\dagger\uparrow}$ & 18.00 & 33.00 & 44.00 & 0.2933$^{\dagger\uparrow}$ \\
+WSM-SPW & 5.00 & 26.50 & 40.00 & 0.1846$^{\dagger\uparrow}$ & 18.00 & 34.00 & 45.00 & 0.2971$^{\dagger\uparrow}$ \\
+\textbf{Hybrid SPW + LTR (Proposed)} & \textbf{23.50} & \textbf{42.50} & \textbf{46.50} & \textbf{0.3339} & \textbf{31.50} & \textbf{51.50} & \textbf{58.00} & \textbf{0.4261} \\
+Hybrid SPW + LTR + Recency (22-dim) & 25.00 & 43.50 & 47.00 & 0.3441 & 36.00 & 56.00 & 61.00 & 0.4627 \\
+\midrule
+Stage-2 Cond.\ (Hybrid SPW + LTR, $d^*\!\in C_i$) & 47.96 & 86.73 & 94.90 & 0.6815 & 50.00 & 81.75 & 92.06 & 0.6763 \\
+Stage-2 Cond.\ (+ Recency, $d^*\!\in C_i$) & 51.02 & 88.78 & 95.92 & 0.7023 & 57.14 & 88.89 & 96.83 & 0.7345 \\
+\midrule
+& \multicolumn{4}{c}{\textbf{Mozilla Core}} & \multicolumn{4}{c}{\textbf{Thunderbird}} \\
+\cmidrule(lr){2-5} \cmidrule(lr){6-9}
+\textbf{Method} & \textbf{Top-1} & \textbf{Top-3} & \textbf{Top-5} & \textbf{MRR} & \textbf{Top-1} & \textbf{Top-3} & \textbf{Top-5} & \textbf{MRR} \\
+\midrule
+In-Train Resolver Upper Bound (\%) & \multicolumn{4}{c}{97.00\%} & \multicolumn{4}{c}{90.50\%} \\
+Stage-1 Recall@20 Upper Bound (\%) & \multicolumn{4}{c}{53.50\%} & \multicolumn{4}{c}{63.50\%} \\
+\midrule
+Most-Frequent-Developer (Popularity) & 5.00 & 6.00 & 6.00 & 0.0739$^{\dagger\uparrow}$ & 0.00 & 2.50 & 24.50 & 0.1257$^{\dagger\uparrow}$ \\
+TF-IDF + Cosine (Val-Selected) & 22.50 & 39.00 & 44.00 & 0.3257 & 22.00 & 41.50 & 51.00 & 0.3521$^{\dagger\uparrow}$ \\
+BM25 Sparse Retrieval (Val-Selected) & 24.00 & 37.00 & 43.50 & 0.3330 & 23.00 & 41.00 & 53.00 & 0.3587$^{\dagger\uparrow}$ \\
+SBERT + Cosine (Val-Selected) & 22.50 & 39.00 & 44.50 & 0.3345 & 24.00 & 45.50 & 53.00 & 0.3717$^{\dagger\uparrow}$ \\
+kNN Majority Voting & 23.00 & 42.50 & 47.00 & 0.3365 & 25.00 & 42.00 & 53.50 & 0.3594$^{\dagger\uparrow}$ \\
+SVM (Candidate Space) & 26.50 & 40.00 & 43.50 & 0.3430 & 23.50 & 38.50 & 46.50 & 0.3375$^{\dagger\uparrow}$ \\
+SVM (Full Pool) & 26.00 & 36.50 & 41.00 & 0.3249 & 22.50 & 36.50 & 42.00 & 0.3205$^{\dagger\uparrow}$ \\
+Alkhazi et al. (2020) [TF-IDF Pool] & 36.00 & 45.50 & 49.00 & 0.4152$^{*\downarrow}$ & 31.50 & 54.50 & 58.50 & 0.4295 \\
+Alkhazi et al. (2020) [Hybrid Pool] & 38.00 & 49.50 & 52.50 & 0.4418$^{\dagger\downarrow}$ & 32.00 & 55.50 & 62.00 & 0.4487 \\
+DistilRoBERTa (Dipongkor 2023, Full Pool) & 17.00 & 32.00 & 37.00 & 0.2768$^{*\uparrow}$ & 24.00 & 44.50 & 53.00 & 0.3801$^{\dagger\uparrow}$ \\
+DistilRoBERTa (Dipongkor 2023, Cand. Space) & 21.00 & 36.00 & 41.50 & 0.3044$^{*\uparrow}$ & 27.50 & 46.00 & 51.00 & 0.3873$^{\dagger\uparrow}$ \\
+WSM-Uniform ($W_j=1/6$) & 16.00 & 34.50 & 44.50 & 0.2754$^{\dagger\uparrow}$ & 22.00 & 48.50 & 55.50 & 0.3636$^{\dagger\uparrow}$ \\
+WSM-SPW & 16.00 & 37.50 & 45.00 & 0.2831$^{\dagger\uparrow}$ & 24.50 & 49.00 & 55.50 & 0.3788$^{\dagger\uparrow}$ \\
+\textbf{Hybrid SPW + LTR (Proposed)} & \textbf{27.50} & \textbf{43.00} & \textbf{48.50} & \textbf{0.3606} & \textbf{37.00} & \textbf{51.00} & \textbf{57.50} & \textbf{0.4607} \\
+Hybrid SPW + LTR + Recency (22-dim) & 34.50 & 48.50 & 51.50 & 0.4164 & 34.00 & 55.00 & 61.50 & 0.4513 \\
+\midrule
+Stage-2 Cond.\ (Hybrid SPW + LTR, $d^*\!\in C_i$) & 51.40 & 80.37 & 90.65 & 0.6740 & 58.27 & 80.31 & 90.55 & 0.7255 \\
+Stage-2 Cond.\ (+ Recency, $d^*\!\in C_i$) & 64.49 & 90.65 & 96.26 & 0.7783 & 53.54 & 86.61 & 96.85 & 0.7106 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}

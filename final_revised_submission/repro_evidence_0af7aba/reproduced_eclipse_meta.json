@@ -1,0 +1,46 @@
+{
+  "schema_version": 2,
+  "model_name": "distilroberta-base",
+  "revision": "fb53ab8802853c8e4fbdbcd0529f21fc6f459b2b",
+  "data_hash": "e6fddaaea959",
+  "train_bug_ids_hash": "20f55a1f3678e78ec382306f5941dd384e6802b2013dbf55ea905d86e2ad679f",
+  "n_train": 9362,
+  "num_classes": 167,
+  "class_ids_hash": "96665bb9f6f22ebdd06b03f3b0ed149b93505e164ee66da597567c110c23c356",
+  "epochs": 5,
+  "batch_size": 64,
+  "lr": 5e-05,
+  "seed": 42,
+  "max_length": 48,
+  "tokenizer_identity": {
+    "class_name": "RobertaTokenizerFast",
+    "model_name": "distilroberta-base",
+    "revision": "fb53ab8802853c8e4fbdbcd0529f21fc6f459b2b",
+    "name_or_path": "distilroberta-base",
+    "vocab_size": 50265,
+    "pad_token_id": 1
+  },
+  "torch_version": "2.13.0+cpu",
+  "transformers_version": "4.57.6",
+  "model_config": {
+    "model_type": "roberta",
+    "architectures": [
+      "RobertaForMaskedLM"
+    ],
+    "hidden_size": 768,
+    "num_hidden_layers": 6,
+    "num_attention_heads": 12,
+    "vocab_size": 50265,
+    "max_position_embeddings": 514,
+    "num_labels": 167
+  },
+  "trained_at_utc": "2026-12-24T02:34:47.095868+00:00",
+  "epoch_losses": [
+    3.5425,
+    2.3207,
+    2.0592,
+    1.9132,
+    1.8262
+  ],
+  "train_time_s": 3180.62
+}
