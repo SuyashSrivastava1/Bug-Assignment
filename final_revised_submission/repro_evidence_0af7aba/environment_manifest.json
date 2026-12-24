@@ -7,7 +7,6 @@
   "cpu": "Intel64 Family 6 Model 170 Stepping 4, GenuineIntel",
   "physical_cores": 12,
   "logical_cores": 14,
-  "ram_gb": 15.45,
   "torch": "2.13.0+cpu",
   "cuda_available": false,
   "transformers": "4.57.6",
@@ -20,5 +19,9 @@
   "xgboost": "2.1.4",
   "matplotlib": "3.10.9",
   "original_log_bytes": 1181002,
-  "original_log_sha256": "f385e90dcb347d3142d6187b93004fc84535b972ad7658988517800dd874b0d9"
+  "original_log_sha256": "f385e90dcb347d3142d6187b93004fc84535b972ad7658988517800dd874b0d9",
+  "ram_bytes": 16587612160,
+  "ram_gib_binary": 15.45,
+  "ram_gb_decimal": 16.59,
+  "ram_unit_note": "16,587,612,160 bytes = 15.45 GiB (binary, 1024^3) = 16.59 GB (decimal, 10^9)."
 }

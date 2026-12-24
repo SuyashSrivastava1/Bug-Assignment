@@ -2,201 +2,446 @@
   "canonical_json_sha256": "b9c6caac80751a857f272adbaf89a14e9e117a3c2cc6189a13704ae2072cc4f1",
   "reproduced_json_sha256": "0060b2abe769e043b406e0e404fd706a3330f84af22dcbef3f31b5958ce2adcd",
   "summary_counts": {
-    "deterministic_leaves_compared": 19173,
+    "total_comparisons_recorded": 20495,
+    "by_classification": {
+      "deterministic_exact_match": 19100,
+      "deterministic_numeric_diff": 53,
+      "environment_latency_diff": 1266,
+      "environment_latency_exact": 46,
+      "schema_key_addition": 8,
+      "schema_key_omission": 1,
+      "schema_or_key_order_diff": 20,
+      "timestamp_or_hardware_metadata": 1
+    },
+    "deterministic_data_leaves_compared": 19173,
     "deterministic_exact_matches": 19100,
     "deterministic_numeric_diffs": 53,
-    "schema_or_key_order_diffs": 29,
-    "timestamp_or_hardware_diffs": 0,
-    "environment_latency_leaves_compared": 1313,
-    "environment_latency_diffs": 1267
+    "deterministic_key_order_diffs": 20,
+    "structural_schema_comparisons": 9,
+    "schema_key_additions": 8,
+    "schema_key_omissions": 1,
+    "timestamp_or_hardware_metadata_diffs": 1,
+    "environment_latency_leaves_compared": 1312,
+    "environment_latency_exact_matches": 46,
+    "environment_latency_diffs": 1266,
+    "environment_and_timestamp_leaves_total": 1313,
+    "numeric_diff_accounting_by_section": {
+      "datasets.Eclipse IDE.single_split_conditional_stage2": 8,
+      "datasets.Eclipse IDE.single_split_significance": 37,
+      "datasets.Eclipse IDE.single_split_test": 8
+    },
+    "numeric_diff_accounting_total": 53,
+    "reconciliation_identities": {
+      "all_classifications_sum_to_total": true,
+      "leaves_plus_schema_plus_env_ts_equals_total": true,
+      "section_numeric_diffs_equal_total_numeric_diffs": true
+    },
+    "count_definitions": {
+      "deterministic_data_leaves_compared": "deterministic_exact_match (19100) + deterministic_numeric_diff (53) + schema_or_key_order_diff (20) = 19173",
+      "structural_schema_comparisons": "schema_key_addition (8) + schema_key_omission (1) = 9 non-leaf dictionary key differences",
+      "environment_and_timestamp_leaves_total": "timestamp_or_hardware_metadata (1: metadata.generated_at) + environment_latency_diff (1266) + environment_latency_exact (46) = 1313",
+      "total_comparisons_recorded": "19173 + 9 + 1313 = 20495 entries in all_comparisons"
+    }
   },
   "section_verification": {
     "Eclipse IDE": {
-      "single_split_test": {
-        "leaves_checked": 135,
-        "deterministic_numeric_diffs": 8,
-        "exact_except_latency_and_schema": false
+      "ablation_study": {
+        "entries_checked": 910,
+        "deterministic_numeric_diffs": 0,
+        "schema_or_key_order_diffs": 0,
+        "environment_latency_diffs": 0,
+        "numerically_exact": true
       },
       "adjacent_validation_split": {
-        "leaves_checked": 135,
+        "entries_checked": 135,
         "deterministic_numeric_diffs": 0,
-        "exact_except_latency_and_schema": true
+        "schema_or_key_order_diffs": 0,
+        "environment_latency_diffs": 3,
+        "numerically_exact": true
       },
-      "temporal_cv": {
-        "leaves_checked": 0,
+      "dataset_characteristics": {
+        "entries_checked": 240,
         "deterministic_numeric_diffs": 0,
-        "exact_except_latency_and_schema": true
-      },
-      "single_split_ablation": {
-        "leaves_checked": 0,
-        "deterministic_numeric_diffs": 0,
-        "exact_except_latency_and_schema": true
-      },
-      "temporal_cv_ablation": {
-        "leaves_checked": 0,
-        "deterministic_numeric_diffs": 0,
-        "exact_except_latency_and_schema": true
+        "schema_or_key_order_diffs": 0,
+        "environment_latency_diffs": 0,
+        "numerically_exact": true
       },
       "hyperparameter_sensitivity": {
-        "leaves_checked": 447,
+        "entries_checked": 447,
         "deterministic_numeric_diffs": 0,
-        "exact_except_latency_and_schema": true
-      },
-      "single_split_significance": {
-        "leaves_checked": 360,
-        "deterministic_numeric_diffs": 37,
-        "exact_except_latency_and_schema": false
-      },
-      "temporal_cv_significance": {
-        "leaves_checked": 0,
-        "deterministic_numeric_diffs": 0,
-        "exact_except_latency_and_schema": true
+        "schema_or_key_order_diffs": 0,
+        "environment_latency_diffs": 0,
+        "numerically_exact": true
       },
       "latency_benchmark": {
-        "leaves_checked": 318,
+        "entries_checked": 318,
         "deterministic_numeric_diffs": 0,
-        "exact_except_latency_and_schema": true
+        "schema_or_key_order_diffs": 0,
+        "environment_latency_diffs": 310,
+        "numerically_exact": true
+      },
+      "prototype_sensitivity": {
+        "entries_checked": 45,
+        "deterministic_numeric_diffs": 0,
+        "schema_or_key_order_diffs": 0,
+        "environment_latency_diffs": 0,
+        "numerically_exact": true
+      },
+      "single_split_conditional_stage2": {
+        "entries_checked": 120,
+        "deterministic_numeric_diffs": 8,
+        "schema_or_key_order_diffs": 0,
+        "environment_latency_diffs": 0,
+        "numerically_exact": false
+      },
+      "single_split_holm_family_keys": {
+        "entries_checked": 13,
+        "deterministic_numeric_diffs": 0,
+        "schema_or_key_order_diffs": 0,
+        "environment_latency_diffs": 0,
+        "numerically_exact": true
+      },
+      "single_split_significance": {
+        "entries_checked": 360,
+        "deterministic_numeric_diffs": 37,
+        "schema_or_key_order_diffs": 0,
+        "environment_latency_diffs": 0,
+        "numerically_exact": false
+      },
+      "single_split_significance_recency": {
+        "entries_checked": 66,
+        "deterministic_numeric_diffs": 0,
+        "schema_or_key_order_diffs": 0,
+        "environment_latency_diffs": 0,
+        "numerically_exact": true
+      },
+      "single_split_test": {
+        "entries_checked": 135,
+        "deterministic_numeric_diffs": 8,
+        "schema_or_key_order_diffs": 0,
+        "environment_latency_diffs": 3,
+        "numerically_exact": false
+      },
+      "stage1_recall_by_retriever": {
+        "entries_checked": 75,
+        "deterministic_numeric_diffs": 0,
+        "schema_or_key_order_diffs": 0,
+        "environment_latency_diffs": 0,
+        "numerically_exact": true
+      },
+      "temporal_cv_5fold": {
+        "entries_checked": 1351,
+        "deterministic_numeric_diffs": 0,
+        "schema_or_key_order_diffs": 0,
+        "environment_latency_diffs": 0,
+        "numerically_exact": true
+      },
+      "treeshap_analysis": {
+        "entries_checked": 195,
+        "deterministic_numeric_diffs": 0,
+        "schema_or_key_order_diffs": 0,
+        "environment_latency_diffs": 0,
+        "numerically_exact": true
       }
     },
     "Mozilla Firefox": {
-      "single_split_test": {
-        "leaves_checked": 135,
+      "ablation_study": {
+        "entries_checked": 910,
         "deterministic_numeric_diffs": 0,
-        "exact_except_latency_and_schema": true
+        "schema_or_key_order_diffs": 0,
+        "environment_latency_diffs": 0,
+        "numerically_exact": true
       },
       "adjacent_validation_split": {
-        "leaves_checked": 135,
+        "entries_checked": 135,
         "deterministic_numeric_diffs": 0,
-        "exact_except_latency_and_schema": true
+        "schema_or_key_order_diffs": 0,
+        "environment_latency_diffs": 3,
+        "numerically_exact": true
       },
-      "temporal_cv": {
-        "leaves_checked": 0,
+      "dataset_characteristics": {
+        "entries_checked": 900,
         "deterministic_numeric_diffs": 0,
-        "exact_except_latency_and_schema": true
-      },
-      "single_split_ablation": {
-        "leaves_checked": 0,
-        "deterministic_numeric_diffs": 0,
-        "exact_except_latency_and_schema": true
-      },
-      "temporal_cv_ablation": {
-        "leaves_checked": 0,
-        "deterministic_numeric_diffs": 0,
-        "exact_except_latency_and_schema": true
+        "schema_or_key_order_diffs": 0,
+        "environment_latency_diffs": 0,
+        "numerically_exact": true
       },
       "hyperparameter_sensitivity": {
-        "leaves_checked": 344,
+        "entries_checked": 344,
         "deterministic_numeric_diffs": 0,
-        "exact_except_latency_and_schema": true
-      },
-      "single_split_significance": {
-        "leaves_checked": 360,
-        "deterministic_numeric_diffs": 0,
-        "exact_except_latency_and_schema": true
-      },
-      "temporal_cv_significance": {
-        "leaves_checked": 0,
-        "deterministic_numeric_diffs": 0,
-        "exact_except_latency_and_schema": true
+        "schema_or_key_order_diffs": 4,
+        "environment_latency_diffs": 0,
+        "numerically_exact": true
       },
       "latency_benchmark": {
-        "leaves_checked": 318,
+        "entries_checked": 318,
         "deterministic_numeric_diffs": 0,
-        "exact_except_latency_and_schema": true
+        "schema_or_key_order_diffs": 0,
+        "environment_latency_diffs": 308,
+        "numerically_exact": true
+      },
+      "prototype_sensitivity": {
+        "entries_checked": 45,
+        "deterministic_numeric_diffs": 0,
+        "schema_or_key_order_diffs": 0,
+        "environment_latency_diffs": 0,
+        "numerically_exact": true
+      },
+      "single_split_conditional_stage2": {
+        "entries_checked": 120,
+        "deterministic_numeric_diffs": 0,
+        "schema_or_key_order_diffs": 0,
+        "environment_latency_diffs": 0,
+        "numerically_exact": true
+      },
+      "single_split_holm_family_keys": {
+        "entries_checked": 13,
+        "deterministic_numeric_diffs": 0,
+        "schema_or_key_order_diffs": 10,
+        "environment_latency_diffs": 0,
+        "numerically_exact": true
+      },
+      "single_split_significance": {
+        "entries_checked": 360,
+        "deterministic_numeric_diffs": 0,
+        "schema_or_key_order_diffs": 0,
+        "environment_latency_diffs": 0,
+        "numerically_exact": true
+      },
+      "single_split_significance_recency": {
+        "entries_checked": 66,
+        "deterministic_numeric_diffs": 0,
+        "schema_or_key_order_diffs": 0,
+        "environment_latency_diffs": 0,
+        "numerically_exact": true
+      },
+      "single_split_test": {
+        "entries_checked": 135,
+        "deterministic_numeric_diffs": 0,
+        "schema_or_key_order_diffs": 0,
+        "environment_latency_diffs": 3,
+        "numerically_exact": true
+      },
+      "stage1_recall_by_retriever": {
+        "entries_checked": 75,
+        "deterministic_numeric_diffs": 0,
+        "schema_or_key_order_diffs": 0,
+        "environment_latency_diffs": 0,
+        "numerically_exact": true
+      },
+      "temporal_cv_5fold": {
+        "entries_checked": 1351,
+        "deterministic_numeric_diffs": 0,
+        "schema_or_key_order_diffs": 0,
+        "environment_latency_diffs": 0,
+        "numerically_exact": true
+      },
+      "treeshap_analysis": {
+        "entries_checked": 195,
+        "deterministic_numeric_diffs": 0,
+        "schema_or_key_order_diffs": 0,
+        "environment_latency_diffs": 0,
+        "numerically_exact": true
       }
     },
     "Mozilla Core": {
-      "single_split_test": {
-        "leaves_checked": 135,
+      "ablation_study": {
+        "entries_checked": 910,
         "deterministic_numeric_diffs": 0,
-        "exact_except_latency_and_schema": true
+        "schema_or_key_order_diffs": 0,
+        "environment_latency_diffs": 0,
+        "numerically_exact": true
       },
       "adjacent_validation_split": {
-        "leaves_checked": 135,
+        "entries_checked": 135,
         "deterministic_numeric_diffs": 0,
-        "exact_except_latency_and_schema": true
+        "schema_or_key_order_diffs": 0,
+        "environment_latency_diffs": 3,
+        "numerically_exact": true
       },
-      "temporal_cv": {
-        "leaves_checked": 0,
+      "dataset_characteristics": {
+        "entries_checked": 2053,
         "deterministic_numeric_diffs": 0,
-        "exact_except_latency_and_schema": true
-      },
-      "single_split_ablation": {
-        "leaves_checked": 0,
-        "deterministic_numeric_diffs": 0,
-        "exact_except_latency_and_schema": true
-      },
-      "temporal_cv_ablation": {
-        "leaves_checked": 0,
-        "deterministic_numeric_diffs": 0,
-        "exact_except_latency_and_schema": true
+        "schema_or_key_order_diffs": 0,
+        "environment_latency_diffs": 0,
+        "numerically_exact": true
       },
       "hyperparameter_sensitivity": {
-        "leaves_checked": 447,
+        "entries_checked": 447,
         "deterministic_numeric_diffs": 0,
-        "exact_except_latency_and_schema": true
-      },
-      "single_split_significance": {
-        "leaves_checked": 360,
-        "deterministic_numeric_diffs": 0,
-        "exact_except_latency_and_schema": true
-      },
-      "temporal_cv_significance": {
-        "leaves_checked": 0,
-        "deterministic_numeric_diffs": 0,
-        "exact_except_latency_and_schema": true
+        "schema_or_key_order_diffs": 0,
+        "environment_latency_diffs": 0,
+        "numerically_exact": true
       },
       "latency_benchmark": {
-        "leaves_checked": 318,
+        "entries_checked": 318,
         "deterministic_numeric_diffs": 0,
-        "exact_except_latency_and_schema": true
+        "schema_or_key_order_diffs": 0,
+        "environment_latency_diffs": 312,
+        "numerically_exact": true
+      },
+      "prototype_sensitivity": {
+        "entries_checked": 45,
+        "deterministic_numeric_diffs": 0,
+        "schema_or_key_order_diffs": 0,
+        "environment_latency_diffs": 0,
+        "numerically_exact": true
+      },
+      "single_split_conditional_stage2": {
+        "entries_checked": 120,
+        "deterministic_numeric_diffs": 0,
+        "schema_or_key_order_diffs": 0,
+        "environment_latency_diffs": 0,
+        "numerically_exact": true
+      },
+      "single_split_holm_family_keys": {
+        "entries_checked": 13,
+        "deterministic_numeric_diffs": 0,
+        "schema_or_key_order_diffs": 0,
+        "environment_latency_diffs": 0,
+        "numerically_exact": true
+      },
+      "single_split_significance": {
+        "entries_checked": 360,
+        "deterministic_numeric_diffs": 0,
+        "schema_or_key_order_diffs": 0,
+        "environment_latency_diffs": 0,
+        "numerically_exact": true
+      },
+      "single_split_significance_recency": {
+        "entries_checked": 66,
+        "deterministic_numeric_diffs": 0,
+        "schema_or_key_order_diffs": 0,
+        "environment_latency_diffs": 0,
+        "numerically_exact": true
+      },
+      "single_split_test": {
+        "entries_checked": 135,
+        "deterministic_numeric_diffs": 0,
+        "schema_or_key_order_diffs": 0,
+        "environment_latency_diffs": 3,
+        "numerically_exact": true
+      },
+      "stage1_recall_by_retriever": {
+        "entries_checked": 75,
+        "deterministic_numeric_diffs": 0,
+        "schema_or_key_order_diffs": 0,
+        "environment_latency_diffs": 0,
+        "numerically_exact": true
+      },
+      "temporal_cv_5fold": {
+        "entries_checked": 1351,
+        "deterministic_numeric_diffs": 0,
+        "schema_or_key_order_diffs": 0,
+        "environment_latency_diffs": 0,
+        "numerically_exact": true
+      },
+      "treeshap_analysis": {
+        "entries_checked": 195,
+        "deterministic_numeric_diffs": 0,
+        "schema_or_key_order_diffs": 0,
+        "environment_latency_diffs": 0,
+        "numerically_exact": true
       }
     },
     "Thunderbird": {
-      "single_split_test": {
-        "leaves_checked": 135,
+      "ablation_study": {
+        "entries_checked": 910,
         "deterministic_numeric_diffs": 0,
-        "exact_except_latency_and_schema": true
+        "schema_or_key_order_diffs": 0,
+        "environment_latency_diffs": 0,
+        "numerically_exact": true
       },
       "adjacent_validation_split": {
-        "leaves_checked": 135,
+        "entries_checked": 135,
         "deterministic_numeric_diffs": 0,
-        "exact_except_latency_and_schema": true
+        "schema_or_key_order_diffs": 0,
+        "environment_latency_diffs": 3,
+        "numerically_exact": true
       },
-      "temporal_cv": {
-        "leaves_checked": 0,
+      "dataset_characteristics": {
+        "entries_checked": 392,
         "deterministic_numeric_diffs": 0,
-        "exact_except_latency_and_schema": true
-      },
-      "single_split_ablation": {
-        "leaves_checked": 0,
-        "deterministic_numeric_diffs": 0,
-        "exact_except_latency_and_schema": true
-      },
-      "temporal_cv_ablation": {
-        "leaves_checked": 0,
-        "deterministic_numeric_diffs": 0,
-        "exact_except_latency_and_schema": true
+        "schema_or_key_order_diffs": 0,
+        "environment_latency_diffs": 0,
+        "numerically_exact": true
       },
       "hyperparameter_sensitivity": {
-        "leaves_checked": 344,
+        "entries_checked": 344,
         "deterministic_numeric_diffs": 0,
-        "exact_except_latency_and_schema": true
-      },
-      "single_split_significance": {
-        "leaves_checked": 360,
-        "deterministic_numeric_diffs": 0,
-        "exact_except_latency_and_schema": true
-      },
-      "temporal_cv_significance": {
-        "leaves_checked": 0,
-        "deterministic_numeric_diffs": 0,
-        "exact_except_latency_and_schema": true
+        "schema_or_key_order_diffs": 4,
+        "environment_latency_diffs": 0,
+        "numerically_exact": true
       },
       "latency_benchmark": {
-        "leaves_checked": 318,
+        "entries_checked": 318,
         "deterministic_numeric_diffs": 0,
-        "exact_except_latency_and_schema": true
+        "schema_or_key_order_diffs": 0,
+        "environment_latency_diffs": 312,
+        "numerically_exact": true
+      },
+      "prototype_sensitivity": {
+        "entries_checked": 45,
+        "deterministic_numeric_diffs": 0,
+        "schema_or_key_order_diffs": 0,
+        "environment_latency_diffs": 0,
+        "numerically_exact": true
+      },
+      "single_split_conditional_stage2": {
+        "entries_checked": 120,
+        "deterministic_numeric_diffs": 0,
+        "schema_or_key_order_diffs": 0,
+        "environment_latency_diffs": 0,
+        "numerically_exact": true
+      },
+      "single_split_holm_family_keys": {
+        "entries_checked": 13,
+        "deterministic_numeric_diffs": 0,
+        "schema_or_key_order_diffs": 10,
+        "environment_latency_diffs": 0,
+        "numerically_exact": true
+      },
+      "single_split_significance": {
+        "entries_checked": 360,
+        "deterministic_numeric_diffs": 0,
+        "schema_or_key_order_diffs": 0,
+        "environment_latency_diffs": 0,
+        "numerically_exact": true
+      },
+      "single_split_significance_recency": {
+        "entries_checked": 66,
+        "deterministic_numeric_diffs": 0,
+        "schema_or_key_order_diffs": 0,
+        "environment_latency_diffs": 0,
+        "numerically_exact": true
+      },
+      "single_split_test": {
+        "entries_checked": 135,
+        "deterministic_numeric_diffs": 0,
+        "schema_or_key_order_diffs": 0,
+        "environment_latency_diffs": 3,
+        "numerically_exact": true
+      },
+      "stage1_recall_by_retriever": {
+        "entries_checked": 75,
+        "deterministic_numeric_diffs": 0,
+        "schema_or_key_order_diffs": 0,
+        "environment_latency_diffs": 0,
+        "numerically_exact": true
+      },
+      "temporal_cv_5fold": {
+        "entries_checked": 1601,
+        "deterministic_numeric_diffs": 0,
+        "schema_or_key_order_diffs": 0,
+        "environment_latency_diffs": 0,
+        "numerically_exact": true
+      },
+      "treeshap_analysis": {
+        "entries_checked": 195,
+        "deterministic_numeric_diffs": 0,
+        "schema_or_key_order_diffs": 0,
+        "environment_latency_diffs": 0,
+        "numerically_exact": true
       }
     }
   },

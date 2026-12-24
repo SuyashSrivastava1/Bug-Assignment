@@ -2,9 +2,9 @@
 
 **Reproduction Date:** 2026-12-24  
 **Repository:** `https://github.com/SuyashSrivastava1/Bug-Assignment`  
-**Exact Code Commit SHA:** `0af7aba3799f941e184b0df208ef0c053a495128`  
+**Reproduction Code Commit SHA:** `0af7aba3799f941e184b0df208ef0c053a495128`  
 **Final Reproducibility Classification:** **Substantially reproduced with documented numerical differences**  
-**Machine-Readable Evidence Bundle:** `final_revised_submission/repro_evidence_0af7aba/` (with SHA-256 manifest `SHA256SUMS.txt`)  
+**Machine-Readable Evidence Bundle:** `final_revised_submission/repro_evidence_0af7aba/` (SHA-256 manifest: `SHA256SUMS.txt`)  
 **Proposed Eclipse Table Updates (Review Only):** `final_revised_submission/proposed_eclipse_updates/`
 
 ---
@@ -17,10 +17,10 @@ Executed locally on Windows from a fresh public clone (`%TEMP%\bug_assignment_fu
 
 | Property | Recorded Value (`environment_manifest.json`) |
 | :--- | :--- |
-| **Git Commit SHA** | `0af7aba3799f941e184b0df208ef0c053a495128` |
+| **Reproduction Code Commit SHA** | `0af7aba3799f941e184b0df208ef0c053a495128` |
 | **OS** | `Windows-11-10.0.26300-SP0` |
 | **CPU** | `Intel64 Family 6 Model 170 Stepping 4, GenuineIntel` (`12` physical / `14` logical cores) |
-| **RAM** | `15.45 GB` |
+| **RAM** | **`15.45 GiB` (`16.59 GB` decimal; `16,587,612,160` bytes)** |
 | **Python** | `3.13.7` |
 | **PyTorch** | `2.13.0+cpu` (`cuda_available: false`) |
 | **Transformers / SentenceTransformers / HF Hub** | `4.57.6` / `2.7.0` / `0.36.2` |
@@ -55,23 +55,36 @@ Full chronological UTC boundaries and SHA-256 `train_bug_ids_hash` / `class_ids_
   ```powershell
   python -u scripts/run_all_experiments.py --output-json results/reproduced_canonical_results.json
   ```
-- **Published Evidence Files (`final_revised_submission/repro_evidence_0af7aba/`, verified in `SHA256SUMS.txt`):**
+- **Published Evidence Files (`final_revised_submission/repro_evidence_0af7aba/`, all 8 files verified in `SHA256SUMS.txt`):**
   - `full_repro_0af7aba.log.gz` (compressed original 1,181,002-byte execution log; uncompressed SHA-256 recorded in `environment_manifest.json`)
   - `reproduced_canonical_results.json` (833,788 bytes)
-  - `json_comparison_report.json` (complete 19,173-leaf machine-readable comparison)
-  - `pdf_latex_parity.json` (binary + SHA-256 parity for all 5 PDFs and 11 LaTeX tables)
+  - `json_comparison_report.json` (programmatically reconciled 20,495-entry comparison)
+  - `pdf_latex_parity.json` (auditable binary, SHA-256, `/CreationDate`-stripped, extracted-text, page-count, and vector-geometry parity)
   - `dataset_fingerprint_manifest.json` & `environment_manifest.json`
   - `historical_eclipse_meta.json` & `reproduced_eclipse_meta.json`
 
 ---
 
-## 4. Execution Status, Runtime & Machine-Readable JSON Comparison
+## 4. Programmatically Reconciled JSON Comparison (`json_comparison_report.json`)
 
 - **Runtime:** `31,505.18 s` (`524.7 min` / `8 h 45 m 05 s`, `2026-12-24T01:39:29Z` → `10:24:34Z`), **`EXIT_CODE=0`**, **`160/160` built-in consistency checks PASSED** (`40/40` per dataset).
-- **Verified JSON Leaf Counts (`json_comparison_report.json`):**
-  - **Deterministic leaves compared:** **`19,173`** (`19,100` exact matches, **`53` deterministic numeric diffs**, `20` deterministic key-order entries in `single_split_holm_family_keys` + `9` schema additions = `29` schema/key-order entries).
-  - **Environment/latency leaves compared:** **`1,313`** (`1,267` expected CPU timing differences).
-  - **Non-Eclipse datasets (Mozilla Firefox, Mozilla Core, Thunderbird):** **`0` deterministic numeric differences** across all single-split models, adjacent validation split, 5-fold CV (including Thunderbird DistilRoBERTa CV), 9-variant ablations, TreeSHAP, sensitivity sweeps, and significance tests.
+- **Exact Classification Reconciliation Across All `20,495` Entries in `all_comparisons`:**
+
+| Comparison Category | Classification Label | Count | Notes |
+| :--- | :--- | :---: | :--- |
+| **Deterministic Data Leaves (`19,173`)** | `deterministic_exact_match` | `19,100` | Bit-for-bit identical leaves |
+| | `deterministic_numeric_diff` | `53` | Exclusively Eclipse DistilRoBERTa (`8 + 8 + 37 = 53`; see Section 5) |
+| | `schema_or_key_order_diff` | `20` | List ordering in `single_split_holm_family_keys` (Firefox `10`, Thunderbird `10`) |
+| **Structural Schema Comparisons (`9`)** | `schema_key_addition` | `8` | 4 validation-sweep keys added on Firefox + 4 on Thunderbird |
+| | `schema_key_omission` | `1` | `metadata.dataset_provenance` (audit-only metadata absent in fresh output) |
+| **Environment & Timestamp Leaves (`1,313`)** | `timestamp_or_hardware_metadata` | `1` | `metadata.generated_at` |
+| | `environment_latency_diff` | `1,266` | Expected CPU wall-clock timing differences |
+| | `environment_latency_exact` | `46` | Timing leaves matching exactly |
+| **Total (`19,173 + 9 + 1,313`)** | **All `all_comparisons` entries** | **`20,495`** | Self-consistency assertions verified |
+
+- **Non-Eclipse datasets (Mozilla Firefox, Mozilla Core, Thunderbird):** **`0` deterministic numeric differences** across every section (`single_split_test`, `single_split_conditional_stage2`, `adjacent_validation_split`, `temporal_cv`, `temporal_cv_conditional_stage2`, `single_split_ablation`, `temporal_cv_ablation`, `hyperparameter_sensitivity`, `single_split_significance`, `temporal_cv_significance`, `stage1_retrieval`, `tree_shap`, `prototype_sensitivity`).
+
+### Key Single-Split Model Comparison (`N=200`)
 
 | Dataset | Model (Single-Split Test, `N=200`) | Published (Top-1 / Top-3 / Top-5 / MRR) | Reproduced (Top-1 / Top-3 / Top-5 / MRR) | Exact Match? |
 | :--- | :--- | :---: | :---: | :---: |
@@ -86,19 +99,37 @@ Full chronological UTC boundaries and SHA-256 `train_bug_ids_hash` / `class_ids_
 
 ---
 
-## 5. Confirmed Root Cause of Eclipse DistilRoBERTa Difference & Proposed Updates
+## 5. Complete Accounting of All 53 Deterministic Numeric Differences (Eclipse IDE DistilRoBERTa)
 
-- **Confirmed via Historical Checkpoint Metadata (`historical_eclipse_meta.json` vs. `reproduced_eclipse_meta.json`):**
-  - The original workspace's `models/transformer_clf_eclipse/meta.json` was trained at **`batch_size=32`** (`max_length=64` from `run_baselines.py`; `epoch_losses = [3.2559, 2.1669, 1.9255, 1.7692, 1.6637]`) and had been reused by the former `data_hash`-only shortcut in `run_all_experiments.py`.
-  - In the fresh `0af7aba` clone (with the bypass removed), `run_all_experiments.py` trained Eclipse DistilRoBERTa from scratch at **`batch_size=64, max_length=48`** (`epoch_losses = [3.5425, 2.3207, 2.0592, 1.9132, 1.8262]`). On Mozilla Firefox, both runs used `batch_size=64, max_length=48` and produced identical epoch losses (`[5.6877, 4.6315, 4.3885]`) and identical test metrics.
-- **Holm-Adjusted MRR $p$-value Shift (`0.0036` → `0.0114`):** In the 13-comparison Holm-Bonferroni family, `DistilRoBERTa (Cand. Space)` MRR raw $p$ shifted from `0.0006` to `0.0019` (step-down rank 8, multiplier `6`), giving `p_holm = 0.0114` (`*`, $<0.05$) instead of `0.0036` (`\dagger`, $<0.01$). Qualitative conclusions are unchanged.
-- **Proposed Tables (Separate Review Folder — Official Artifacts Untouched):** Replacement `tab_baselines.tex`, `tab_single_split_significance.tex`, unified diffs, and full analysis are staged in `final_revised_submission/proposed_eclipse_updates/`.
+All `53` deterministic numeric differences in `json_comparison_report.json` reside in three sections of `datasets.Eclipse IDE` (zero numeric differences anywhere else):
+1. **`datasets.Eclipse IDE.single_split_test` (`8` differences):** Top-1, Top-3, Top-5, and MRR for `DistilRoBERTa (Cand Space)` and `DistilRoBERTa (Full Pool)` (shown in the table above).
+2. **`datasets.Eclipse IDE.single_split_conditional_stage2` (`8` differences):** Stage-2 conditional ranking metrics restricted to the `98` Eclipse test queries whose true resolver is captured in the Stage-1 candidate pool (`R@20 = 49.00%`):
+
+| Eclipse Conditional Stage-2 Metric (`d* in C_i`) | Published | Reproduced | Abs Diff |
+| :--- | :---: | :---: | :---: |
+| `DistilRoBERTa (Cand Space).cond_top1` (%) | `35.71` | `36.73` | `+1.02` |
+| `DistilRoBERTa (Cand Space).cond_top1_miss_rate` (%) | `64.29` | `63.27` | `-1.02` |
+| `DistilRoBERTa (Cand Space).cond_top3` (%) | `66.33` | `70.41` | `+4.08` |
+| `DistilRoBERTa (Cand Space).cond_top5` (%) | `88.78` | `87.76` | `-1.02` |
+| `DistilRoBERTa (Cand Space).cond_mrr` | `0.5519` | `0.5680` | `+0.0161` |
+| `DistilRoBERTa (Full Pool).cond_top3` (%) | `48.98` | `53.06` | `+4.08` |
+| `DistilRoBERTa (Full Pool).cond_top5` (%) | `59.18` | `58.16` | `-1.02` |
+| `DistilRoBERTa (Full Pool).cond_mrr` | `0.4468` | `0.4554` | `+0.0086` |
+
+*(Note: `DistilRoBERTa (Full Pool)` `cond_top1` and `cond_top1_miss_rate` remained exact at `28.57%` / `71.43%`, and all non-DistilRoBERTa conditional Stage-2 metrics—including `Hybrid SPW + LTR` in Table 17—are 100% identical.)*
+
+3. **`datasets.Eclipse IDE.single_split_significance` (`37` differences):** Paired bootstrap and McNemar statistics for Eclipse DistilRoBERTa (Cand. Space & Full Pool) plus 3 cascading Holm-Bonferroni step-down Top-1 `p_holm` updates (`TF-IDF`, `kNN`, `Alkhazi [TF-IDF]`). Notably, Candidate-Space MRR `p_holm` shifts from `0.0036` (`\dagger`, $<0.01$) to `0.0114` (`*`, $<0.05$) at step-down rank 8 (`0.0019 * 6`). Every individual path and value is recorded in `final_revised_submission/repro_evidence_0af7aba/json_comparison_report.json`.
+
+- **Confirmed Root Cause (`historical_eclipse_meta.json` vs. `reproduced_eclipse_meta.json`):** The original workspace's `models/transformer_clf_eclipse/meta.json` was trained at **`batch_size=32`** (`max_length=64` from `run_baselines.py`; `epoch_losses = [3.2559, 2.1669, 1.9255, 1.7692, 1.6637]`) and had been silently reused via the former `data_hash`-only shortcut in `run_all_experiments.py`. In the fresh `0af7aba` clone, Eclipse DistilRoBERTa was trained cleanly from scratch at `run_all_experiments.py`'s **`batch_size=64, max_length=48`** (`epoch_losses = [3.5425, 2.3207, 2.0592, 1.9132, 1.8262]`). On Mozilla Firefox, both runs used `batch_size=64, max_length=48` and produced identical epoch losses (`[5.6877, 4.6315, 4.3885]`) and identical test metrics.
+- **Proposed Tables (Review Only — Official Artifacts Untouched):** Replacement `tab_baselines.tex`, `tab_single_split_significance.tex`, unified diffs, and full analysis are staged in `final_revised_submission/proposed_eclipse_updates/`.
 
 ---
 
-## 6. True Binary & SHA-256 PDF / LaTeX Parity (`pdf_latex_parity.json`)
+## 6. Auditable PDF & LaTeX Artifact Parity (`pdf_latex_parity.json`)
 
-- **PDF Figures (`figures/*.pdf`, 5 files):** All 5 regenerated PDFs match tracked file sizes (`19,897 B`, `61,795 B`, `24,415 B`, `27,133 B`, `30,578 B`) and have **100% identical extracted text and vector geometry counts** (`pdfplumber`: `[154]`, `[216]`, `[46]`, `[36]`, `[249]`), **but raw binary and SHA-256 comparisons are NOT identical (`binary_eq=False`, `sha256_eq=False`)** because Matplotlib embeds `/CreationDate` timestamps in PDF headers.
+- **PDF Figures (`figures/*.pdf`, 5 files):**
+  - **Raw Binary & SHA-256:** `binary_exact_match=False` and `sha256_exact_match=False` for all 5 PDFs (file size equality is **not** treated as binary equality).
+  - **Auditable Content & Metadata Verification (recorded per-file in `pdf_latex_parity.json`):** Across all 5 PDFs, `differing_pdf_metadata_keys` is exclusively `["CreationDate"]`, `binary_exact_match_after_stripping_creation_date` is **`True`** (all non-`/CreationDate` bytes are identical), `page_count_match` is **`True`** (`1` page each), `extracted_text_exact_match` is **`True`** (identical text SHA-256), and `vector_geometry_exact_match` is **`True`** (exact `rects`, `lines`, `curves` totals: `154`, `216`, `46`, `36`, `249`).
 - **LaTeX Tables (`tables/*.tex`, 11 files):**
   - **8/11 exact SHA-256 & line-for-line match (`diff_lines=0`):** `tab_ablation.tex`, `tab_conditional_stage2.tex`, `tab_cv_significance.tex`, `tab_main_results.tex`, `tab_sensitivity.tex`, `tab_shap.tex`, `tab_temporal_cv.tex`, `tab_temporal_cv_top35.tex`.
   - **3/11 expected diffs:** `tab_latency.tex` (`38` lines, CPU timing variance), `tab_baselines.tex` (`4` lines, Eclipse DistilRoBERTa), `tab_single_split_significance.tex` (`10` lines, Eclipse DistilRoBERTa + Holm step-down).
@@ -107,7 +138,8 @@ Full chronological UTC boundaries and SHA-256 `train_bug_ids_hash` / `class_ids_
 
 ## 7. Final Verification Suite (Reported Separately)
 
-- `python test_model.py --unit-only`: **`149` Passed / `0` Failed / `1` Skipped** (`Total=150`, `EXIT=0`)
-- `python test_model.py --quick`: **`162` Passed / `0` Failed / `0` Skipped** (`Total=162`, `EXIT=0`)
-- `python scripts/verify_consistency.py --public-clone-only`: **`332` Passed / `0` Failed / `3` Skipped** (`Total=335`, `EXIT=0`)
+- **Local Windows (`Python 3.13.7`):**
+  - `python test_model.py --unit-only`: **`149` Passed / `0` Failed / `1` Skipped** (`Total=150`, `EXIT=0`)
+  - `python test_model.py --quick`: **`162` Passed / `0` Failed / `0` Skipped** (`Total=162`, `EXIT=0`)
+  - `python scripts/verify_consistency.py --public-clone-only`: **`332` Passed / `0` Failed / `3` Skipped** (`Total=335`, `EXIT=0`)
 - **Scientific Artifact Integrity:** Zero modifications to `results/canonical_results.json`, `tables/*.tex`, `figures/*.pdf`, `final_revised_submission/Main_Manuscript.pdf`, or `final_revised_submission/Highlighted_Manuscript.pdf`.

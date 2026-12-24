@@ -4,46 +4,216 @@
       "file": "figures/dataset_characteristics.pdf",
       "tracked_bytes": 19897,
       "reproduced_bytes": 19897,
+      "byte_size_match": true,
       "tracked_sha256": "7ea29f7e6a189e6d5b889411d547d61e5b26ff751a32f6c2a87f2e0779eda239",
       "reproduced_sha256": "ab2cd44c7a809d16d6268e60b667cb328fd3364385d2c575716c3f83e6bf66cb",
       "binary_exact_match": false,
-      "sha256_exact_match": false
+      "sha256_exact_match": false,
+      "binary_exact_match_after_stripping_creation_date": true,
+      "tracked_page_count": 1,
+      "reproduced_page_count": 1,
+      "page_count_match": true,
+      "tracked_extracted_text_sha256": "0f7b0155abfbead4b968a54027d728d444d5b0ac2b283877259195086c5dc331",
+      "reproduced_extracted_text_sha256": "0f7b0155abfbead4b968a54027d728d444d5b0ac2b283877259195086c5dc331",
+      "extracted_text_exact_match": true,
+      "tracked_vector_geometry": {
+        "rects": 39,
+        "lines": 112,
+        "curves": 3,
+        "total": 154
+      },
+      "reproduced_vector_geometry": {
+        "rects": 39,
+        "lines": 112,
+        "curves": 3,
+        "total": 154
+      },
+      "vector_geometry_exact_match": true,
+      "tracked_pdf_metadata": {
+        "Creator": "Matplotlib v3.10.9, https://matplotlib.org",
+        "Producer": "Matplotlib pdf backend v3.10.9",
+        "CreationDate": "D:20261223225613+05'1800'"
+      },
+      "reproduced_pdf_metadata": {
+        "Creator": "Matplotlib v3.10.9, https://matplotlib.org",
+        "Producer": "Matplotlib pdf backend v3.10.9",
+        "CreationDate": "D:20261224155546+05'1800'"
+      },
+      "differing_pdf_metadata_keys": [
+        "CreationDate"
+      ]
     },
     {
       "file": "figures/dev_long_tail.pdf",
       "tracked_bytes": 61795,
       "reproduced_bytes": 61795,
+      "byte_size_match": true,
       "tracked_sha256": "64d84718cc6680afb0e9bcf8dfb2e3602e508f4f9d0128935c69576609084166",
       "reproduced_sha256": "1974e4cd0d7363977abf450c199a41eeb34f86557dff06ea35535bf39179f349",
       "binary_exact_match": false,
-      "sha256_exact_match": false
+      "sha256_exact_match": false,
+      "binary_exact_match_after_stripping_creation_date": true,
+      "tracked_page_count": 1,
+      "reproduced_page_count": 1,
+      "page_count_match": true,
+      "tracked_extracted_text_sha256": "78e8e8c74adde99097173f9bbe7f87a707d79e6bda5f8d0a8e8d080d27abb177",
+      "reproduced_extracted_text_sha256": "78e8e8c74adde99097173f9bbe7f87a707d79e6bda5f8d0a8e8d080d27abb177",
+      "extracted_text_exact_match": true,
+      "tracked_vector_geometry": {
+        "rects": 5,
+        "lines": 199,
+        "curves": 12,
+        "total": 216
+      },
+      "reproduced_vector_geometry": {
+        "rects": 5,
+        "lines": 199,
+        "curves": 12,
+        "total": 216
+      },
+      "vector_geometry_exact_match": true,
+      "tracked_pdf_metadata": {
+        "Creator": "Matplotlib v3.10.9, https://matplotlib.org",
+        "Producer": "Matplotlib pdf backend v3.10.9",
+        "CreationDate": "D:20261223225613+05'1800'"
+      },
+      "reproduced_pdf_metadata": {
+        "Creator": "Matplotlib v3.10.9, https://matplotlib.org",
+        "Producer": "Matplotlib pdf backend v3.10.9",
+        "CreationDate": "D:20261224155547+05'1800'"
+      },
+      "differing_pdf_metadata_keys": [
+        "CreationDate"
+      ]
     },
     {
       "file": "figures/perf_grouped_bar.pdf",
       "tracked_bytes": 24415,
       "reproduced_bytes": 24415,
+      "byte_size_match": true,
       "tracked_sha256": "b8204038a1d49af0a2ee38078d5ab2ab41acc74fdef09722b76c9d023543b949",
       "reproduced_sha256": "8a2d78743612854e0f7d89db9e82c64fcc197aa0085d93a577b8946ef196af49",
       "binary_exact_match": false,
-      "sha256_exact_match": false
+      "sha256_exact_match": false,
+      "binary_exact_match_after_stripping_creation_date": true,
+      "tracked_page_count": 1,
+      "reproduced_page_count": 1,
+      "page_count_match": true,
+      "tracked_extracted_text_sha256": "3ab5bccdcfa24fa5b35f5eac73c16ab6a23483ab5f89a541d128d232936078b2",
+      "reproduced_extracted_text_sha256": "3ab5bccdcfa24fa5b35f5eac73c16ab6a23483ab5f89a541d128d232936078b2",
+      "extracted_text_exact_match": true,
+      "tracked_vector_geometry": {
+        "rects": 17,
+        "lines": 28,
+        "curves": 1,
+        "total": 46
+      },
+      "reproduced_vector_geometry": {
+        "rects": 17,
+        "lines": 28,
+        "curves": 1,
+        "total": 46
+      },
+      "vector_geometry_exact_match": true,
+      "tracked_pdf_metadata": {
+        "Creator": "Matplotlib v3.10.9, https://matplotlib.org",
+        "Producer": "Matplotlib pdf backend v3.10.9",
+        "CreationDate": "D:20261223225612+05'1800'"
+      },
+      "reproduced_pdf_metadata": {
+        "Creator": "Matplotlib v3.10.9, https://matplotlib.org",
+        "Producer": "Matplotlib pdf backend v3.10.9",
+        "CreationDate": "D:20261224155546+05'1800'"
+      },
+      "differing_pdf_metadata_keys": [
+        "CreationDate"
+      ]
     },
     {
       "file": "figures/proto_similarity_heatmap.pdf",
       "tracked_bytes": 27133,
       "reproduced_bytes": 27133,
+      "byte_size_match": true,
       "tracked_sha256": "a62134bf24478c654c8c5af817347a62b7afd2922d3357bd0e48b254d4dd4c82",
       "reproduced_sha256": "216e8b46f1c09da57f704d169f5bbfecc74eeab3536482f54b206ad994fbd150",
       "binary_exact_match": false,
-      "sha256_exact_match": false
+      "sha256_exact_match": false,
+      "binary_exact_match_after_stripping_creation_date": true,
+      "tracked_page_count": 1,
+      "reproduced_page_count": 1,
+      "page_count_match": true,
+      "tracked_extracted_text_sha256": "9684686493b7102149ceaca3e46726066c59a967523b3888d41458353f82a4e8",
+      "reproduced_extracted_text_sha256": "9684686493b7102149ceaca3e46726066c59a967523b3888d41458353f82a4e8",
+      "extracted_text_exact_match": true,
+      "tracked_vector_geometry": {
+        "rects": 3,
+        "lines": 32,
+        "curves": 1,
+        "total": 36
+      },
+      "reproduced_vector_geometry": {
+        "rects": 3,
+        "lines": 32,
+        "curves": 1,
+        "total": 36
+      },
+      "vector_geometry_exact_match": true,
+      "tracked_pdf_metadata": {
+        "Creator": "Matplotlib v3.10.9, https://matplotlib.org",
+        "Producer": "Matplotlib pdf backend v3.10.9",
+        "CreationDate": "D:20261223225614+05'1800'"
+      },
+      "reproduced_pdf_metadata": {
+        "Creator": "Matplotlib v3.10.9, https://matplotlib.org",
+        "Producer": "Matplotlib pdf backend v3.10.9",
+        "CreationDate": "D:20261224155548+05'1800'"
+      },
+      "differing_pdf_metadata_keys": [
+        "CreationDate"
+      ]
     },
     {
       "file": "figures/stage1_recall_curve.pdf",
       "tracked_bytes": 30578,
       "reproduced_bytes": 30578,
+      "byte_size_match": true,
       "tracked_sha256": "e3ce6934fa4f56079421524cb54871915fe0fd5672f8557f416fe6ce638912cc",
       "reproduced_sha256": "4350b8ed780c8077424a319d41be20046888067e947e05a293fca7510f3a352e",
       "binary_exact_match": false,
-      "sha256_exact_match": false
+      "sha256_exact_match": false,
+      "binary_exact_match_after_stripping_creation_date": true,
+      "tracked_page_count": 1,
+      "reproduced_page_count": 1,
+      "page_count_match": true,
+      "tracked_extracted_text_sha256": "86ff2b657e6c4f7c65c6b615042720fb9ae1cc7b6b9ac222dc0a4032bbb761a3",
+      "reproduced_extracted_text_sha256": "86ff2b657e6c4f7c65c6b615042720fb9ae1cc7b6b9ac222dc0a4032bbb761a3",
+      "extracted_text_exact_match": true,
+      "tracked_vector_geometry": {
+        "rects": 33,
+        "lines": 128,
+        "curves": 88,
+        "total": 249
+      },
+      "reproduced_vector_geometry": {
+        "rects": 33,
+        "lines": 128,
+        "curves": 88,
+        "total": 249
+      },
+      "vector_geometry_exact_match": true,
+      "tracked_pdf_metadata": {
+        "Creator": "Matplotlib v3.10.9, https://matplotlib.org",
+        "Producer": "Matplotlib pdf backend v3.10.9",
+        "CreationDate": "D:20261223225614+05'1800'"
+      },
+      "reproduced_pdf_metadata": {
+        "Creator": "Matplotlib v3.10.9, https://matplotlib.org",
+        "Producer": "Matplotlib pdf backend v3.10.9",
+        "CreationDate": "D:20261224155547+05'1800'"
+      },
+      "differing_pdf_metadata_keys": [
+        "CreationDate"
+      ]
     }
   ],
   "tables_tex": [
@@ -124,5 +294,6 @@
       "exact_match": true,
       "diff_line_count": 0
     }
-  ]
+  ],
+  "pdf_parity_note": "Matching file sizes are NOT evidence of binary equality. Raw PDF SHA-256 hashes differ because Matplotlib embeds per-run /CreationDate metadata headers; extracted text SHA-256, page counts, vector geometry counts, and CreationDate-stripped binary hashes are recorded directly from the tracked and reproduced PDF files."
 }
