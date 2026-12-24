@@ -99,29 +99,62 @@ def verify_json_comparison() -> None:
     print("[PASS] json_comparison_report.json reconciled (20,495 entries; 8 + 8 + 37 = 53 numeric diffs)")
 
 
-def verify_pdf_parity() -> None:
-    parity_path = EVIDENCE_DIR / "pdf_latex_parity.json"
-    par = json.loads(parity_path.read_text(encoding="utf-8"))
+def verify_pdf_parity(
+    parity_path: Path | None = None,
+    root: Path | None = None,
+) -> None:
+    parity_file = parity_path if parity_path is not None else (EVIDENCE_DIR / "pdf_latex_parity.json")
+    repo_root = root if root is not None else ROOT
+    par = json.loads(parity_file.read_text(encoding="utf-8"))
     pdfs = par["figures_pdf"]
     assert len(pdfs) == 5, f"Expected 5 PDF entries, got {len(pdfs)}"
 
     for entry in pdfs:
-        tracked_p = ROOT / entry["file"]
-        repro_p = ROOT / entry["reproduced_file"]
+        tracked_p = repo_root / entry["file"]
+        repro_p = repo_root / entry["reproduced_file"]
         assert tracked_p.exists(), f"Missing tracked PDF: {tracked_p}"
         assert repro_p.exists(), f"Missing bundled reproduced PDF: {repro_p}"
 
         t_raw = tracked_p.read_bytes()
         r_raw = repro_p.read_bytes()
-        assert sha256_bytes(t_raw) == entry["tracked_sha256"], f"Tracked SHA mismatch for {entry['file']}"
-        assert sha256_bytes(r_raw) == entry["reproduced_sha256"], f"Reproduced SHA mismatch for {entry['reproduced_file']}"
-        assert entry["sha256_exact_match"] is False
-        assert entry["binary_exact_match"] is False
 
+        # Independent raw hash, binary equality, and file-size checks against JSON
+        t_sha = sha256_bytes(t_raw)
+        r_sha = sha256_bytes(r_raw)
+        actual_sha_eq = (t_sha == r_sha)
+        actual_bin_eq = (t_raw == r_raw)
+        t_bytes = len(t_raw)
+        r_bytes = len(r_raw)
+        actual_size_eq = (t_bytes == r_bytes)
+
+        assert t_sha == entry["tracked_sha256"], f"Tracked SHA mismatch for {entry['file']}"
+        assert r_sha == entry["reproduced_sha256"], f"Reproduced SHA mismatch for {entry['reproduced_file']}"
+        assert actual_sha_eq == entry["sha256_exact_match"], (
+            f"sha256_exact_match mismatch for {entry['file']}: computed {actual_sha_eq}, JSON {entry['sha256_exact_match']}"
+        )
+        assert actual_sha_eq is False, f"Expected differing raw SHA-256 for {entry['file']}"
+        assert actual_bin_eq == entry["binary_exact_match"], (
+            f"binary_exact_match mismatch for {entry['file']}: computed {actual_bin_eq}, JSON {entry['binary_exact_match']}"
+        )
+        assert actual_bin_eq is False, f"Expected differing raw binary bytes for {entry['file']}"
+        assert t_bytes == entry["tracked_bytes"], (
+            f"tracked_bytes mismatch for {entry['file']}: computed {t_bytes}, JSON {entry['tracked_bytes']}"
+        )
+        assert r_bytes == entry["reproduced_bytes"], (
+            f"reproduced_bytes mismatch for {entry['reproduced_file']}: computed {r_bytes}, JSON {entry['reproduced_bytes']}"
+        )
+        assert actual_size_eq == entry["byte_size_match"], (
+            f"byte_size_match mismatch for {entry['file']}: computed {actual_size_eq}, JSON {entry['byte_size_match']}"
+        )
+
+        # Direct normalized-byte equality AND SHA-256 equality after CreationDate normalization
         t_strip = CREATION_DATE_RE.sub(b"/CreationDate (NORMALIZED)", t_raw)
         r_strip = CREATION_DATE_RE.sub(b"/CreationDate (NORMALIZED)", r_raw)
-        assert (sha256_bytes(t_strip) == sha256_bytes(r_strip)) is True
-        assert entry["binary_exact_match_after_stripping_creation_date"] is True
+        norm_bytes_eq = (t_strip == r_strip)
+        norm_sha_eq = (sha256_bytes(t_strip) == sha256_bytes(r_strip))
+        assert norm_bytes_eq is True, f"Normalized PDF bytes differ beyond /CreationDate for {entry['file']}"
+        assert norm_sha_eq is True, f"Normalized PDF SHA-256 differs beyond /CreationDate for {entry['file']}"
+        assert entry["binary_exact_match_after_stripping_creation_date"] == norm_bytes_eq
 
         with pdfplumber.open(tracked_p) as pt, pdfplumber.open(repro_p) as pr:
             t_pages = len(pt.pages)
@@ -170,7 +203,7 @@ def verify_pdf_parity() -> None:
             )
             assert entry["differing_pdf_metadata_keys"] == ["CreationDate"]
 
-    print("[PASS] pdf_latex_parity.json verified against all 5 tracked & 5 reproduced PDFs (hashes, CreationDate-stripped binary, text, pages, vector geometry & metadata)")
+    print("[PASS] pdf_latex_parity.json verified against all 5 tracked & 5 reproduced PDFs (raw hashes, binary/size flags, CreationDate-stripped bytes, text, pages, vector geometry & metadata)")
 
 
 def main() -> int:
