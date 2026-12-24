@@ -4,8 +4,13 @@
 **Repository:** `https://github.com/SuyashSrivastava1/Bug-Assignment`  
 **Audited Source Snapshot:** `7c556c2b5d14dd1d39810eb78732c6d5c0d7df6a`  
 **First-Stage Audit Report Commit:** `6cacd6f2698d7843d0e70257e061f7e23455d408`  
+**Hardened Fail-Closed Verifier & Clean Execution Snapshot:** `ffcabf07ceb400d69e783133edc9f2922688d973` (`working_tree_dirty: false`)  
+**Verifier Version & SHA-256:** `2.0.0-fail-closed` (`8cc31e9d8df2c1493e68d643a08c981c659568eb6e1000a2224faa55f8ea2456`)  
+**Audited First-Stage Report SHA-256:** `708b26f2c7cb1d8bf9cfaab919077becef4a5e9f9f094c4c3137abe799586868`  
 **Validation Date:** 2026-12-24  
 **Validation Mode:** Strictly **Read-Only** toward all official scientific outputs (zero modifications to `Main_Manuscript.pdf`, `Highlighted_Manuscript.pdf`, `results/canonical_results.json`, `tables/*.tex`, `figures/*.pdf`, `src/`, `data/`, or model checkpoints).
+
+> **Provenance Note:** Both machine-readable validation JSONs (`scientific_integrity_audit_validation_public.json` and `scientific_integrity_audit_validation.json`) were generated against the **clean, uncommitted-free commit `ffcabf07ceb400d69e783133edc9f2922688d973`** (`working_tree_dirty: false`). The subsequent documentation/evidence commit adds only these two JSONs and updates this report without altering executable code, tests, or scientific artifacts.
 
 ---
 
@@ -15,9 +20,11 @@ This second-stage evidence validation independently audited every finding, numer
 
 ### Key Second-Stage Validation Outcomes
 
-1. **Full Programmatic Reproducibility (Dual-Mode Verified):**
-   - **Public-Tracked-Only Mode** (`python scripts/verify_scientific_integrity_audit.py --no-msr --no-stage1-recall`): Exited `0`, hashed `46` tracked repository files, verified `11/11` LaTeX table parity and `0` missing PDF decimals, and independently confirmed all code-level, tracked-CSV, canonical-JSON, table, figure, and PDF findings (`M-1`–`M-6`, `Mod-1`–`Mod-6`, `Min-1`–`Min-5`, plus code/CSV evidence for `C-1` and `C-2`), while explicitly marking raw MSR 2013 event-history statistics as `unavailable_raw_msr2013_not_supplied` (never invented or substituted).
-   - **Full Local MSR 2013 Mode** (`python scripts/verify_scientific_integrity_audit.py --output-json final_revised_submission/scientific_integrity_audit_validation.json`): Exited `0`, hashed `53` inputs (`46` tracked + `7` untracked local MSR 2013 JSON files; restricted raw data never committed), and independently reproduced every numerator, denominator, filtering condition, and Stage-1 `Recall@20` impact reported in `C-1` and `C-2`, while explicitly flagging Eclipse raw event history as `unverified_no_raw_eclipse_activity_log`.
+1. **Fail-Closed Programmatic Reproducibility (Dual-Mode & Regression-Tested):**
+   - **Zero hardcoded confirmations:** Every structural gate (`required_tracked_inputs_integrity`, `dataset_fingerprint_integrity`, `temporal_isolation_code_path_audit`, `tables_and_pdf_parity_baseline`) and all `19` findings (`23` required gates total) derive their pass/fail status and explanation strictly from observed code-line matches, SHA-256 dataset fingerprints, canonical JSON assertions, `11/11` LaTeX table parity, and PDF-decimal parity. Any failed required gate exits nonzero (`exit code 1`).
+   - **Public-Tracked-Only Mode** (`final_revised_submission/scientific_integrity_audit_validation_public.json`, zero local machine paths, zero private data): Executed cleanly at commit `ffcabf0` (`working_tree_dirty: false`), `23/23` required gates PASSED, `47` tracked repository inputs hashed, `11/11` LaTeX tables exact match, `0` missing PDF decimals, while marking `4` optional/unverifiable checks (`C-1` exact MSR `FIXED`, `C-1` Stage-1 recall, `C-2` MSR mutations, and `Eclipse` raw Bugzilla log) explicitly conditional/unverified.
+   - **Full Local MSR 2013 Mode** (`final_revised_submission/scientific_integrity_audit_validation.json`, local path redacted as `external_local_msr2013_archive (path redacted)`): Executed cleanly at commit `ffcabf0` (`working_tree_dirty: false`), `23/23` required gates PASSED, `54` inputs hashed (`47` tracked + `7` local MSR JSONs; restricted raw data never committed), `0` silent CSV `Changed` fallbacks, `100%` exact `FIXED` and CSV-verified final `Assignee` matches across all `63,338` clean Mozilla bugs, and `100%` timestamp-verified post-opening mutations (`last_when > reports.opening`) across all four fields (`Component`, `Product`, `Severity`, `Summary`), leaving only `Eclipse IDE` raw Bugzilla activity history unverified (`1` conditional item).
+   - **Fail-Closed Regression Suite & CI Integration:** Added `scripts/test_verify_scientific_integrity_audit.py` (`8/8` tests passing) proving nonzero exit codes on missing required files, modified source lines, tampered dataset fingerprint hashes, tampered LaTeX tables, tampered quantitative counts (`52` vs. `53` Eclipse diffs), explicitly supplied missing `--msr-dir`, injected `M-6` fold boundary crossings (`causes_data_leakage` strictly derived), synthetic missing `FIXED`/mismatched CSV assignees (`C-1`), synthetic non-post-opening/unverified-assignee mutations (`C-2`), and local path leaks. Integrated both public-mode audit verification and the regression suite into `.github/workflows/ci.yml`.
 2. **Temporal-Isolation Documentation Reconciled (`C-1`):**
    - Established the exact code-path boundary between **Condition A: strict opening-time isolation (`created_at < query_ts`)** and **Condition B: strict completion-time isolation (`resolved_at < query_ts` or `closed_at < query_ts`)**.
    - Confirmed that `strict_timestamp_isolation_verified: true` in `results/canonical_results.json` and the temporal regression tests in `test_model.py` (`73/73` at commit `2026-12-23`, expanded to `153 passed / 7 skipped / 160 total` in CI) certify **Condition A everywhere and Condition B exclusively for `fix_time` (`FT_d`)**. Notably, `test_model.py:529` explicitly discards `valid_indices`, `exp`, `ds`, and `comp_match` (`_, _, _ft_at_boundary, _, _ = ...`) when probing a `closed_at == query_ts` bug.
@@ -31,23 +38,27 @@ This second-stage evidence validation independently audited every finding, numer
 
 ## 1. Reproducible Read-Only Verification Pipeline & Input Provenance
 
-### 1.1 Standalone Verifier & Usage
+### 1.1 Standalone Fail-Closed Verifier, Regression Suite & Dual Outputs
 
-- **Script:** `scripts/verify_scientific_integrity_audit.py`
-- **Machine-Readable Output:** `final_revised_submission/scientific_integrity_audit_validation.json`
-- **Read-Only Guarantees:** Never writes to `data/`, `results/`, `tables/`, `figures/`, `models/`, or submission PDFs; computes Stage-1 `Recall@20` unclosed-bug diagnostics strictly from pre-existing read-only embedding caches if present (skipped cleanly via `--no-stage1-recall` or when absent); never falls back to synthetic/mocked MSR 2013 values when raw JSONs are absent.
+- **Verifier Script:** `scripts/verify_scientific_integrity_audit.py` (`v2.0.0-fail-closed`, `SHA-256: 8cc31e9d8df2c1493e68d643a08c981c659568eb6e1000a2224faa55f8ea2456`)
+- **Fail-Closed Regression Suite:** `scripts/test_verify_scientific_integrity_audit.py` (`8/8` passing on isolated temporary fixtures)
+- **Public-Tracked-Only Validation JSON (Zero Local Paths / Zero Private Data):** `final_revised_submission/scientific_integrity_audit_validation_public.json`
+- **Local-MSR Validation JSON (Path Redacted, SHA-256 Digests Preserved):** `final_revised_submission/scientific_integrity_audit_validation.json`
+- **Privacy & Read-Only Guarantees:** Never writes to `data/`, `results/`, `tables/`, `figures/`, `models/`, or submission PDFs; refuses to emit JSON if any local Windows/POSIX home path leaks (`check_no_local_paths_in_text`); checks `git status --porcelain` *before* writing output and explicitly warns if the working tree is dirty.
 
-| Execution Mode | Command | Exit | Inputs Hashed | `C-1` / `C-2` Raw MSR Status | Official Artifacts Modified |
-| :--- | :--- | :---: | :---: | :--- | :---: |
-| **Public Clone Simulation** | `python scripts/verify_scientific_integrity_audit.py --no-msr --no-stage1-recall` | `0` | `46` (`46` tracked, `0` untracked) | `unavailable_raw_msr2013_not_supplied` | **0** |
-| **Full Local MSR 2013 Validation** | `python scripts/verify_scientific_integrity_audit.py --output-json final_revised_submission/scientific_integrity_audit_validation.json` | `0` | `53` (`46` tracked, `7` untracked raw MSR JSONs) | `verified_from_local_msr2013_json` (Mozilla); `unverified_no_raw_eclipse_activity_log` (Eclipse) | **0** |
+| Execution Mode | Command | Snapshot (`dirty`) | Required Gates | Inputs Hashed | `C-1` / `C-2` Raw MSR Status | Conditional / Unverified Items |
+| :--- | :--- | :---: | :---: | :---: | :--- | :---: |
+| **Public Clone (CI & Public Artifact)** | `python scripts/verify_scientific_integrity_audit.py --no-msr --no-stage1-recall --output-json ...` | `ffcabf0` (`False`) | **23/23 PASS** (`EXIT=0`) | `47` (`47` tracked, `0` untracked) | `conditional_unavailable_raw_msr2013_not_supplied` | **4** (`C-1` MSR, `C-1` Stage-1, `C-2` MSR, Eclipse raw log) |
+| **Full Local MSR 2013 Validation** | `python scripts/verify_scientific_integrity_audit.py --output-json ...` | `ffcabf0` (`False`) | **23/23 PASS** (`EXIT=0`) | `54` (`47` tracked, `7` redacted local MSR JSONs) | `verified_from_local_msr2013_json` (Mozilla); `unverified_no_raw_eclipse_activity_log` (Eclipse) | **1** (Eclipse raw Bugzilla activity log) |
 
 ### 1.2 Primary Input Inventory (SHA-256 Digest Extract)
 
-All `53` hashed inputs (4 CSV datasets, 12 audit/result/PDF artifacts, 13 source/test scripts, 11 `tables/*.tex`, 5 `figures/*.pdf`, and 7 optional local raw MSR 2013 JSONs) are recorded in `scientific_integrity_audit_validation.json` under `input_inventory_sha256`. Key digests:
+All `54` hashed inputs (4 CSV datasets, `dataset_fingerprint_manifest.json`, 13 audit/result/PDF artifacts, 13 source/test scripts, 11 `tables/*.tex`, 5 `figures/*.pdf`, and 7 optional local raw MSR 2013 JSONs labeled `external_local_msr2013_archive (path redacted)/<file>`) are recorded under `input_inventory_sha256` (with the public JSON containing strictly the `47` tracked repository inputs). Key digests:
 
-| Input Label | Path | Tracked in Git | Size (Bytes) | SHA-256 (First 16 Hex) |
+| Input Label | Path / Redacted Label | Tracked in Git | Size (Bytes) | SHA-256 (First 16 Hex) |
 | :--- | :--- | :---: | ---: | :--- |
+| `verifier_script` | `scripts/verify_scientific_integrity_audit.py` | Yes | 43,721 | `8cc31e9d8df2c149` |
+| `audit_report_md` | `final_revised_submission/Scientific_Integrity_Audit_Report.md` | Yes | 57,578 | `708b26f2c7cb1d8b` |
 | `csv_eclipse` | `data/eclipse/final dataset for work ecllipse.csv` | Yes | 3,331,086 | `dc1d7ad8fe1556b9` |
 | `csv_firefox` | `data/mozilla_firefox/mozilla_firefox.csv` | Yes | 3,190,571 | `f35a5286b60cd054` |
 | `csv_core` | `data/mozilla_core/mozilla_core.csv` | Yes | 16,899,753 | `d1361e2af69e4c26` |
@@ -57,13 +68,13 @@ All `53` hashed inputs (4 CSV datasets, 12 audit/result/PDF artifacts, 13 source
 | `json_comparison_report` | `final_revised_submission/repro_evidence_0af7aba/json_comparison_report.json` | Yes | 6,750,531 | `c4a8901da75c6da6` |
 | `main_manuscript_pdf` | `final_revised_submission/Main_Manuscript.pdf` | Yes | 1,044,976 | `8b1ae553b82f56a8` |
 | `highlighted_manuscript_pdf` | `final_revised_submission/Highlighted_Manuscript.pdf` | Yes | 1,048,658 | `4f379247f70e8fce` |
-| `msr_raw_resolution.json` | `msr2013-bug_dataset-master/.../v02/mozilla/resolution.json` | **No** (local only) | 40,768,511 | `70e6aa5678e0973e` |
-| `msr_raw_assigned_to.json` | `msr2013-bug_dataset-master/.../v02/mozilla/assigned_to.json` | **No** (local only) | 35,294,414 | `9564fae898263704` |
-| `msr_raw_reports.json` | `msr2013-bug_dataset-master/.../v02/mozilla/reports.json` | **No** (local only) | 42,232,157 | `4de16a5a73597307` |
-| `msr_raw_component.json` | `msr2013-bug_dataset-master/.../v02/mozilla/component.json` | **No** (local only) | 31,838,403 | `8e6a45cb0aaa9d05` |
-| `msr_raw_product.json` | `msr2013-bug_dataset-master/.../v02/mozilla/product.json` | **No** (local only) | 25,284,751 | `c5b02cf7f20f90c4` |
-| `msr_raw_severity.json` | `msr2013-bug_dataset-master/.../v02/mozilla/severity.json` | **No** (local only) | 25,404,352 | `6a62b259ba0cd208` |
-| `msr_raw_short_desc.json` | `msr2013-bug_dataset-master/.../v02/mozilla/short_desc.json` | **No** (local only) | 54,747,173 | `f1ab3ce0339ea020` |
+| `msr_raw_resolution.json` | `external_local_msr2013_archive (path redacted)/resolution.json` | **No** (local only) | 40,768,511 | `70e6aa5678e0973e` |
+| `msr_raw_assigned_to.json` | `external_local_msr2013_archive (path redacted)/assigned_to.json` | **No** (local only) | 35,294,414 | `9564fae898263704` |
+| `msr_raw_reports.json` | `external_local_msr2013_archive (path redacted)/reports.json` | **No** (local only) | 42,232,157 | `4de16a5a73597307` |
+| `msr_raw_component.json` | `external_local_msr2013_archive (path redacted)/component.json` | **No** (local only) | 31,838,403 | `8e6a45cb0aaa9d05` |
+| `msr_raw_product.json` | `external_local_msr2013_archive (path redacted)/product.json` | **No** (local only) | 25,284,751 | `c5b02cf7f20f90c4` |
+| `msr_raw_severity.json` | `external_local_msr2013_archive (path redacted)/severity.json` | **No** (local only) | 25,404,352 | `6a62b259ba0cd208` |
+| `msr_raw_short_desc.json` | `external_local_msr2013_archive (path redacted)/short_desc.json` | **No** (local only) | 54,747,173 | `f1ab3ce0339ea020` |
 
 ---
 
@@ -115,10 +126,10 @@ To guarantee zero ambiguity about what an external public-clone reviewer can rep
 | :--- | :--- | :---: | :--- |
 | **`C-1`** | **Code-path audit** (`assigner.py:469,481,489,517,617,787`, `ltr_data_builder.py:105`, `alkhazi_ltr.py:179,219,231,278,329`, `run_all_experiments.py:194`) | **Yes (100%)** | Confirmed `closed_at < query_ts` applies solely to `fix_time`. |
 | **`C-1`** | **Tracked CSV `Changed >= query_ts` unclosed rates** (`data/*.csv`) | **Yes (100%)** | Prior-30d test pairs with `closed_at >= query_ts`: Eclipse `72/128` (`56.25%`), Firefox `5,659/11,745` (`48.18%`), Core `12,156/69,808` (`17.41%`), Thunderbird `522/1,527` (`34.18%`). Prior-90d: `455/1,438` (`31.64%`), `12,972/64,526` (`20.10%`), `20,934/289,330` (`7.24%`), `2,213/12,448` (`17.78%`). Train unclosed at `T_split`: `103/9,362` (`1.10%`), `195/9,389` (`2.08%`), `285/50,640` (`0.56%`), `89/2,709` (`3.29%`). LTR 500-bug sample mean unclosed: `11.94%`, `14.42%`, `13.44%`, `22.64%`. |
-| **`C-1`** | **Exact Mozilla `FIXED` & final-assignee timestamps** (`resolution.json`, `assigned_to.json`) | **Conditional on local raw MSR 2013 JSONs** (Eclipse **unverifiable**) | Prior-30d test pairs not yet `FIXED` / final assignee still in future: Firefox `4,896/11,745` (`41.69%`) / `3,653/11,745` (`31.10%`); Core `11,450/69,808` (`16.40%`) / `3,632/69,808` (`5.20%`); Thunderbird `522/1,527` (`34.18%`) / `337/1,527` (`22.07%`). Prior-90d not yet `FIXED`: Firefox `10,291/64,526` (`15.95%`), Core `18,498/289,330` (`6.39%`), Thunderbird `2,213/12,448` (`17.78%`). |
-| **`C-1`** | **Stage-1 Top-20 `Recall@20` drop** (read-only embedding caches + local MSR) | **Conditional on local caches + raw MSR 2013** | Queries with $\ge 1$ unfixed bug in Top-20: Firefox `76/200` (`38.0%`; `37/200` future assignee), Core `33/200` (`16.5%`; `12/200`), Thunderbird `59/200` (`29.5%`; `50/200`), Eclipse (`closed_at >= t`) `37/200` (`18.5%`). Strict `fixed_ts < t` `R@20`: Firefox `63.00% -> 60.00%` (`-3.00 pp`), Thunderbird `63.50% -> 61.50%` (`-2.00 pp`), Core `53.50% -> 53.50%` (`0.00 pp`); Eclipse (`closed_at < t`): `49.00% -> 45.50%` (`-3.50 pp`). |
+| **`C-1`** | **Exact Mozilla `FIXED` & CSV-verified final-assignee timestamps** (`resolution.json`, `assigned_to.json`, zero silent CSV `Changed` fallback) | **Conditional on local raw MSR 2013 JSONs** (Eclipse **unverified**) | **Training provenance (`62,738` bugs):** Firefox `9,389/9,389`, Core `50,640/50,640`, Thunderbird `2,709/2,709` exact `FIXED` matched (`0` missing, `0` silent CSV `Changed` fallbacks) and `100%` CSV `Assignee` matched (`0` mismatched, `0` fallbacks). Prior-30d test pairs not yet `FIXED` / CSV-verified final assignee in future: Firefox `4,896/11,745` (`41.69%`) / `3,653/11,745` (`31.10%`); Core `11,450/69,808` (`16.40%`) / `3,632/69,808` (`5.20%`); Thunderbird `522/1,527` (`34.18%`) / `337/1,527` (`22.07%`). Prior-90d not yet `FIXED`: Firefox `10,291/64,526` (`15.95%`), Core `18,498/289,330` (`6.39%`), Thunderbird `2,213/12,448` (`17.78%`). |
+| **`C-1`** | **Stage-1 Top-20 `Recall@20` drop** (read-only embedding caches + local MSR) | **Conditional on local caches + raw MSR 2013** | Kept strictly separated into `conservative_csv_changed_basis` vs. `exact_msr_fixed_basis` (`0` excluded missing-FIXED bugs). Queries with $\ge 1$ unfixed bug in Top-20: Firefox `76/200` (`38.0%`; `37/200` future assignee), Core `33/200` (`16.5%`; `12/200`), Thunderbird `59/200` (`29.5%`; `50/200`), Eclipse (`closed_at >= t`) `37/200` (`18.5%`). Exact `fixed_ts < t` `R@20`: Firefox `63.00% -> 60.00%` (`-3.00 pp`), Thunderbird `63.50% -> 61.50%` (`-2.00 pp`), Core `53.50% -> 53.50%` (`0.00 pp`); conservative CSV `closed_at < t` Eclipse: `49.00% -> 45.50%` (`-3.50 pp`). |
 | **`C-2`** | **Code defect** (`scripts/parse_msr2013.py:43-53, 94-97`) | **Yes (100%)** | `get_latest_value()` (`sorted_history[-1]`) extracts final post-triage `Product`, `Component`, `Severity`, and `Summary`. |
-| **`C-2`** | **Empirical post-opening mutation rates** (`component.json`, `product.json`, `severity.json`, `short_desc.json`, `assigned_to.json`) | **Conditional on local raw MSR 2013 JSONs** (Eclipse **unverifiable**) | Filtering condition: `len(sorted_history) > 1 and sorted_history[0]['what'] != sorted_history[-1]['what']`. **Firefox** (`N=9,589` / `test=200`): Component `2,494/9,589` (`26.01%`; `1,617` = `16.86%` at/after final assign) / `18/200` (`9.00%`; `8` = `4.00%` at/after), Summary `2,832/9,589` (`29.53%`) / `39/200` (`19.50%`). **Core** (`50,840` / `200`): Component `13,765/50,840` (`27.08%`; `6,095` = `11.99%` at/after) / `20/200` (`10.00%`; `5` = `2.50%`), Product `5,032/50,840` (`9.90%`) / `12/200` (`6.00%`), Summary `15,031/50,840` (`29.57%`) / `33/200` (`16.50%`). **Thunderbird** (`2,909` / `200`): Component `385/2,909` (`13.23%`; `95` = `3.27%` at/after) / `16/200` (`8.00%`; `3` = `1.50%`), Summary `845/2,909` (`29.05%`) / `29/200` (`14.50%`). |
+| **`C-2`** | **Timestamp-validated empirical post-opening mutation rates** (`component.json`, `product.json`, `severity.json`, `short_desc.json`, `assigned_to.json`, `reports.json`) | **Conditional on local raw MSR 2013 JSONs** (Eclipse **unverified**) | Across all `63,338` Mozilla bugs (`9,589` Firefox, `50,840` Core, `2,909` Thunderbird): `0` missing/incomplete histories, `0` missing `reports.opening`, `100%` `assigned_to[-1] == CSV Assignee`, and `0` first-to-final differences with `last_when <= opening` (so `first_to_final_diff == verified_post_opening_mutation` on all 4 fields). **Firefox** (`9,589` / `200`): Component `2,494` (`26.01%`; `1,617`=`16.86%` >= ver. assign) / `18` (`9.00%`; `8`=`4.00%`), Product `412` (`4.30%`; `188`=`1.96%`) / `3` (`1.50%`; `2`=`1.00%`), Severity `816` (`8.51%`; `270`=`2.82%`) / `2` (`1.00%`; `1`=`0.50%`), Summary `2,832` (`29.53%`; `1,325`=`13.82%`) / `39` (`19.50%`; `17`=`8.50%`). **Core** (`50,840` / `200`): Component `13,765` (`27.08%`; `6,095`=`11.99%`) / `20` (`10.00%`; `5`=`2.50%`), Product `5,032` (`9.90%`; `1,317`=`2.59%`) / `12` (`6.00%`; `3`=`1.50%`), Severity `5,109` (`10.05%`; `1,849`=`3.64%`) / `10` (`5.00%`; `2`=`1.00%`), Summary `15,031` (`29.57%`; `7,348`=`14.45%`) / `33` (`16.50%`; `15`=`7.50%`). **Thunderbird** (`2,909` / `200`): Component `385` (`13.23%`; `95`=`3.27%`) / `16` (`8.00%`; `3`=`1.50%`), Product `95` (`3.27%`; `37`=`1.27%`) / `3` (`1.50%`; `2`=`1.00%`), Severity `345` (`11.86%`; `79`=`2.72%`) / `16` (`8.00%`; `6`=`3.00%`), Summary `845` (`29.05%`; `368`=`12.65%`) / `29` (`14.50%`; `9`=`4.50%`). |
 
 ---
 

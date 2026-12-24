@@ -1,0 +1,2149 @@
+{
+  "metadata": {
+    "generated_at_utc": "2026-12-24T13:29:19.967357+00:00",
+    "verifier_script": "scripts/verify_scientific_integrity_audit.py",
+    "verifier_script_version": "2.0.0-fail-closed",
+    "verifier_script_sha256": "8cc31e9d8df2c1493e68d643a08c981c659568eb6e1000a2224faa55f8ea2456",
+    "audited_source_snapshot_sha": "7c556c2b5d14dd1d39810eb78732c6d5c0d7df6a",
+    "repo_head_sha": "ffcabf07ceb400d69e783133edc9f2922688d973",
+    "working_tree_dirty": false,
+    "working_tree_dirty_files_count": 0,
+    "working_tree_provenance_note": "Working tree was CLEAN (git status --porcelain empty) at verification start; execution matches committed repo_head_sha.",
+    "first_stage_audit_report_sha256": "708b26f2c7cb1d8bf9cfaab919077becef4a5e9f9f094c4c3137abe799586868",
+    "mode": "public_tracked_only_no_msr",
+    "msr_archive_label": null,
+    "stage1_recall_check_enabled": false,
+    "read_only_guarantee": true
+  },
+  "verification_summary": {
+    "overall_required_checks_passed": true,
+    "required_gates_total": 23,
+    "required_gates_passed": 23,
+    "required_gates_failed": 0,
+    "failed_required_gates": [],
+    "conditional_optional_checks": [
+      {
+        "check": "C-1_msr2013_exact_fixed_and_assignee",
+        "status": "conditional_unavailable_raw_msr2013_not_supplied",
+        "note": "Raw MSR 2013 JSONs not supplied; exact FIXED and assigned_to rates are conditional and unverified in this run."
+      },
+      {
+        "check": "C-1_stage1_top20_recall_impact",
+        "status": "skipped_by_flag",
+        "note": "Optional Stage-1 Recall@20 diagnostic skipped via --no-stage1-recall."
+      },
+      {
+        "check": "C-2_msr2013_empirical_field_mutations",
+        "status": "conditional_unavailable_raw_msr2013_not_supplied",
+        "note": "Raw MSR 2013 JSONs not supplied; empirical post-opening field mutation rates are conditional and unverified in this run."
+      },
+      {
+        "check": "Eclipse_IDE_raw_bugzilla_activity_log",
+        "status": "unverified_no_raw_eclipse_activity_log",
+        "note": "Eclipse dataset is a static CSV snapshot without raw Bugzilla event logs; exact FIXED vs. Changed and post-opening field mutations remain unverified."
+      }
+    ]
+  },
+  "required_tracked_inputs_integrity": {
+    "status": "verified",
+    "required_checks_passed": true,
+    "checks_passed_count": 3,
+    "checks_total_count": 3,
+    "failed_checks": [],
+    "checks": {
+      "all_required_tracked_files_exist": true,
+      "all_11_tracked_tables_present": true,
+      "all_5_tracked_figures_present": true
+    },
+    "explanation": "All 47 required repository inputs exist and were SHA-256 hashed.",
+    "missing_required_labels": []
+  },
+  "dataset_fingerprint_integrity": {
+    "gate_id": "dataset_fingerprint_integrity",
+    "status": "verified",
+    "required_checks_passed": true,
+    "checks_passed_count": 29,
+    "checks_total_count": 29,
+    "failed_checks": [],
+    "checks": {
+      "fingerprint_manifest_exists": true,
+      "eclipse_total_clean_bugs_match": true,
+      "eclipse_total_developers_match": true,
+      "eclipse_train_developers_match": true,
+      "eclipse_data_hash_match": true,
+      "eclipse_val_data_hash_match": true,
+      "eclipse_train_bug_ids_hash_match": true,
+      "eclipse_class_ids_hash_match": true,
+      "firefox_total_clean_bugs_match": true,
+      "firefox_total_developers_match": true,
+      "firefox_train_developers_match": true,
+      "firefox_data_hash_match": true,
+      "firefox_val_data_hash_match": true,
+      "firefox_train_bug_ids_hash_match": true,
+      "firefox_class_ids_hash_match": true,
+      "core_total_clean_bugs_match": true,
+      "core_total_developers_match": true,
+      "core_train_developers_match": true,
+      "core_data_hash_match": true,
+      "core_val_data_hash_match": true,
+      "core_train_bug_ids_hash_match": true,
+      "core_class_ids_hash_match": true,
+      "thunderbird_total_clean_bugs_match": true,
+      "thunderbird_total_developers_match": true,
+      "thunderbird_train_developers_match": true,
+      "thunderbird_data_hash_match": true,
+      "thunderbird_val_data_hash_match": true,
+      "thunderbird_train_bug_ids_hash_match": true,
+      "thunderbird_class_ids_hash_match": true
+    },
+    "explanation": "All 4 datasets match tracked dataset_fingerprint_manifest.json counts and SHA-256 hashes.",
+    "per_dataset": {
+      "Eclipse IDE": {
+        "total_clean_bugs": 9562,
+        "expected_total_clean_bugs": 9562,
+        "data_hash": "e6fddaaea959",
+        "expected_data_hash": "e6fddaaea959",
+        "train_bug_ids_hash": "20f55a1f3678e78ec382306f5941dd384e6802b2013dbf55ea905d86e2ad679f",
+        "expected_train_bug_ids_hash": "20f55a1f3678e78ec382306f5941dd384e6802b2013dbf55ea905d86e2ad679f",
+        "class_ids_hash": "96665bb9f6f22ebdd06b03f3b0ed149b93505e164ee66da597567c110c23c356",
+        "expected_class_ids_hash": "96665bb9f6f22ebdd06b03f3b0ed149b93505e164ee66da597567c110c23c356",
+        "all_match": true
+      },
+      "Mozilla Firefox": {
+        "total_clean_bugs": 9589,
+        "expected_total_clean_bugs": 9589,
+        "data_hash": "a409988f1cd9",
+        "expected_data_hash": "a409988f1cd9",
+        "train_bug_ids_hash": "77d0a8a1272710f5220156e28634008f91d3d7f561599a444da59715f3e47bfd",
+        "expected_train_bug_ids_hash": "77d0a8a1272710f5220156e28634008f91d3d7f561599a444da59715f3e47bfd",
+        "class_ids_hash": "b4971d9fa4363b1a4940a72f23d4c9f39bc25a33642726707eed2ef36d0fb04c",
+        "expected_class_ids_hash": "b4971d9fa4363b1a4940a72f23d4c9f39bc25a33642726707eed2ef36d0fb04c",
+        "all_match": true
+      },
+      "Mozilla Core": {
+        "total_clean_bugs": 50840,
+        "expected_total_clean_bugs": 50840,
+        "data_hash": "ee5532286eeb",
+        "expected_data_hash": "ee5532286eeb",
+        "train_bug_ids_hash": "f3318c44b61443a0a4bc770b3a019492f77d4e5be32796db76e39078013f3a50",
+        "expected_train_bug_ids_hash": "f3318c44b61443a0a4bc770b3a019492f77d4e5be32796db76e39078013f3a50",
+        "class_ids_hash": "ab69d2cca73cc8052a61fd85a87b3799acc531cbd35add3176958729ded1010c",
+        "expected_class_ids_hash": "ab69d2cca73cc8052a61fd85a87b3799acc531cbd35add3176958729ded1010c",
+        "all_match": true
+      },
+      "Thunderbird": {
+        "total_clean_bugs": 2909,
+        "expected_total_clean_bugs": 2909,
+        "data_hash": "d0cb141a391c",
+        "expected_data_hash": "d0cb141a391c",
+        "train_bug_ids_hash": "f93e2b36654a25172a9da139d00a9eae346beda01a2e3fa5c766acee0c76c655",
+        "expected_train_bug_ids_hash": "f93e2b36654a25172a9da139d00a9eae346beda01a2e3fa5c766acee0c76c655",
+        "class_ids_hash": "da733b5992c82035943a850062652dd669b6801078b90c2e123bc3336b7d6c54",
+        "expected_class_ids_hash": "da733b5992c82035943a850062652dd669b6801078b90c2e123bc3336b7d6c54",
+        "all_match": true
+      }
+    }
+  },
+  "temporal_isolation_code_path_audit": {
+    "gate_id": "temporal_isolation_code_path_audit",
+    "status": "verified",
+    "required_checks_passed": true,
+    "checks_passed_count": 13,
+    "checks_total_count": 13,
+    "failed_checks": [],
+    "checks": {
+      "assigner_exp_uses_created_at": true,
+      "assigner_ds_uses_created_at": true,
+      "assigner_recency_uses_created_at": true,
+      "assigner_stage1_uses_created_at": true,
+      "ltr_builder_stage1_uses_created_at": true,
+      "alkhazi_stage1_uses_created_at": true,
+      "alkhazi_dev_and_comp_use_created_at": true,
+      "run_all_experiments_eval_uses_created_at": true,
+      "assigner_fix_time_uses_closed_at": true,
+      "alkhazi_fix_time_uses_closed_at": true,
+      "ltr_builder_has_no_closed_at_filter": true,
+      "test_model_checks_closed_at_for_fix_time_only": true,
+      "test_model_has_equal_created_at_suite": true
+    },
+    "explanation": "Code paths confirm strict opening-time isolation (created_at < query_ts) everywhere and strict completion-time isolation (closed_at < query_ts) exclusively for fix_time; equal-timestamp regression tests do NOT prove completion-time isolation for retrieval, counts, or recency.",
+    "strict_opening_time_paths_created_lt_query": {
+      "assigner_get_temporal_stats_exp_and_valid_indices": {
+        "file": "src/models/assigner.py",
+        "lines": [
+          469
+        ],
+        "condition": "created_at < query_ts (does NOT require closed_at < query_ts)"
+      },
+      "assigner_get_temporal_stats_domain_skill_and_comp_match": {
+        "file": "src/models/assigner.py",
+        "lines": [
+          489
+        ],
+        "condition": "first_comp_created_at < query_ts (does NOT require closed_at < query_ts)"
+      },
+      "assigner_recency_features": {
+        "file": "src/models/assigner.py",
+        "lines": [
+          517
+        ],
+        "condition": "created_at < query_ts for 30d/90d activity and recency_days"
+      },
+      "assigner_stage1_retrieval_mask": {
+        "file": "src/models/assigner.py",
+        "lines": [
+          617,
+          787
+        ],
+        "condition": "hist_created_arr < query_ts"
+      },
+      "ltr_data_builder_stage1_mask": {
+        "file": "src/models/ltr_data_builder.py",
+        "lines": [
+          105
+        ],
+        "condition": "hist_created < bug.created_at"
+      },
+      "alkhazi_stage1_and_features": {
+        "file": "src/models/alkhazi_ltr.py",
+        "lines_stage1": [
+          278,
+          329
+        ],
+        "lines_dev_created": [
+          179
+        ],
+        "lines_comp_created": [
+          219
+        ],
+        "condition": "created_at < query_ts for retrieval, exp, comp/prod counts, 30d/90d recency"
+      },
+      "run_all_experiments_eval_mask": {
+        "file": "scripts/run_all_experiments.py",
+        "lines": [
+          194
+        ],
+        "condition": "hist_created_arr < bug.created_at"
+      }
+    },
+    "strict_completion_time_paths_closed_lt_query": {
+      "assigner_fix_time_only": {
+        "file": "src/models/assigner.py",
+        "lines": [
+          481
+        ],
+        "condition": "closed_at < query_ts (applies ONLY to fix_time FT_d)"
+      },
+      "alkhazi_mean_fix_time_only": {
+        "file": "src/models/alkhazi_ltr.py",
+        "lines": [
+          231
+        ],
+        "condition": "closed_at < query_ts (applies ONLY to mean_fix_time)"
+      }
+    },
+    "test_model_temporal_regression_scope": {
+      "file": "test_model.py",
+      "equal_closed_at_boundary_test_line": [
+        531
+      ],
+      "equal_closed_at_ignored_outputs_line": [
+        529
+      ],
+      "equal_created_at_suite_lines": [
+        683,
+        685,
+        687,
+        690,
+        693,
+        696,
+        698,
+        701,
+        703,
+        710,
+        718,
+        726
+      ],
+      "verifies_completion_time_for_retrieval_or_exp_or_recency": false,
+      "verifies_completion_time_for_fix_time_only": true,
+      "verifies_opening_time_strict_inequality": true
+    },
+    "canonical_metadata_dataset_provenance": {
+      "Eclipse IDE": {
+        "rerun_date": "2026-12-23",
+        "strict_timestamp_isolation_verified": true,
+        "duplicate_created_at_groups": 0,
+        "note": "Rerun after closed_at < query_ts boundary fix; 0 duplicate created_at groups confirmed by audit."
+      },
+      "Mozilla Firefox": {
+        "rerun_date": "2026-12-09",
+        "strict_timestamp_isolation_verified": true,
+        "duplicate_created_at_groups": 0,
+        "note": "0 duplicate created_at groups and 0 equal-closed_at queries confirmed by audit; unchanged under strict timestamp isolation."
+      },
+      "Mozilla Core": {
+        "rerun_date": "2026-12-23T21:59:28.985110",
+        "strict_timestamp_isolation_verified": true,
+        "duplicate_created_at_groups": 7,
+        "note": "Full canonical pipeline rerun from scratch (no stale LTR/Alkhazi checkpoints) after strict created_at < query_ts isolation fix."
+      },
+      "Thunderbird": {
+        "rerun_date": "2026-12-09",
+        "strict_timestamp_isolation_verified": true,
+        "duplicate_created_at_groups": 0,
+        "note": "0 duplicate created_at groups and 0 equal-closed_at queries confirmed by audit; unchanged under strict timestamp isolation."
+      }
+    }
+  },
+  "tables_and_pdf_parity_baseline": {
+    "gate_id": "tables_and_pdf_parity_baseline",
+    "status": "verified",
+    "required_checks_passed": true,
+    "checks_passed_count": 3,
+    "checks_total_count": 3,
+    "failed_checks": [],
+    "checks": {
+      "exactly_11_tables_generated": true,
+      "all_11_tables_exact_match": true,
+      "all_data_decimals_present_in_main_pdf": true
+    },
+    "explanation": "All 11 tracked LaTeX tables match fresh generation from canonical_results.json and every table decimal appears in Main_Manuscript.pdf.",
+    "all_11_tables_exact_match": true,
+    "all_data_decimals_present_in_main_pdf": true,
+    "per_table": {
+      "tab_ablation.tex": {
+        "exists": true,
+        "matches_fresh_generation": true,
+        "distinct_data_decimals": 240,
+        "missing_in_main_pdf": []
+      },
+      "tab_baselines.tex": {
+        "exists": true,
+        "matches_fresh_generation": true,
+        "distinct_data_decimals": 181,
+        "missing_in_main_pdf": []
+      },
+      "tab_conditional_stage2.tex": {
+        "exists": true,
+        "matches_fresh_generation": true,
+        "distinct_data_decimals": 84,
+        "missing_in_main_pdf": []
+      },
+      "tab_cv_significance.tex": {
+        "exists": true,
+        "matches_fresh_generation": true,
+        "distinct_data_decimals": 228,
+        "missing_in_main_pdf": []
+      },
+      "tab_latency.tex": {
+        "exists": true,
+        "matches_fresh_generation": true,
+        "distinct_data_decimals": 139,
+        "missing_in_main_pdf": []
+      },
+      "tab_main_results.tex": {
+        "exists": true,
+        "matches_fresh_generation": true,
+        "distinct_data_decimals": 62,
+        "missing_in_main_pdf": []
+      },
+      "tab_sensitivity.tex": {
+        "exists": true,
+        "matches_fresh_generation": true,
+        "distinct_data_decimals": 87,
+        "missing_in_main_pdf": []
+      },
+      "tab_shap.tex": {
+        "exists": true,
+        "matches_fresh_generation": true,
+        "distinct_data_decimals": 64,
+        "missing_in_main_pdf": []
+      },
+      "tab_single_split_significance.tex": {
+        "exists": true,
+        "matches_fresh_generation": true,
+        "distinct_data_decimals": 347,
+        "missing_in_main_pdf": []
+      },
+      "tab_temporal_cv.tex": {
+        "exists": true,
+        "matches_fresh_generation": true,
+        "distinct_data_decimals": 417,
+        "missing_in_main_pdf": []
+      },
+      "tab_temporal_cv_top35.tex": {
+        "exists": true,
+        "matches_fresh_generation": true,
+        "distinct_data_decimals": 358,
+        "missing_in_main_pdf": []
+      }
+    }
+  },
+  "input_inventory_sha256": {
+    "csv_eclipse": {
+      "path": "data/eclipse/final dataset for work ecllipse.csv",
+      "exists": true,
+      "tracked_in_git": true,
+      "size_bytes": 3331086,
+      "sha256": "dc1d7ad8fe1556b94669aa73b5ce844f5bbfb344c07c20a363975af70af26b37"
+    },
+    "csv_firefox": {
+      "path": "data/mozilla_firefox/mozilla_firefox.csv",
+      "exists": true,
+      "tracked_in_git": true,
+      "size_bytes": 3190571,
+      "sha256": "f35a5286b60cd054ddd6d17cfb7268d442d9113fa1a371b0e33d07d616bd0272"
+    },
+    "csv_core": {
+      "path": "data/mozilla_core/mozilla_core.csv",
+      "exists": true,
+      "tracked_in_git": true,
+      "size_bytes": 16899753,
+      "sha256": "d1361e2af69e4c260d44551e7a00d200a2701e0cf9299c3bd75bc117c53ea2fe"
+    },
+    "csv_thunderbird": {
+      "path": "data/thunderbird/thunderbird.csv",
+      "exists": true,
+      "tracked_in_git": true,
+      "size_bytes": 1127411,
+      "sha256": "04a31b122021c21323619f6c5063a23eac1b1a6bba4f871decf410710aa7d432"
+    },
+    "canonical_results": {
+      "path": "results/canonical_results.json",
+      "exists": true,
+      "tracked_in_git": true,
+      "size_bytes": 825838,
+      "sha256": "b9c6caac80751a857f272adbaf89a14e9e117a3c2cc6189a13704ae2072cc4f1"
+    },
+    "reproduced_canonical_results": {
+      "path": "final_revised_submission/repro_evidence_0af7aba/reproduced_canonical_results.json",
+      "exists": true,
+      "tracked_in_git": true,
+      "size_bytes": 805373,
+      "sha256": "ff0cf8b806ef7da3be9d30795972edd4855046c428013986809c84ae900b2c38"
+    },
+    "json_comparison_report": {
+      "path": "final_revised_submission/repro_evidence_0af7aba/json_comparison_report.json",
+      "exists": true,
+      "tracked_in_git": true,
+      "size_bytes": 6750531,
+      "sha256": "c4a8901da75c6da6e686eb2c66ce17fc7cf9cee4f089cb32e1580409284ae27a"
+    },
+    "dataset_fingerprint_manifest": {
+      "path": "final_revised_submission/repro_evidence_0af7aba/dataset_fingerprint_manifest.json",
+      "exists": true,
+      "tracked_in_git": true,
+      "size_bytes": 4063,
+      "sha256": "629233448bc2e8d74f10883bf15083d3e6e2b5bb7521fbd9dafb7effc037af42"
+    },
+    "historical_eclipse_meta": {
+      "path": "final_revised_submission/repro_evidence_0af7aba/historical_eclipse_meta.json",
+      "exists": true,
+      "tracked_in_git": true,
+      "size_bytes": 287,
+      "sha256": "549d2a57016a583c09fd64c2fda15c75597b4d8f0f8322394a801ddf9465d954"
+    },
+    "reproduced_eclipse_meta": {
+      "path": "final_revised_submission/repro_evidence_0af7aba/reproduced_eclipse_meta.json",
+      "exists": true,
+      "tracked_in_git": true,
+      "size_bytes": 1232,
+      "sha256": "3ae4ea4dc5d863df16cf4b10ec6dd1aa844c3ddca0ec50c5ebc6a40a518fa2c4"
+    },
+    "full_repro_log_gz": {
+      "path": "final_revised_submission/repro_evidence_0af7aba/full_repro_0af7aba.log.gz",
+      "exists": true,
+      "tracked_in_git": true,
+      "size_bytes": 93793,
+      "sha256": "074c8b75dbfef9e13a929854e404daff594ed9c2e3860b6f7df38b62ead2ca73"
+    },
+    "main_manuscript_pdf": {
+      "path": "final_revised_submission/Main_Manuscript.pdf",
+      "exists": true,
+      "tracked_in_git": true,
+      "size_bytes": 1044976,
+      "sha256": "8b1ae553b82f56a8cc7e15fc20558724270791b8c2cb328e4182b1367e494059"
+    },
+    "highlighted_manuscript_pdf": {
+      "path": "final_revised_submission/Highlighted_Manuscript.pdf",
+      "exists": true,
+      "tracked_in_git": true,
+      "size_bytes": 1048658,
+      "sha256": "4f379247f70e8fce7842ec9e7f73d4e1db39bb122ce93790a4e0b6f0e3b4c07c"
+    },
+    "audit_report_md": {
+      "path": "final_revised_submission/Scientific_Integrity_Audit_Report.md",
+      "exists": true,
+      "tracked_in_git": true,
+      "size_bytes": 58561,
+      "sha256": "708b26f2c7cb1d8bf9cfaab919077becef4a5e9f9f094c4c3137abe799586868"
+    },
+    "repro_report_md": {
+      "path": "final_revised_submission/Full_Computational_Reproduction_Report.md",
+      "exists": true,
+      "tracked_in_git": true,
+      "size_bytes": 14605,
+      "sha256": "3b27cdc971eb14d761a629ad534cc2ee94cb88ef7e46aba3cd7c3de39c59b348"
+    },
+    "temporal_audit_md": {
+      "path": "final_revised_submission/Temporal_Isolation_Audit.md",
+      "exists": true,
+      "tracked_in_git": true,
+      "size_bytes": 7948,
+      "sha256": "fba1d1c755774f896001f95d906a60f21e59c077b2ea45a8ae27ed77a775c276"
+    },
+    "technical_audit_md": {
+      "path": "final_revised_submission/Technical_Audit_Report.md",
+      "exists": true,
+      "tracked_in_git": true,
+      "size_bytes": 5808,
+      "sha256": "a1d272754972342ed59627db4c06bccc172260875e46534c8cd06c7a7d9eec66"
+    },
+    "claim_evidence_map_md": {
+      "path": "final_revised_submission/Claim_to_Manuscript_Evidence_Map.md",
+      "exists": true,
+      "tracked_in_git": true,
+      "size_bytes": 7341,
+      "sha256": "73cd38be9e658744aeff90d1b1f3a2b51e4560fca677920f66e27ea31f5c6c8a"
+    },
+    "code_src/loaders/base.py": {
+      "path": "src/loaders/base.py",
+      "exists": true,
+      "tracked_in_git": true,
+      "size_bytes": 6048,
+      "sha256": "5a98717c8952342a9b8d770d56e5e34f7d58e076880ce20586542ee31e3f3ad6"
+    },
+    "code_src/loaders/csv_loader.py": {
+      "path": "src/loaders/csv_loader.py",
+      "exists": true,
+      "tracked_in_git": true,
+      "size_bytes": 4460,
+      "sha256": "8b8d4f0306684644867cd49e612d4a1fa7d414fc4311a71d613aae79e9f19c11"
+    },
+    "code_src/evaluation/dataset_utils.py": {
+      "path": "src/evaluation/dataset_utils.py",
+      "exists": true,
+      "tracked_in_git": true,
+      "size_bytes": 14361,
+      "sha256": "a43978617b69f81e79ae2b3631892880d39605e7f12d751f8b9feb17a4b88e9b"
+    },
+    "code_src/models/assigner.py": {
+      "path": "src/models/assigner.py",
+      "exists": true,
+      "tracked_in_git": true,
+      "size_bytes": 40783,
+      "sha256": "3a1e9fb5f1d44ab2a4fc81f5847fe63f5fd3180e23a32ab2d6b7745e9ae20bac"
+    },
+    "code_src/models/ltr_data_builder.py": {
+      "path": "src/models/ltr_data_builder.py",
+      "exists": true,
+      "tracked_in_git": true,
+      "size_bytes": 8475,
+      "sha256": "ad95abe3e8e5d5a9ec8b1d8f8b4bc2abed8ff06efd366389c066929c0ed6e88b"
+    },
+    "code_src/models/ltr_trainer.py": {
+      "path": "src/models/ltr_trainer.py",
+      "exists": true,
+      "tracked_in_git": true,
+      "size_bytes": 6272,
+      "sha256": "5161580bad3c56b4d7ade9bb81f95d4cec2f7faf7a761800e35fdb89f07d814a"
+    },
+    "code_src/models/alkhazi_ltr.py": {
+      "path": "src/models/alkhazi_ltr.py",
+      "exists": true,
+      "tracked_in_git": true,
+      "size_bytes": 15031,
+      "sha256": "112ac76f05c018379202814d5168124580d1e817363b98c00c8329bfdac38887"
+    },
+    "code_src/models/transformer_classifier.py": {
+      "path": "src/models/transformer_classifier.py",
+      "exists": true,
+      "tracked_in_git": true,
+      "size_bytes": 26320,
+      "sha256": "695ab5dbb87aab91831b2a953f344cf1b5c532ee3dd12b52d403ee09d83e9a7f"
+    },
+    "code_scripts/parse_msr2013.py": {
+      "path": "scripts/parse_msr2013.py",
+      "exists": true,
+      "tracked_in_git": true,
+      "size_bytes": 7506,
+      "sha256": "0407ba8a74f62bbf47ceb54a7300c368d0c17abc24b380618307423c099683fb"
+    },
+    "code_scripts/run_all_experiments.py": {
+      "path": "scripts/run_all_experiments.py",
+      "exists": true,
+      "tracked_in_git": true,
+      "size_bytes": 73780,
+      "sha256": "19877d6288822855ad7eac8ca4b987d2dd29efab7c2279ee152296dfd4e572a2"
+    },
+    "code_scripts/run_latency_benchmark.py": {
+      "path": "scripts/run_latency_benchmark.py",
+      "exists": true,
+      "tracked_in_git": true,
+      "size_bytes": 23019,
+      "sha256": "25c5831642f05e519d23fdcc634b28b641a296f1fd4aeff2173dfd05947a4cea"
+    },
+    "code_scripts/generate_latex_artifacts.py": {
+      "path": "scripts/generate_latex_artifacts.py",
+      "exists": true,
+      "tracked_in_git": true,
+      "size_bytes": 54784,
+      "sha256": "1f63db3d5c948e53fed4dabb189bc8ed62edb0de2159a2844ec1397680048097"
+    },
+    "code_test_model.py": {
+      "path": "test_model.py",
+      "exists": true,
+      "tracked_in_git": true,
+      "size_bytes": 78798,
+      "sha256": "50794bc17394951a4a752cf6fdf60b561083adfe95d3802682a5ab5012e5b107"
+    },
+    "table_tab_ablation.tex": {
+      "path": "tables/tab_ablation.tex",
+      "exists": true,
+      "tracked_in_git": true,
+      "size_bytes": 5413,
+      "sha256": "763f6a41c452feaa1f5fee2fe7e748b6e1d9f7fa504cdd68177299e2e8b01e09"
+    },
+    "table_tab_baselines.tex": {
+      "path": "tables/tab_baselines.tex",
+      "exists": true,
+      "tracked_in_git": true,
+      "size_bytes": 6184,
+      "sha256": "501393ab7158f8d6526ca4f297aacd00ff4700ed152aeaee7d9754977e4f353a"
+    },
+    "table_tab_conditional_stage2.tex": {
+      "path": "tables/tab_conditional_stage2.tex",
+      "exists": true,
+      "tracked_in_git": true,
+      "size_bytes": 2757,
+      "sha256": "e15ef5889c1fad83d7482f12c0ffea5098f8a0026302856d8881b05049dd5580"
+    },
+    "table_tab_cv_significance.tex": {
+      "path": "tables/tab_cv_significance.tex",
+      "exists": true,
+      "tracked_in_git": true,
+      "size_bytes": 6425,
+      "sha256": "58ac9e8b6f7280b6c962a69c74294f15714b29135ecc125b39b37b200380dc11"
+    },
+    "table_tab_latency.tex": {
+      "path": "tables/tab_latency.tex",
+      "exists": true,
+      "tracked_in_git": true,
+      "size_bytes": 2757,
+      "sha256": "df125dae84510d3cd6bfaf482f99fc5e4bf4a6bec9fa84fede9b648a6f465fdc"
+    },
+    "table_tab_main_results.tex": {
+      "path": "tables/tab_main_results.tex",
+      "exists": true,
+      "tracked_in_git": true,
+      "size_bytes": 2162,
+      "sha256": "cecbd2951497fafbc24e5850649586f79caf2d81ee063f65682c6c25ec55006e"
+    },
+    "table_tab_sensitivity.tex": {
+      "path": "tables/tab_sensitivity.tex",
+      "exists": true,
+      "tracked_in_git": true,
+      "size_bytes": 2944,
+      "sha256": "0bba3137fa84b44ca799e412f136bf945577fb25dce952c65e12bcb88f1beb97"
+    },
+    "table_tab_shap.tex": {
+      "path": "tables/tab_shap.tex",
+      "exists": true,
+      "tracked_in_git": true,
+      "size_bytes": 3519,
+      "sha256": "dc9b13b4583ee37da0c3a85de15cb0236ff493cd5abd33e686b703e74cc30ab8"
+    },
+    "table_tab_single_split_significance.tex": {
+      "path": "tables/tab_single_split_significance.tex",
+      "exists": true,
+      "tracked_in_git": true,
+      "size_bytes": 9214,
+      "sha256": "2f74d507b5d674d8101ab3ef124a5a2358ab9b6d936f2309b2553b2cb6259177"
+    },
+    "table_tab_temporal_cv.tex": {
+      "path": "tables/tab_temporal_cv.tex",
+      "exists": true,
+      "tracked_in_git": true,
+      "size_bytes": 6890,
+      "sha256": "7f99585740d7c9ab75f1c0f544d0800957be1ee32b251d1dad01a360507cbca1"
+    },
+    "table_tab_temporal_cv_top35.tex": {
+      "path": "tables/tab_temporal_cv_top35.tex",
+      "exists": true,
+      "tracked_in_git": true,
+      "size_bytes": 5806,
+      "sha256": "5511c40d0e08089e3c4e3e6d520f2c7b714aac3a1b7567dc1cad47deae14bbe5"
+    },
+    "figure_dataset_characteristics.pdf": {
+      "path": "figures/dataset_characteristics.pdf",
+      "exists": true,
+      "tracked_in_git": true,
+      "size_bytes": 19897,
+      "sha256": "7ea29f7e6a189e6d5b889411d547d61e5b26ff751a32f6c2a87f2e0779eda239"
+    },
+    "figure_dev_long_tail.pdf": {
+      "path": "figures/dev_long_tail.pdf",
+      "exists": true,
+      "tracked_in_git": true,
+      "size_bytes": 61795,
+      "sha256": "64d84718cc6680afb0e9bcf8dfb2e3602e508f4f9d0128935c69576609084166"
+    },
+    "figure_perf_grouped_bar.pdf": {
+      "path": "figures/perf_grouped_bar.pdf",
+      "exists": true,
+      "tracked_in_git": true,
+      "size_bytes": 24415,
+      "sha256": "b8204038a1d49af0a2ee38078d5ab2ab41acc74fdef09722b76c9d023543b949"
+    },
+    "figure_proto_similarity_heatmap.pdf": {
+      "path": "figures/proto_similarity_heatmap.pdf",
+      "exists": true,
+      "tracked_in_git": true,
+      "size_bytes": 27133,
+      "sha256": "a62134bf24478c654c8c5af817347a62b7afd2922d3357bd0e48b254d4dd4c82"
+    },
+    "figure_stage1_recall_curve.pdf": {
+      "path": "figures/stage1_recall_curve.pdf",
+      "exists": true,
+      "tracked_in_git": true,
+      "size_bytes": 30578,
+      "sha256": "e3ce6934fa4f56079421524cb54871915fe0fd5672f8557f416fe6ce638912cc"
+    }
+  },
+  "findings": {
+    "C-1": {
+      "finding_id": "C-1",
+      "status": "confirmed_tracked_code_and_csv_msr_conditional",
+      "required_checks_passed": true,
+      "checks_passed_count": 5,
+      "checks_total_count": 5,
+      "failed_checks": [],
+      "checks": {
+        "temporal_code_paths_confirmed_opening_vs_fix_time_only": true,
+        "all_4_repos_zero_created_at_test_boundary_ties": true,
+        "all_4_repos_nonzero_csv_unclosed_prior_30d_pairs": true,
+        "all_4_repos_ltr_train_sample_unclosed_gt_10pct": true,
+        "optional_msr_checks_consistent_if_supplied": true
+      },
+      "explanation": "Opening-time vs. completion-time code gap and conservative CSV Changed unclosed rates confirmed; exact Mozilla MSR 2013 FIXED/assigned_to rates remain conditional (raw MSR JSONs not supplied).",
+      "tracked_csv_evidence_status": "confirmed",
+      "optional_msr_exact_fixed_status": "conditional_unavailable_raw_msr2013_not_supplied",
+      "optional_stage1_recall_status": "skipped_by_flag",
+      "tracked_csv_closed_at_leakage": {
+        "Eclipse IDE": {
+          "basis": "conservative_csv_changed_timestamp (closed_at >= query_ts)",
+          "filtering_condition": "train_bugs=resolvable[:-200], test_bugs=resolvable[-200:], sorted by (created_at, str(bug.id)); conservative unclosed check uses CSV Changed timestamp closed_at >= query_ts",
+          "created_at_boundary_ties_test_le_train_max": 0,
+          "train_bugs_unclosed_at_T_split": {
+            "numerator": 103,
+            "denominator": 9362,
+            "pct": 1.1
+          },
+          "per_test_query_unclosed_prior_train_bugs": {
+            "mean": 48.13,
+            "min": 1,
+            "max": 103
+          },
+          "test_prior_30d_pairs_closed_ge_query": {
+            "numerator": 72,
+            "denominator": 128,
+            "pct": 56.25
+          },
+          "test_prior_90d_pairs_closed_ge_query": {
+            "numerator": 455,
+            "denominator": 1438,
+            "pct": 31.64
+          },
+          "ltr_train_500_sample_prior_unclosed_pct": {
+            "n_sampled_queries": 500,
+            "mean_pct": 11.94,
+            "median_pct": 9.17,
+            "max_pct": 100.0
+          }
+        },
+        "Mozilla Firefox": {
+          "basis": "conservative_csv_changed_timestamp (closed_at >= query_ts)",
+          "filtering_condition": "train_bugs=resolvable[:-200], test_bugs=resolvable[-200:], sorted by (created_at, str(bug.id)); conservative unclosed check uses CSV Changed timestamp closed_at >= query_ts",
+          "created_at_boundary_ties_test_le_train_max": 0,
+          "train_bugs_unclosed_at_T_split": {
+            "numerator": 195,
+            "denominator": 9389,
+            "pct": 2.08
+          },
+          "per_test_query_unclosed_prior_train_bugs": {
+            "mean": 90.27,
+            "min": 2,
+            "max": 195
+          },
+          "test_prior_30d_pairs_closed_ge_query": {
+            "numerator": 5659,
+            "denominator": 11745,
+            "pct": 48.18
+          },
+          "test_prior_90d_pairs_closed_ge_query": {
+            "numerator": 12972,
+            "denominator": 64526,
+            "pct": 20.1
+          },
+          "ltr_train_500_sample_prior_unclosed_pct": {
+            "n_sampled_queries": 500,
+            "mean_pct": 14.42,
+            "median_pct": 9.67,
+            "max_pct": 83.23
+          }
+        },
+        "Mozilla Core": {
+          "basis": "conservative_csv_changed_timestamp (closed_at >= query_ts)",
+          "filtering_condition": "train_bugs=resolvable[:-200], test_bugs=resolvable[-200:], sorted by (created_at, str(bug.id)); conservative unclosed check uses CSV Changed timestamp closed_at >= query_ts",
+          "created_at_boundary_ties_test_le_train_max": 0,
+          "train_bugs_unclosed_at_T_split": {
+            "numerator": 285,
+            "denominator": 50640,
+            "pct": 0.56
+          },
+          "per_test_query_unclosed_prior_train_bugs": {
+            "mean": 151.06,
+            "min": 5,
+            "max": 285
+          },
+          "test_prior_30d_pairs_closed_ge_query": {
+            "numerator": 12156,
+            "denominator": 69808,
+            "pct": 17.41
+          },
+          "test_prior_90d_pairs_closed_ge_query": {
+            "numerator": 20934,
+            "denominator": 289330,
+            "pct": 7.24
+          },
+          "ltr_train_500_sample_prior_unclosed_pct": {
+            "n_sampled_queries": 500,
+            "mean_pct": 13.44,
+            "median_pct": 7.27,
+            "max_pct": 99.0
+          }
+        },
+        "Thunderbird": {
+          "basis": "conservative_csv_changed_timestamp (closed_at >= query_ts)",
+          "filtering_condition": "train_bugs=resolvable[:-200], test_bugs=resolvable[-200:], sorted by (created_at, str(bug.id)); conservative unclosed check uses CSV Changed timestamp closed_at >= query_ts",
+          "created_at_boundary_ties_test_le_train_max": 0,
+          "train_bugs_unclosed_at_T_split": {
+            "numerator": 89,
+            "denominator": 2709,
+            "pct": 3.29
+          },
+          "per_test_query_unclosed_prior_train_bugs": {
+            "mean": 41.48,
+            "min": 1,
+            "max": 89
+          },
+          "test_prior_30d_pairs_closed_ge_query": {
+            "numerator": 522,
+            "denominator": 1527,
+            "pct": 34.18
+          },
+          "test_prior_90d_pairs_closed_ge_query": {
+            "numerator": 2213,
+            "denominator": 12448,
+            "pct": 17.78
+          },
+          "ltr_train_500_sample_prior_unclosed_pct": {
+            "n_sampled_queries": 500,
+            "mean_pct": 22.64,
+            "median_pct": 17.42,
+            "max_pct": 72.06
+          }
+        }
+      },
+      "msr2013_exact_fixed_and_assignee_leakage": {
+        "status": "conditional_unavailable_raw_msr2013_not_supplied",
+        "verified": false,
+        "required_when_supplied_passed": true,
+        "explanation": "Raw MSR 2013 JSONs not supplied; exact FIXED and assigned_to rates are conditional and unverified in this run.",
+        "datasets": {}
+      },
+      "stage1_top20_recall_impact": {
+        "status": "skipped_by_flag",
+        "verified": false,
+        "explanation": "Optional Stage-1 Recall@20 diagnostic skipped via --no-stage1-recall.",
+        "datasets": {}
+      }
+    },
+    "C-2": {
+      "finding_id": "C-2",
+      "status": "confirmed_code_defect_msr_conditional",
+      "required_checks_passed": true,
+      "checks_passed_count": 4,
+      "checks_total_count": 4,
+      "failed_checks": [],
+      "checks": {
+        "parse_msr2013_defines_get_latest_value": true,
+        "get_latest_value_returns_sorted_history_last": true,
+        "extracts_product_component_severity_summary_latest": true,
+        "optional_msr_checks_consistent_if_supplied": true
+      },
+      "explanation": "Tracked code defect (parse_msr2013.py get_latest_value) confirmed; empirical field mutation rates remain conditional (raw MSR JSONs not supplied).",
+      "code_defect_status": "confirmed",
+      "optional_msr_empirical_mutation_status": "conditional_unavailable_raw_msr2013_not_supplied",
+      "code_evidence": {
+        "file": "scripts/parse_msr2013.py",
+        "get_latest_value_def_lines": [
+          43
+        ],
+        "sorted_history_last_entry_lines": [
+          52
+        ],
+        "latest_field_extraction_lines": {
+          "product": [
+            94
+          ],
+          "component": [
+            95
+          ],
+          "severity": [
+            96
+          ],
+          "summary": [
+            97
+          ]
+        },
+        "confirmed_uses_final_history_entry": true
+      },
+      "empirical_mutation_rates": {
+        "status": "conditional_unavailable_raw_msr2013_not_supplied",
+        "verified": false,
+        "required_when_supplied_passed": true,
+        "explanation": "Raw MSR 2013 JSONs not supplied; empirical post-opening field mutation rates are conditional and unverified in this run.",
+        "datasets": {}
+      }
+    },
+    "M-1": {
+      "finding_id": "M-1",
+      "status": "confirmed",
+      "required_checks_passed": true,
+      "checks_passed_count": 6,
+      "checks_total_count": 6,
+      "failed_checks": [],
+      "checks": {
+        "assigner_duplicate_line_found": true,
+        "ltr_builder_duplicate_line_found": true,
+        "ltr_builder_feature_names_found": true,
+        "manuscript_table1_claims_matched_bugs_in_top_k": true,
+        "manuscript_sec3b_claims_17_dim": true,
+        "all_4_repos_have_positive_duplicate_cat_b_shap": true
+      },
+      "explanation": "All 6/6 required checks passed.",
+      "code_lines": {
+        "assigner_feature_vector_duplicate_lines": [
+          572
+        ],
+        "ltr_data_builder_duplicate_lines": [
+          152
+        ],
+        "ltr_data_builder_feature_names_line": [
+          179
+        ]
+      },
+      "manuscript_table1_claims_matched_bugs_in_top_k": true,
+      "manuscript_sec3b_claims_17_dim": true,
+      "actual_unique_nonconstant_offline_dims": 15,
+      "treeshap_cat_b_duplicate_decomposition": {
+        "Eclipse IDE": {
+          "cat_b_total": 1.970643,
+          "unique_cm_plus_smax": 1.830527,
+          "duplicate_exp_plus_knnaff": 0.140116,
+          "duplicate_share_of_cat_b_pct": 7.11,
+          "component_match_shap": 1.366833,
+          "experience_shap": 0.358346,
+          "num_past_bugs_fixed_shap": 0.087475,
+          "knn_affinity_shap": 0.232753,
+          "cosine_sim_mean_shap": 0.052641
+        },
+        "Mozilla Firefox": {
+          "cat_b_total": 1.511213,
+          "unique_cm_plus_smax": 1.33953,
+          "duplicate_exp_plus_knnaff": 0.171684,
+          "duplicate_share_of_cat_b_pct": 11.36,
+          "component_match_shap": 0.748628,
+          "experience_shap": 0.432538,
+          "num_past_bugs_fixed_shap": 0.097465,
+          "knn_affinity_shap": 0.335474,
+          "cosine_sim_mean_shap": 0.074219
+        },
+        "Mozilla Core": {
+          "cat_b_total": 1.585554,
+          "unique_cm_plus_smax": 1.455037,
+          "duplicate_exp_plus_knnaff": 0.130518,
+          "duplicate_share_of_cat_b_pct": 8.23,
+          "component_match_shap": 0.855031,
+          "experience_shap": 0.160792,
+          "num_past_bugs_fixed_shap": 0.036659,
+          "knn_affinity_shap": 0.406903,
+          "cosine_sim_mean_shap": 0.093859
+        },
+        "Thunderbird": {
+          "cat_b_total": 1.232384,
+          "unique_cm_plus_smax": 0.988913,
+          "duplicate_exp_plus_knnaff": 0.24347,
+          "duplicate_share_of_cat_b_pct": 19.76,
+          "component_match_shap": 0.523802,
+          "experience_shap": 0.64709,
+          "num_past_bugs_fixed_shap": 0.178038,
+          "knn_affinity_shap": 0.311226,
+          "cosine_sim_mean_shap": 0.065432
+        }
+      }
+    },
+    "M-2": {
+      "finding_id": "M-2",
+      "status": "confirmed",
+      "required_checks_passed": true,
+      "checks_passed_count": 7,
+      "checks_total_count": 7,
+      "failed_checks": [],
+      "checks": {
+        "assigner_domain_skill_formula_found": true,
+        "base_domain_skill_formulas_found": true,
+        "base_success_rate_100_found": true,
+        "csv_loader_fix_time_hours_found": true,
+        "all_4_fix_time_medians_gt_100_hours": true,
+        "manuscript_table3_claims_days": true,
+        "manuscript_sec3_claims_specific_module_ds": true
+      },
+      "explanation": "All 7/7 required checks passed.",
+      "code_lines": {
+        "assigner_domain_skill_formula": [
+          497
+        ],
+        "base_domain_skill_formulas": [
+          123,
+          175
+        ],
+        "base_success_rate_100": [
+          130,
+          182
+        ],
+        "csv_loader_fix_time_hours": [
+          128
+        ]
+      },
+      "actual_fix_time_medians_hours": {
+        "Eclipse IDE": 552.79,
+        "Mozilla Firefox": 779.48,
+        "Mozilla Core": 855.15,
+        "Thunderbird": 768.89
+      },
+      "manuscript_table3_claims_days": true,
+      "manuscript_sec3_claims_specific_module_ds": true
+    },
+    "M-3": {
+      "finding_id": "M-3",
+      "status": "confirmed_with_nuance",
+      "required_checks_passed": true,
+      "checks_passed_count": 7,
+      "checks_total_count": 7,
+      "failed_checks": [],
+      "checks": {
+        "code_lines_cv_holm_and_generators_found": true,
+        "alkhazi_hybrid_beats_proposed_ltr_on_all_4_repos_mrr": true,
+        "alkhazi_hybrid_omitted_from_tab14_tab15_tab16a": true,
+        "alkhazi_hybrid_present_in_tab16b": true,
+        "captions_transparently_label_raw_p_strat": true,
+        "thunderbird_nominal_lt_0_05_but_holm_m2_m3_m4_gt_0_05": true,
+        "core_survives_cross_repo_holm_m4": true
+      },
+      "explanation": "Alkhazi [Hybrid Pool] CV omission from Tables 14-16A confirmed alongside transparent raw p_strat caption labeling and Thunderbird nominal (m=1) vs. familywise Holm (m=2,3,4) divergence.",
+      "code_lines": {
+        "run_all_experiments_cv_holm_keys": [
+          946,
+          951,
+          960,
+          964,
+          975,
+          979
+        ],
+        "generate_latex_tab_temporal_cv": [
+          578
+        ],
+        "generate_latex_tab_cv_significance": [
+          784
+        ]
+      },
+      "alkhazi_hybrid_present_in_canonical_cv": true,
+      "alkhazi_hybrid_present_in_tab14": false,
+      "alkhazi_hybrid_present_in_tab15": false,
+      "alkhazi_hybrid_present_in_tab16_panel_a": false,
+      "alkhazi_hybrid_present_in_tab16_panel_b": true,
+      "tab16_caption_transparently_labels_panel_b_raw_p_strat": true,
+      "tab14_caption_transparently_labels_recency_raw_p_strat": true,
+      "alkhazi_hybrid_cv_summary": {
+        "Eclipse IDE": {
+          "alkhazi_hybrid_top1_mean": 40.17,
+          "alkhazi_hybrid_mrr_mean": 0.5084,
+          "proposed_ltr_mrr_mean": 0.4821,
+          "recency_ltr_mrr_mean": 0.4687,
+          "ltr_minus_alkhazi_hybrid_mrr": -0.0263,
+          "ltr_vs_alkhazi_hybrid_p_strat": 0.0,
+          "recency_minus_alkhazi_hybrid_mrr": -0.0397,
+          "recency_vs_alkhazi_hybrid_p_strat": 0.0
+        },
+        "Mozilla Firefox": {
+          "alkhazi_hybrid_top1_mean": 20.75,
+          "alkhazi_hybrid_mrr_mean": 0.2825,
+          "proposed_ltr_mrr_mean": 0.2514,
+          "recency_ltr_mrr_mean": 0.2689,
+          "ltr_minus_alkhazi_hybrid_mrr": -0.0311,
+          "ltr_vs_alkhazi_hybrid_p_strat": 0.0,
+          "recency_minus_alkhazi_hybrid_mrr": -0.0137,
+          "recency_vs_alkhazi_hybrid_p_strat": 0.0007
+        },
+        "Mozilla Core": {
+          "alkhazi_hybrid_top1_mean": 27.64,
+          "alkhazi_hybrid_mrr_mean": 0.3588,
+          "proposed_ltr_mrr_mean": 0.3045,
+          "recency_ltr_mrr_mean": 0.344,
+          "ltr_minus_alkhazi_hybrid_mrr": -0.0543,
+          "ltr_vs_alkhazi_hybrid_p_strat": 0.0,
+          "recency_minus_alkhazi_hybrid_mrr": -0.0148,
+          "recency_vs_alkhazi_hybrid_p_strat": 0.0003
+        },
+        "Thunderbird": {
+          "alkhazi_hybrid_top1_mean": 24.69,
+          "alkhazi_hybrid_mrr_mean": 0.3401,
+          "proposed_ltr_mrr_mean": 0.3386,
+          "recency_ltr_mrr_mean": 0.3405,
+          "ltr_minus_alkhazi_hybrid_mrr": -0.0015,
+          "ltr_vs_alkhazi_hybrid_p_strat": 0.8629,
+          "recency_minus_alkhazi_hybrid_mrr": 0.0004,
+          "recency_vs_alkhazi_hybrid_p_strat": 0.9571
+        }
+      },
+      "thunderbird_recency_vs_alkhazi_tfidf_multiple_comparison_sensitivity": {
+        "nominal_unadjusted_p_strat_m1": 0.0286,
+        "holm_within_repo_alkhazi_only_m2": 0.0572,
+        "holm_within_repo_panel_b_m3": 0.0858,
+        "holm_cross_repo_4_datasets_m4": 0.0572,
+        "core_cross_repo_holm_m4": 0.0
+      }
+    },
+    "M-4": {
+      "finding_id": "M-4",
+      "status": "confirmed",
+      "required_checks_passed": true,
+      "checks_passed_count": 7,
+      "checks_total_count": 7,
+      "failed_checks": [],
+      "checks": {
+        "code_lines_schedule_maxlen_format_found": true,
+        "exactly_53_deterministic_numeric_diffs": true,
+        "section_counts_8_8_37_reconcile_to_53": true,
+        "all_53_diffs_in_eclipse_ide": true,
+        "exactly_3_crossings_of_0_01_and_0_of_0_05": true,
+        "historical_vs_repro_batch_size_mismatch_32_vs_64": true,
+        "manuscript_omits_max_length_48_disclosure": true
+      },
+      "explanation": "All 7/7 required checks passed.",
+      "total_deterministic_numeric_diffs": 53,
+      "diffs_by_section": {
+        "single_split_conditional_stage2": 8,
+        "single_split_significance": 37,
+        "single_split_test": 8
+      },
+      "all_53_in_eclipse_ide": true,
+      "threshold_crossings_0.01_and_0.05": [
+        {
+          "path": "datasets.Eclipse IDE.single_split_significance.DistilRoBERTa (Dipongkor 2023, Cand Space).paired_bootstrap.delta_mrr.p_value_holm_two_tailed",
+          "published": 0.0036,
+          "reproduced": 0.0114,
+          "thresholds_crossed": [
+            0.01
+          ]
+        },
+        {
+          "path": "datasets.Eclipse IDE.single_split_significance.DistilRoBERTa (Dipongkor 2023, Full Pool).mcnemar.p_value_exact",
+          "published": 0.0201,
+          "reproduced": 0.009,
+          "thresholds_crossed": [
+            0.01
+          ]
+        },
+        {
+          "path": "datasets.Eclipse IDE.single_split_significance.DistilRoBERTa (Dipongkor 2023, Full Pool).paired_bootstrap.delta_top1_pp.p_value_two_tailed",
+          "published": 0.0164,
+          "reproduced": 0.0063,
+          "thresholds_crossed": [
+            0.01
+          ]
+        }
+      ],
+      "historical_eclipse_meta": {
+        "batch_size": 32,
+        "epochs": 5,
+        "min_per_epoch": 14.53,
+        "epoch_losses": [
+          3.2559,
+          2.1669,
+          1.9255,
+          1.7692,
+          1.6637
+        ]
+      },
+      "reproduced_eclipse_meta": {
+        "batch_size": 64,
+        "max_length": 48,
+        "epochs": 5,
+        "min_per_epoch": 10.6,
+        "epoch_losses": [
+          3.5425,
+          2.3207,
+          2.0592,
+          1.9132,
+          1.8262
+        ]
+      },
+      "code_lines": {
+        "run_all_experiments_epoch_schedule": [
+          663
+        ],
+        "run_all_experiments_max_length_48": [
+          501,
+          1388
+        ],
+        "transformer_format_text_includes_module": [
+          161
+        ]
+      },
+      "manuscript_discloses_max_length_48": false,
+      "tracked_repro_log_distilroberta_first_split_lines": {
+        "Eclipse IDE": [
+          "[DistilRoBERTa] Epoch 1/5 | Loss: 3.5425 | Elapsed: 634.8s",
+          "[DistilRoBERTa] Epoch 2/5 | Loss: 2.3207 | Elapsed: 1287.4s",
+          "[DistilRoBERTa] Epoch 3/5 | Loss: 2.0592 | Elapsed: 1934.5s",
+          "[DistilRoBERTa] Epoch 4/5 | Loss: 1.9132 | Elapsed: 2555.8s",
+          "[DistilRoBERTa] Epoch 5/5 | Loss: 1.8262 | Elapsed: 3180.6s"
+        ],
+        "Thunderbird": [
+          "[DistilRoBERTa] Epoch 1/3 | Loss: 4.8218 | Elapsed: 257.3s",
+          "[DistilRoBERTa] Epoch 2/3 | Loss: 4.0081 | Elapsed: 515.6s",
+          "[DistilRoBERTa] Epoch 3/3 | Loss: 3.7799 | Elapsed: 771.2s",
+          "[DistilRoBERTa] Epoch 1/3 | Loss: 4.8302 | Elapsed: 231.0s",
+          "[DistilRoBERTa] Epoch 2/3 | Loss: 4.0853 | Elapsed: 462.1s"
+        ],
+        "Mozilla Firefox": [
+          "[DistilRoBERTa] Epoch 1/3 | Loss: 5.6877 | Elapsed: 807.7s",
+          "[DistilRoBERTa] Epoch 2/3 | Loss: 4.6315 | Elapsed: 1607.4s",
+          "[DistilRoBERTa] Epoch 3/3 | Loss: 4.3885 | Elapsed: 2345.2s",
+          "[DistilRoBERTa] Epoch 1/3 | Loss: 5.6857 | Elapsed: 714.8s",
+          "[DistilRoBERTa] Epoch 2/3 | Loss: 4.6558 | Elapsed: 1431.0s"
+        ],
+        "Mozilla Core": [
+          "[DistilRoBERTa] Epoch 1/2 | Loss: 5.5573 | Elapsed: 4298.9s",
+          "[DistilRoBERTa] Epoch 2/2 | Loss: 4.5225 | Elapsed: 8698.0s",
+          "[DistilRoBERTa] Epoch 1/1 | Loss: 5.5504 | Elapsed: 4209.7s"
+        ]
+      },
+      "local_untracked_checkpoint_meta": {
+        "eclipse": {
+          "status": "local_untracked_verified",
+          "epochs": 5,
+          "batch_size": 32,
+          "max_length": null,
+          "min_per_epoch": 14.53,
+          "epoch_losses": [
+            3.2559,
+            2.1669,
+            1.9255,
+            1.7692,
+            1.6637
+          ]
+        },
+        "firefox": {
+          "status": "local_untracked_verified",
+          "epochs": 3,
+          "batch_size": 64,
+          "max_length": null,
+          "min_per_epoch": 12.75,
+          "epoch_losses": [
+            5.6877,
+            4.6315,
+            4.3885
+          ]
+        },
+        "core": {
+          "status": "local_untracked_verified",
+          "epochs": 2,
+          "batch_size": 64,
+          "max_length": null,
+          "min_per_epoch": 80.25,
+          "epoch_losses": [
+            5.5573,
+            4.5225
+          ]
+        },
+        "thunderbird": {
+          "status": "local_untracked_verified",
+          "epochs": 3,
+          "batch_size": 32,
+          "max_length": null,
+          "min_per_epoch": 8.79,
+          "epoch_losses": [
+            4.8218,
+            4.0081,
+            3.7799
+          ]
+        }
+      }
+    },
+    "M-5": {
+      "finding_id": "M-5",
+      "status": "confirmed",
+      "required_checks_passed": true,
+      "checks_passed_count": 4,
+      "checks_total_count": 4,
+      "failed_checks": [],
+      "checks": {
+        "raw_rows_equal_10000": true,
+        "p3_count_equals_5735": true,
+        "p3_has_zero_e_to_z_assignees": true,
+        "p1_and_p2_span_e_to_z": true
+      },
+      "explanation": "All 4/4 required checks passed.",
+      "raw_rows": 10000,
+      "by_priority": {
+        "P1": {
+          "count": 1074,
+          "pct_of_raw": 10.74,
+          "unique_assignees": 108,
+          "min_assignee": "aeschli",
+          "max_assignee": "zhiyongl",
+          "e_to_z_count": 517,
+          "first_letters": {
+            "a": 52,
+            "b": 17,
+            "c": 24,
+            "d": 464,
+            "e": 123,
+            "f": 11,
+            "g": 12,
+            "j": 117,
+            "k": 32,
+            "l": 4,
+            "m": 18,
+            "n": 9,
+            "o": 4,
+            "p": 50,
+            "r": 14,
+            "s": 48,
+            "t": 64,
+            "v": 9,
+            "w": 1,
+            "z": 1
+          }
+        },
+        "P2": {
+          "count": 3191,
+          "pct_of_raw": 31.91,
+          "unique_assignees": 136,
+          "min_assignee": "achim.demelt",
+          "max_assignee": "wassim.melhem",
+          "e_to_z_count": 1795,
+          "first_letters": {
+            "a": 139,
+            "b": 51,
+            "c": 140,
+            "d": 1066,
+            "e": 361,
+            "f": 24,
+            "g": 14,
+            "i": 1,
+            "j": 327,
+            "k": 81,
+            "l": 20,
+            "m": 118,
+            "n": 37,
+            "o": 23,
+            "p": 195,
+            "q": 2,
+            "r": 26,
+            "s": 55,
+            "t": 480,
+            "u": 2,
+            "v": 26,
+            "w": 3
+          }
+        },
+        "P3": {
+          "count": 5735,
+          "pct_of_raw": 57.35,
+          "unique_assignees": 80,
+          "min_assignee": "a.aswani",
+          "max_assignee": "darin.eclipse",
+          "e_to_z_count": 0,
+          "first_letters": {
+            "a": 1153,
+            "b": 966,
+            "c": 1871,
+            "d": 1745
+          }
+        }
+      }
+    },
+    "M-6": {
+      "finding_id": "M-6",
+      "status": "confirmed_correlated_eval_not_leakage",
+      "required_checks_passed": true,
+      "checks_passed_count": 4,
+      "checks_total_count": 4,
+      "failed_checks": [],
+      "checks": {
+        "cv_fold_size_code_line_found": true,
+        "zero_train_test_created_at_boundary_crossings_all_20_folds": true,
+        "all_4_repos_fold5_overlap_causes_correlated_eval": true,
+        "core_coverage_below_10pct": true
+      },
+      "explanation": "Derived 0/20 train/test created_at boundary crossings (NOT data leakage), Fold-5 single-split overlap on 4/4 repos (correlated evaluation estimates), and 4.92% Core coverage.",
+      "code_lines": {
+        "run_all_experiments_fold_size": [
+          554
+        ]
+      },
+      "datasets": {
+        "Eclipse IDE": {
+          "clean_total_bugs": 9562,
+          "fold_size": 1912,
+          "test_per_fold": 478,
+          "val_range": [
+            9162,
+            9362
+          ],
+          "test_range": [
+            9362,
+            9562
+          ],
+          "total_cv_tested": 2390,
+          "corpus_coverage_pct": 24.99,
+          "trailing_untested_bugs": 2,
+          "train_test_created_at_boundary_crossings": 0,
+          "causes_data_leakage": false,
+          "causes_correlated_eval_with_single_split": true,
+          "folds": [
+            {
+              "fold": 1,
+              "train_range": [
+                0,
+                1434
+              ],
+              "train_size": 1434,
+              "test_range": [
+                1434,
+                1912
+              ],
+              "test_size": 478,
+              "untested_gap_before_fold_test": 1434,
+              "overlap_with_val_200": 0,
+              "overlap_with_test_200": 0
+            },
+            {
+              "fold": 2,
+              "train_range": [
+                0,
+                3346
+              ],
+              "train_size": 3346,
+              "test_range": [
+                3346,
+                3824
+              ],
+              "test_size": 478,
+              "untested_gap_before_fold_test": 1434,
+              "overlap_with_val_200": 0,
+              "overlap_with_test_200": 0
+            },
+            {
+              "fold": 3,
+              "train_range": [
+                0,
+                5258
+              ],
+              "train_size": 5258,
+              "test_range": [
+                5258,
+                5736
+              ],
+              "test_size": 478,
+              "untested_gap_before_fold_test": 1434,
+              "overlap_with_val_200": 0,
+              "overlap_with_test_200": 0
+            },
+            {
+              "fold": 4,
+              "train_range": [
+                0,
+                7170
+              ],
+              "train_size": 7170,
+              "test_range": [
+                7170,
+                7648
+              ],
+              "test_size": 478,
+              "untested_gap_before_fold_test": 1434,
+              "overlap_with_val_200": 0,
+              "overlap_with_test_200": 0
+            },
+            {
+              "fold": 5,
+              "train_range": [
+                0,
+                9082
+              ],
+              "train_size": 9082,
+              "test_range": [
+                9082,
+                9560
+              ],
+              "test_size": 478,
+              "untested_gap_before_fold_test": 1434,
+              "overlap_with_val_200": 200,
+              "overlap_with_test_200": 198
+            }
+          ]
+        },
+        "Mozilla Firefox": {
+          "clean_total_bugs": 9589,
+          "fold_size": 1917,
+          "test_per_fold": 479,
+          "val_range": [
+            9189,
+            9389
+          ],
+          "test_range": [
+            9389,
+            9589
+          ],
+          "total_cv_tested": 2395,
+          "corpus_coverage_pct": 24.98,
+          "trailing_untested_bugs": 4,
+          "train_test_created_at_boundary_crossings": 0,
+          "causes_data_leakage": false,
+          "causes_correlated_eval_with_single_split": true,
+          "folds": [
+            {
+              "fold": 1,
+              "train_range": [
+                0,
+                1438
+              ],
+              "train_size": 1438,
+              "test_range": [
+                1438,
+                1917
+              ],
+              "test_size": 479,
+              "untested_gap_before_fold_test": 1438,
+              "overlap_with_val_200": 0,
+              "overlap_with_test_200": 0
+            },
+            {
+              "fold": 2,
+              "train_range": [
+                0,
+                3355
+              ],
+              "train_size": 3355,
+              "test_range": [
+                3355,
+                3834
+              ],
+              "test_size": 479,
+              "untested_gap_before_fold_test": 1438,
+              "overlap_with_val_200": 0,
+              "overlap_with_test_200": 0
+            },
+            {
+              "fold": 3,
+              "train_range": [
+                0,
+                5272
+              ],
+              "train_size": 5272,
+              "test_range": [
+                5272,
+                5751
+              ],
+              "test_size": 479,
+              "untested_gap_before_fold_test": 1438,
+              "overlap_with_val_200": 0,
+              "overlap_with_test_200": 0
+            },
+            {
+              "fold": 4,
+              "train_range": [
+                0,
+                7189
+              ],
+              "train_size": 7189,
+              "test_range": [
+                7189,
+                7668
+              ],
+              "test_size": 479,
+              "untested_gap_before_fold_test": 1438,
+              "overlap_with_val_200": 0,
+              "overlap_with_test_200": 0
+            },
+            {
+              "fold": 5,
+              "train_range": [
+                0,
+                9106
+              ],
+              "train_size": 9106,
+              "test_range": [
+                9106,
+                9585
+              ],
+              "test_size": 479,
+              "untested_gap_before_fold_test": 1438,
+              "overlap_with_val_200": 200,
+              "overlap_with_test_200": 196
+            }
+          ]
+        },
+        "Mozilla Core": {
+          "clean_total_bugs": 50840,
+          "fold_size": 10168,
+          "test_per_fold": 500,
+          "val_range": [
+            50440,
+            50640
+          ],
+          "test_range": [
+            50640,
+            50840
+          ],
+          "total_cv_tested": 2500,
+          "corpus_coverage_pct": 4.92,
+          "trailing_untested_bugs": 0,
+          "train_test_created_at_boundary_crossings": 0,
+          "causes_data_leakage": false,
+          "causes_correlated_eval_with_single_split": true,
+          "folds": [
+            {
+              "fold": 1,
+              "train_range": [
+                0,
+                9668
+              ],
+              "train_size": 9668,
+              "test_range": [
+                9668,
+                10168
+              ],
+              "test_size": 500,
+              "untested_gap_before_fold_test": 9668,
+              "overlap_with_val_200": 0,
+              "overlap_with_test_200": 0
+            },
+            {
+              "fold": 2,
+              "train_range": [
+                0,
+                19836
+              ],
+              "train_size": 19836,
+              "test_range": [
+                19836,
+                20336
+              ],
+              "test_size": 500,
+              "untested_gap_before_fold_test": 9668,
+              "overlap_with_val_200": 0,
+              "overlap_with_test_200": 0
+            },
+            {
+              "fold": 3,
+              "train_range": [
+                0,
+                30004
+              ],
+              "train_size": 30004,
+              "test_range": [
+                30004,
+                30504
+              ],
+              "test_size": 500,
+              "untested_gap_before_fold_test": 9668,
+              "overlap_with_val_200": 0,
+              "overlap_with_test_200": 0
+            },
+            {
+              "fold": 4,
+              "train_range": [
+                0,
+                40172
+              ],
+              "train_size": 40172,
+              "test_range": [
+                40172,
+                40672
+              ],
+              "test_size": 500,
+              "untested_gap_before_fold_test": 9668,
+              "overlap_with_val_200": 0,
+              "overlap_with_test_200": 0
+            },
+            {
+              "fold": 5,
+              "train_range": [
+                0,
+                50340
+              ],
+              "train_size": 50340,
+              "test_range": [
+                50340,
+                50840
+              ],
+              "test_size": 500,
+              "untested_gap_before_fold_test": 9668,
+              "overlap_with_val_200": 200,
+              "overlap_with_test_200": 200
+            }
+          ]
+        },
+        "Thunderbird": {
+          "clean_total_bugs": 2909,
+          "fold_size": 581,
+          "test_per_fold": 145,
+          "val_range": [
+            2509,
+            2709
+          ],
+          "test_range": [
+            2709,
+            2909
+          ],
+          "total_cv_tested": 725,
+          "corpus_coverage_pct": 24.92,
+          "trailing_untested_bugs": 4,
+          "train_test_created_at_boundary_crossings": 0,
+          "causes_data_leakage": false,
+          "causes_correlated_eval_with_single_split": true,
+          "folds": [
+            {
+              "fold": 1,
+              "train_range": [
+                0,
+                436
+              ],
+              "train_size": 436,
+              "test_range": [
+                436,
+                581
+              ],
+              "test_size": 145,
+              "untested_gap_before_fold_test": 436,
+              "overlap_with_val_200": 0,
+              "overlap_with_test_200": 0
+            },
+            {
+              "fold": 2,
+              "train_range": [
+                0,
+                1017
+              ],
+              "train_size": 1017,
+              "test_range": [
+                1017,
+                1162
+              ],
+              "test_size": 145,
+              "untested_gap_before_fold_test": 436,
+              "overlap_with_val_200": 0,
+              "overlap_with_test_200": 0
+            },
+            {
+              "fold": 3,
+              "train_range": [
+                0,
+                1598
+              ],
+              "train_size": 1598,
+              "test_range": [
+                1598,
+                1743
+              ],
+              "test_size": 145,
+              "untested_gap_before_fold_test": 436,
+              "overlap_with_val_200": 0,
+              "overlap_with_test_200": 0
+            },
+            {
+              "fold": 4,
+              "train_range": [
+                0,
+                2179
+              ],
+              "train_size": 2179,
+              "test_range": [
+                2179,
+                2324
+              ],
+              "test_size": 145,
+              "untested_gap_before_fold_test": 436,
+              "overlap_with_val_200": 0,
+              "overlap_with_test_200": 0
+            },
+            {
+              "fold": 5,
+              "train_range": [
+                0,
+                2760
+              ],
+              "train_size": 2760,
+              "test_range": [
+                2760,
+                2905
+              ],
+              "test_size": 145,
+              "untested_gap_before_fold_test": 436,
+              "overlap_with_val_200": 0,
+              "overlap_with_test_200": 145
+            }
+          ]
+        }
+      }
+    },
+    "Mod-1": {
+      "finding_id": "Mod-1",
+      "status": "confirmed",
+      "required_checks_passed": true,
+      "checks_passed_count": 3,
+      "checks_total_count": 3,
+      "failed_checks": [],
+      "checks": {
+        "manuscript_eq3_claims_severity_appended": true,
+        "all_5_code_locations_found": true,
+        "wsm_slower_than_ltr_on_3_of_4_repos": true
+      },
+      "explanation": "All 3/3 required checks passed.",
+      "manuscript_eq3_claims_severity_appended": true,
+      "code_lines": {
+        "assigner_compute_semantic_weights_appends_severity": [
+          852
+        ],
+        "assigner_ltr_uses_new_dense_no_severity": [
+          547
+        ],
+        "ltr_data_builder_no_severity": [
+          80
+        ],
+        "run_all_experiments_wsm_no_severity": [
+          250
+        ],
+        "latency_benchmark_wsm_calls_assign": [
+          483,
+          487
+        ]
+      },
+      "table12_wsm_vs_ltr_mean_ms": {
+        "Eclipse IDE": {
+          "ltr_k20_mean_ms": 56.044,
+          "wsm_k20_mean_ms": 58.785,
+          "wsm_slower_than_ltr": true
+        },
+        "Mozilla Firefox": {
+          "ltr_k20_mean_ms": 56.696,
+          "wsm_k20_mean_ms": 78.184,
+          "wsm_slower_than_ltr": true
+        },
+        "Mozilla Core": {
+          "ltr_k20_mean_ms": 168.88,
+          "wsm_k20_mean_ms": 155.544,
+          "wsm_slower_than_ltr": false
+        },
+        "Thunderbird": {
+          "ltr_k20_mean_ms": 33.658,
+          "wsm_k20_mean_ms": 65.957,
+          "wsm_slower_than_ltr": true
+        }
+      }
+    },
+    "Mod-2": {
+      "finding_id": "Mod-2",
+      "status": "confirmed",
+      "required_checks_passed": true,
+      "checks_passed_count": 4,
+      "checks_total_count": 4,
+      "failed_checks": [],
+      "checks": {
+        "manuscript_sec3b_states_row_index_masking": true,
+        "actual_builder_timestamp_mask_line_found": true,
+        "ltr_trainer_cross_validate_shuffles_line_found": true,
+        "cross_validate_not_called_in_run_all_experiments": true
+      },
+      "explanation": "All 4/4 required checks passed.",
+      "manuscript_sec3b_states_row_index_masking": true,
+      "actual_builder_timestamp_mask_line": [
+        105
+      ],
+      "ltr_trainer_cross_validate_shuffles_line": [
+        86
+      ],
+      "cross_validate_called_in_run_all_experiments": false
+    },
+    "Mod-3": {
+      "finding_id": "Mod-3",
+      "status": "confirmed",
+      "required_checks_passed": true,
+      "checks_passed_count": 3,
+      "checks_total_count": 3,
+      "failed_checks": [],
+      "checks": {
+        "sweep_and_proto_sens_lines_found": true,
+        "table13_set_a_equals_200bug_test_split_all_4_repos": true,
+        "table13_caption_omits_split_name": true
+      },
+      "explanation": "All 3/3 required checks passed.",
+      "k_val_sweep_line": [
+        1266
+      ],
+      "alpha_val_sweep_line": [
+        1281
+      ],
+      "proto_sens_line": [
+        1343
+      ],
+      "table13_set_a_equals_200bug_test_split": {
+        "Eclipse IDE": true,
+        "Mozilla Firefox": true,
+        "Mozilla Core": true,
+        "Thunderbird": true
+      },
+      "table13_caption_names_split": false
+    },
+    "Mod-4": {
+      "finding_id": "Mod-4",
+      "status": "confirmed",
+      "required_checks_passed": true,
+      "checks_passed_count": 3,
+      "checks_total_count": 3,
+      "failed_checks": [],
+      "checks": {
+        "canonical_generated_at_is_2026_12_09": true,
+        "dataset_provenance_has_multiple_dates": true,
+        "structural_diffs_8_add_1_omit_20_order": true
+      },
+      "explanation": "All 3/3 required checks passed.",
+      "canonical_generated_at": "2026-12-09T00:40:20.750800",
+      "dataset_rerun_dates": {
+        "Eclipse IDE": "2026-12-23",
+        "Mozilla Firefox": "2026-12-09",
+        "Mozilla Core": "2026-12-23T21:59:28.985110",
+        "Thunderbird": "2026-12-09"
+      },
+      "structural_diff_counts_vs_clean_repro": {
+        "schema_key_addition": 8,
+        "schema_or_key_order_diff": 20,
+        "schema_key_omission": 1
+      }
+    },
+    "Mod-5": {
+      "finding_id": "Mod-5",
+      "status": "confirmed",
+      "required_checks_passed": true,
+      "checks_passed_count": 3,
+      "checks_total_count": 3,
+      "failed_checks": [],
+      "checks": {
+        "eclipse_weighted_spw_significantly_below_no_spw": true,
+        "eclipse_p_0_0294_omitted_from_manuscript": true,
+        "holm_zero_mult_line_found": true
+      },
+      "explanation": "All 3/3 required checks passed.",
+      "weighted_spw_vs_no_spw_cv_mrr": {
+        "Eclipse IDE": {
+          "delta_mrr": -0.0053,
+          "p_strat": 0.0294
+        },
+        "Mozilla Firefox": {
+          "delta_mrr": -0.0013,
+          "p_strat": 0.5061
+        },
+        "Mozilla Core": {
+          "delta_mrr": 0.0014,
+          "p_strat": 0.3498
+        },
+        "Thunderbird": {
+          "delta_mrr": -0.0027,
+          "p_strat": 0.5636
+        }
+      },
+      "eclipse_p_0_0294_mentioned_in_manuscript": false,
+      "holm_zero_mult_line": [
+        413
+      ]
+    },
+    "Mod-6": {
+      "finding_id": "Mod-6",
+      "status": "confirmed",
+      "required_checks_passed": true,
+      "checks_passed_count": 3,
+      "checks_total_count": 3,
+      "failed_checks": [],
+      "checks": {
+        "csv_and_parse_summary_lines_found": true,
+        "repro_report_42_50_47_00_error_line_found": true,
+        "actual_canonical_and_repro_are_46_0_49_0": true
+      },
+      "explanation": "All 3/3 required checks passed.",
+      "csv_loader_summary_to_description_lines": [
+        58,
+        80
+      ],
+      "parse_msr_summary_line": [
+        126
+      ],
+      "repro_report_42_50_47_00_lines": [
+        94
+      ],
+      "repro_report_err_line_text": "| **Eclipse IDE** | Alkhazi et al. (2020) [TF-IDF Pool] | `30.50 / 42.50 / 47.00 / 0.3811` | `30.50 / 42.50 / 47.00 / 0.3811` | **EXACT** |",
+      "actual_canonical_eclipse_alkhazi_tfidf": {
+        "top1": 30.5,
+        "top3": 46.0,
+        "top5": 49.0,
+        "mrr": 0.3811,
+        "evaluated": 200
+      },
+      "actual_repro_eclipse_alkhazi_tfidf": {
+        "top1": 30.5,
+        "top3": 46.0,
+        "top5": 49.0,
+        "mrr": 0.3811,
+        "evaluated": 200
+      }
+    },
+    "Min-1": {
+      "finding_id": "Min-1",
+      "status": "confirmed",
+      "required_checks_passed": true,
+      "checks_passed_count": 2,
+      "checks_total_count": 2,
+      "failed_checks": [],
+      "checks": {
+        "manuscript_claims_lt_0_004": true,
+        "two_repos_exceed_0_004": true
+      },
+      "explanation": "All 2/2 required checks passed.",
+      "manuscript_claims_lt_0_004": true,
+      "actual_wsm_spw_smoothing_mrr_spans": {
+        "Eclipse IDE": 0.0042,
+        "Mozilla Firefox": 0.0036,
+        "Mozilla Core": 0.0036,
+        "Thunderbird": 0.0046
+      },
+      "repos_exceeding_0_004": [
+        "Eclipse IDE",
+        "Thunderbird"
+      ]
+    },
+    "Min-2": {
+      "finding_id": "Min-2",
+      "status": "confirmed",
+      "required_checks_passed": true,
+      "checks_passed_count": 2,
+      "checks_total_count": 2,
+      "failed_checks": [],
+      "checks": {
+        "manuscript_contains_14_9": true,
+        "exact_ratio_rounds_to_14_8": true
+      },
+      "explanation": "All 2/2 required checks passed.",
+      "core_cat_a_exact": 0.822993,
+      "core_cat_d_exact": 0.055446,
+      "exact_ratio": 14.8431,
+      "from_4dp_rounded_table_ratio": 14.8556,
+      "manuscript_contains_14_9": true
+    },
+    "Min-3": {
+      "finding_id": "Min-3",
+      "status": "confirmed",
+      "required_checks_passed": true,
+      "checks_passed_count": 3,
+      "checks_total_count": 3,
+      "failed_checks": [],
+      "checks": {
+        "fig4c_ylim_line_found": true,
+        "fig6_ylim_line_found": true,
+        "firefox_and_core_clipped_above_92": true
+      },
+      "explanation": "All 3/3 required checks passed.",
+      "fig4c_ylim_line": [
+        186
+      ],
+      "fig6_ylim_line": [
+        245
+      ],
+      "in_train_upper_bounds_pct": {
+        "Eclipse IDE": 78.5,
+        "Mozilla Firefox": 96.5,
+        "Mozilla Core": 97.0,
+        "Thunderbird": 90.5
+      },
+      "clipped_above_92": [
+        "Mozilla Firefox",
+        "Mozilla Core"
+      ]
+    },
+    "Min-4": {
+      "finding_id": "Min-4",
+      "status": "confirmed",
+      "required_checks_passed": true,
+      "checks_passed_count": 4,
+      "checks_total_count": 4,
+      "failed_checks": [],
+      "checks": {
+        "drift1_contrib5_confirmed": true,
+        "drift2_sec4a_order_confirmed": true,
+        "drift3_sec5b_heading_confirmed": true,
+        "drift4_sec5d_opening_confirmed": true
+      },
+      "explanation": "All 4/4 required checks passed.",
+      "pdf_verified_drifts": {
+        "contrib5_recency_augmented_extension": {
+          "in_main_pdf": true,
+          "in_highlighted_pdf": false
+        },
+        "sec4a_sentence_order_default_hp_before_5fold": {
+          "main_pdf_default_hp_before_5fold": true,
+          "highlighted_pdf_default_hp_before_5fold": false
+        },
+        "sec5b_item3_heading_includes_and_recency": {
+          "in_main_pdf": true,
+          "in_highlighted_pdf": false
+        },
+        "sec5d_opening_includes_bootstrap_holm": {
+          "in_main_pdf": true,
+          "in_highlighted_pdf": false
+        }
+      }
+    },
+    "Min-5": {
+      "finding_id": "Min-5",
+      "status": "confirmed",
+      "required_checks_passed": true,
+      "checks_passed_count": 3,
+      "checks_total_count": 3,
+      "failed_checks": [],
+      "checks": {
+        "alg1_line24_computes_unused_score_wsm": true,
+        "p2_has_acute_Cubranic": true,
+        "p25_ref5_has_caron_Cubranic": true
+      },
+      "explanation": "All 3/3 required checks passed.",
+      "alg1_line24_computes_unused_score_wsm": true,
+      "p2_has_acute_Cubranic": true,
+      "p25_ref5_has_caron_Cubranic": true
+    }
+  }
+}
