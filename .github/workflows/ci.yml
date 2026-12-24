@@ -181,3 +181,25 @@ jobs:
       - name: Verify reproduction evidence SHA-256 manifest, JSON reconciliation & PDF parity
         run: |
           python scripts/verify_repro_evidence.py
+
+      - name: Run public-clone scientific integrity audit verification (fail-closed)
+        run: |
+          python scripts/verify_scientific_integrity_audit.py --no-msr --no-stage1-recall --output-json /tmp/scientific_integrity_audit_public.json
+          python -c "
+          import json
+          from pathlib import Path
+          d = json.loads(Path('/tmp/scientific_integrity_audit_public.json').read_text(encoding='utf-8'))
+          assert d['verification_summary']['overall_required_checks_passed'] is True
+          assert d['metadata']['mode'] == 'public_tracked_only_no_msr'
+          assert d['metadata']['msr_archive_label'] is None
+          assert d['metadata']['working_tree_dirty'] is False
+          assert d['tables_and_pdf_parity_baseline']['all_11_tables_exact_match'] is True
+          assert d['tables_and_pdf_parity_baseline']['all_data_decimals_present_in_main_pdf'] is True
+          assert d['findings']['C-1']['optional_msr_exact_fixed_status'] == 'conditional_unavailable_raw_msr2013_not_supplied'
+          assert d['findings']['C-2']['optional_msr_empirical_mutation_status'] == 'conditional_unavailable_raw_msr2013_not_supplied'
+          print('Public-clone scientific integrity audit CI assertions PASSED (23/23 required gates)')
+          "
+
+      - name: Run fail-closed scientific integrity verifier regression tests
+        run: |
+          python scripts/test_verify_scientific_integrity_audit.py
