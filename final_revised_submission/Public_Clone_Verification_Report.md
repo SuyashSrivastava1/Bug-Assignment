@@ -1,13 +1,13 @@
 # Automated Verification Report (Access-2026-58588)
 
-- **Run timestamp (UTC):** `2026-12-23T19:36:49Z`
-- **Git commit SHA:** `bcdaf4fddfd14f543cd17f13e6ad99345b03b8ec`
+- **Run timestamp (UTC):** `2026-12-24T00:14:25Z`
+- **Git commit SHA:** `f4580565b0aecacc97a378123bb227c50c9ede19`
 - **Environment:** `Windows-11-10.0.26300-SP0`, `Python 3.13.7`
 - **Command:** `python scripts/verify_consistency.py --public-clone-only --report-path final_revised_submission/Public_Clone_Verification_Report.md`
 - **Execution mode:** Public repository clone simulation (Group A + tracked Group B only; local untracked LaTeX sources & private response files excluded)
 - **Verification scope:** Artifact-parity checks (JSON vs. LaTeX tables/figures/PDFs/README) and Python model source-import checks (`BugAssigner`, `LTRDataBuilder`, `AlkhaziLTRBaseline`, `TransformerBugClassifier`).
 - **Full experiment execution:** **Not executed** by this script (run `scripts/run_all_experiments.py` separately for computational reproduction).
-- **Submission dir (`--submission-dir`):** `C:\Users\Suyas\AppData\Local\Temp\bug_assignment_final_clone\final_revised_submission`
+- **Submission dir (`--submission-dir`):** `C:\Users\Suyas\Desktop\coding\Projects\Bug Classification\final_revised_submission`
 - **Local source dir (`--source-dir`):** `None`
 - **Response DOCX:** `None`
 - **Response PDF:** `None`

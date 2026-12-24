@@ -1,63 +1,47 @@
-# End-to-End Reproducibility, CI Hardening & Deterministic Model Loading Audit (Access-2026-58588)
+# End-to-End Reproducibility, Checkpoint Provenance & CI Audit Report (Access-2026-58588)
 
-**Audit Date:** 2026-12-23  
+**Audit Date:** 2026-12-24  
 **Repository:** `https://github.com/SuyashSrivastava1/Bug-Assignment`  
-**Verified Live CI Commit SHA:** `ff5408e` (following clean-clone test verification at `bcdaf4fddfd14f543cd17f13e6ad99345b03b8ec`)  
-**Live GitHub Actions CI Run:** `https://github.com/SuyashSrivastava1/Bug-Assignment/actions/runs/51421495288` (**`completed` / `success`**)  
-**Environment:** `Windows-11-10.0.26300-SP0`, `Python 3.13.7`, CPU-only (`Intel Core Ultra 5 125U`, `16.59 GB RAM`)
+**Verified Live CI Commit SHA:** `f4580565b0aecacc97a378123bb227c50c9ede19`  
+**Latest Verified GitHub Actions CI Run:** `https://github.com/SuyashSrivastava1/Bug-Assignment/actions/runs/51461079396` (**`completed` / `success`**, `10/10` steps; supersedes run `51422534119` on `1090479749bc0bf2434ae6909e603d35e59c068a` and run `51421495288` on `ff5408e`)  
+**Benchmark Environment:** `Windows-11-10.0.26300-SP0`, `Python 3.13.7`, CPU-only (`Intel Core Ultra 5 125U`, `16.59 GB RAM`)
 
 ---
 
-## 1. GitHub Actions CI Hardening (Phases 1 & 4)
+## 1. Distinct Verification Scopes (Not Merged)
 
-- **Root Causes Fixed:**
-  1. `.github/workflows/ci.yml` previously had an unquoted `sentence-transformers>=2.7,<3.0` constraint that bash parsed as I/O redirection (`3.0: No such file or directory`).
-  2. `psutil` (imported by `scripts/run_latency_benchmark.py`) was missing from `requirements.txt` and CI installation.
-  3. The inline Alkhazi strict-timestamp CI check passed positional arguments to `Bug(...)` instead of keyword arguments (`module=`, `product=`, `created_at=`).
-- **Fixes Applied:**
-  - Upgraded CI to **Python 3.13**, CPU-only PyTorch (`--index-url https://download.pytorch.org/whl/cpu`), properly quoted version constraints (`sentence-transformers==2.7.0`, `xgboost==2.1.4`, `psutil>=5.9,<8.0`, etc.), and pip dependency caching.
-  - Added automated CI verification for all 7 model/script imports, CLI `--help` startup, pinned HuggingFace revision enforcement, strict offline-loading `FileNotFoundError` behavior, real `AlkhaziLTRBaseline.train()` / `rank_test_bugs()` strict-timestamp isolation, and `scripts/verify_consistency.py --public-clone-only`.
-- **Live CI Result:** Run `51421495288` (`https://github.com/SuyashSrivastava1/Bug-Assignment/actions/runs/51421495288`) completed with **`conclusion: success`** across all 9 workflow steps on `ubuntu-latest` (no local model weights or private submission files required).
+To avoid overstating coverage, each verification scope is reported separately:
 
----
-
-## 2. Exact Pinned Model Revisions & Complete Dependency Lock (Phases 2 & 5)
-
-- **Pinned Revisions Enforced in Code (Zero Silent Network Fallback):**
-  - `src/models/assigner.py` (`PINNED_SENTENCE_TRANSFORMER_REVISIONS` + `load_offline_sentence_transformer()`): passes `revision="1110a243fdf4706b3f48f1d95db1a4f5529b4d41"` and `local_files_only=True` directly to `huggingface_hub.snapshot_download()` for `sentence-transformers/all-MiniLM-L6-v2` (works on `sentence-transformers==2.7.0` and `3.x+`), raising an actionable `FileNotFoundError` with exact `huggingface-cli download ... --revision ...` commands when the cache is absent. Reused by `scripts/run_stage1_diagnostics.py`.
-  - `src/models/transformer_classifier.py` (`PINNED_TRANSFORMER_REVISIONS`): defaults `revision="fb53ab8802853c8e4fbdbcd0529f21fc6f459b2b"` for `distilroberta-base` and passes `revision=self.revision, local_files_only=True` to both `AutoTokenizer.from_pretrained()` and `AutoModelForSequenceClassification.from_pretrained()` in `fit()`, while `load()` strictly reads from the local fine-tuned checkpoint directory.
-- **Complete Transitive Environment Lock (`requirements-lock.txt`):**
-  - Regenerated from `python -m pip freeze` in the verified `Python 3.13.7` CPU-only environment (`104` pinned direct and transitive packages, including `numpy==2.5.2`, `scipy==1.17.1`, `pandas==3.0.3`, `scikit-learn==1.8.0`, `xgboost==2.1.4`, `torch==2.13.0`, `transformers==4.57.6`, `sentence-transformers==2.7.0`, `huggingface-hub==0.36.2`, `tokenizers==0.22.2`, `shap==0.49.1`, `matplotlib==3.10.9`, `psutil==7.2.2`, `pdfplumber==0.11.10`, `python-docx==1.2.0`), with explicit CPU PyTorch index notes and pinned HuggingFace commit hashes.
+| Verification Scope | Environment / Commit | Status | Passed / Failed / Skipped | Notes |
+| :--- | :--- | :---: | :---: | :--- |
+| **A. GitHub Actions Linux CI** (imports, CLI `--help`, pinned MiniLM/Tokenizer/Model revisions, Transformer metadata validation, Alkhazi strict-timestamp, pinned-MiniLM `test_model.py --unit-only`, `--public-clone-only`) | `ubuntu-latest`, Python 3.13, CPU PyTorch (`f458056`, run `51461079396`) | **PASS** | `10/10` steps (`0` fail) | Compatible Linux CPU ranges (does not force Windows-only lock wheels) |
+| **B. Local Unit & Regression Suite** (`python test_model.py --unit-only`) | Windows 11, Python 3.13.7 (`f458056`) | **PASS** | `92 PASS / 0 FAIL / 1 SKIP` (`20 s`) | Covers models, SPW, scrubber, Eclipse CSV, Bugzilla corpus, 12 strict-timestamp tests, 5 pinned-revision tests (incl. separate Tokenizer & Model calls), 3 offline-load tests, stale-LTR rejection test, and 8 Transformer cache/metadata tests |
+| **C. Fresh-Clone Eclipse LTR Evaluation (`test_model.py --quick` & full)** | Windows 11, Python 3.13.7 (isolated temp LTR, original thresholds preserved) | **PASS** | `--quick`: `89 PASS / 0 FAIL / 6 SKIP` (`61.1 s`); full: `89 PASS / 0 FAIL / 6 SKIP` (`139.6 s`) | Separate evaluation from the canonical 4-dataset benchmark; always trains a fresh temporary LTR checkpoint strictly on `train_bugs` inside `tempfile.TemporaryDirectory()` |
+| **D. Two-Isolated-Directory LTR Repeatability (`test_model.py --quick` protocol)** | Two independent `tempfile.TemporaryDirectory()` working dirs (`f458056`) | **PASS** | `8/8` checks exact (`max_abs_diff = 0.000e+00`) | Bit-for-bit identical train/test bug IDs (`9,362` / `200`), groups (`7,358` / `59,060` rows), feature matrix `X`, labels `y`, ranked predictions/scores, Top-1/3/5 (`23.50%/42.50%/46.50%`), and MRR (`0.333941`) |
+| **E. Thunderbird End-to-End Smoke Benchmark (`--skip-transformer`)** | Fresh public clone, `seed=42`, 2 runs from scratch | **PASS** | `40/40` built-in assertions each (`0` non-latency diffs) | Bit-for-bit identical across Run 1 & Run 2 and exact match to `results/canonical_results.json` (`37.00% / 0.4607` Hybrid SPW + LTR) |
+| **F. Full 4-Dataset Computational Reproduction (incl. DistilRoBERTa fine-tuning)** | Not re-executed in fresh public clone | **NOT EXECUTED** | — | Requires >5 CPU hours across Eclipse, Firefox, Mozilla Core, and Thunderbird plus pre-cached pinned HF revisions |
 
 ---
 
-## 3. Fresh Public-Clone Test Suite & Verification Results (Phase 3)
+## 2. LTR Checkpoint Provenance (`test_model.py`)
 
-All checks below were executed inside a fresh clone of `https://github.com/SuyashSrivastava1/Bug-Assignment.git` (`bcdaf4fddfd14f543cd17f13e6ad99345b03b8ec`, `%TEMP%\bug_assignment_final_clone`):
-
-| Category / Command | Exit Code | Passed | Failed | Skipped | Runtime | Key Metrics / Notes |
-| :--- | :---: | :---: | :---: | :---: | :---: | :--- |
-| **Live GitHub Actions CI** (`ff5408e`, run `51421495288`) | `0` | **9/9 steps** | **0** | **0** | ~2.5 min | Imports, CLI `--help`, pinned revisions, offline loading, Alkhazi strict-timestamp, `--public-clone-only` |
-| `python test_model.py --unit-only` | `0` | **76** | **0** | **7** *(6 ignored `data/bugzilla/` + 1 `--unit-only`)* | `8.90 s` | Includes 4 pinned-revision tests, 3 offline-loading tests, and 12 strict temporal-isolation tests (incl. real `Alkhazi.train()` & `rank_test_bugs()`) |
-| `python test_model.py --quick` | `0` | **89** | **0** | **6** *(ignored `data/bugzilla/`)* | `61.12 s` | Temporary LTR trained strictly on chronological `train_bugs` (`200`-bug Eclipse test: **Top-1 `23.50%`**, **Top-3 `42.50%`**, **Top-5 `46.50%`**, **MRR `0.3339`**) |
-| `python test_model.py` (full) | `0` | **89** | **0** | **6** *(ignored `data/bugzilla/`)* | `139.55 s` | Temporary LTR trained strictly on chronological `train_bugs` (`1,912`-bug Eclipse test: **Top-1 `21.97%`**, **Top-3 `42.31%`**, **Top-5 `47.86%`**, **MRR `0.3255`**) |
-| `python scripts/verify_consistency.py --public-clone-only` | `0` | **332** | **0** | **3** *(untracked local LaTeX sources & private `.docx`/`.pdf`)* | ~15 s | Verifies `canonical_results.json` vs. `tables/*.tex`, `figures/*.pdf`, `README.md`, `Main_Manuscript.pdf`, `Highlighted_Manuscript.pdf`, and Python imports |
-
-### Resolution of Fresh-Clone `test_model.py` Failures (Zero Threshold Weakening)
-- Previously, because `/models/` is gitignored, `test_model.py` Section 4 silently fell back to untrained WSM-SPW (`5.00%` Top-1 on `--quick`; `2.35%` Top-1 on full) when `models/ltr_ranker.json` was missing, causing 6–7 assertion failures.
-- **Fix Applied:** Section 4 of `test_model.py` now sorts Eclipse bugs strictly chronologically by `(b.created_at, str(b.id))`, builds strictly-prior `train_devs` via `build_developers_for_subset(train_bugs, ...)`, loads `models/ltr_ranker.json` if present, and otherwise trains a temporary XGBoost LambdaMART model strictly on `train_bugs` inside `tempfile.TemporaryDirectory()` (zero test-set leakage, zero repository mutations). All original accuracy thresholds (`Top-1 > 15%`, `Top-3 > 30%`, `Top-5 > 40%`, `MRR > 0.15`, per-severity `> 10%/20%`) remain completely unchanged and pass in both `--quick` and full modes.
+- **Defect Eliminated:** Section 4 of `test_model.py` previously loaded an ignored local `models/ltr_ranker.json` whenever present without validating dataset identity, split boundary, feature schema, or hyperparameters.
+- **Fix Applied:** Introduced `train_isolated_temp_ltr_assigner(train_bugs, train_devs, resolutions, k=20)` which always fits `BugAssigner`, builds strictly-prior training features via `LTRDataBuilder`, trains `LTRTrainer`, and saves/loads the temporary checkpoint exclusively inside `tempfile.TemporaryDirectory()`. It never reads or mutates `models/ltr_ranker.json`.
+- **Regression Test:** `StaleLTR: train_isolated_temp_ltr_assigner ignores stale models/ltr_ranker.json & trains fresh temp LTR` places a fake/corrupted `models/ltr_ranker.json` in a temporary workspace and asserts that it is untouched and ignored in favor of the freshly trained temporary checkpoint.
 
 ---
 
-## 4. Smoke Experiment Determinism (Previously Verified in Clean Clone)
+## 3. Transformer Checkpoint Provenance & Cache Invalidation (`src/models/transformer_classifier.py`)
 
-Executed twice from scratch on Thunderbird (`seed=42`, `python -u scripts/run_all_experiments.py --datasets thunderbird --skip-transformer`):
-- **Run 1 (`443.98 s`) vs. Run 2 (`229.02 s`):** `EXIT=0` on both, `40/40` built-in consistency assertions passed, **`0` non-latency differences** (100% bit-for-bit identical across all metrics, folds, ablations, TreeSHAP values, and bootstrap CIs/p-values).
-- **Exact Match to `results/canonical_results.json`:** `Hybrid SPW + LTR` (`37.00% / 0.4607`), `Hybrid SPW + LTR + Recency` (`34.00% / 0.4513`), `WSM-SPW` (`24.50% / 0.3788`), and `Alkhazi et al. (2020) [TF-IDF Pool]` (`31.50% / 0.4295`) match canonical JSON verbatim.
+- **Schema (`schema_version = 2`) saved in `meta.json`:**
+  - `schema_version`, `model_name`, `revision`, `data_hash`, `train_bug_ids_hash`, `n_train`, `num_classes`, `class_ids_hash`, `epochs`, `batch_size`, `lr`, `seed`, `max_length`, `tokenizer_identity` (`class_name`, `model_name`, `revision`, `name_or_path`, `vocab_size`, `pad_token_id`), `torch_version`, `transformers_version`, `model_config`, `trained_at_utc`, `epoch_losses`, `train_time_s`.
+- **Strict Cache Validation:** Before reusing a cached checkpoint in `fit()`, `validate_checkpoint_meta()` verifies every parameter above plus cross-checks `label_classes.json` against `num_classes` and `class_ids_hash`. Any mismatch or corrupted JSON rejects the cache and retrains from the pinned base revision (`fb53ab8802853c8e4fbdbcd0529f21fc6f459b2b`).
+- **Distinct Loading Operations:** `_load_pretrained_base()` loads base pretrained weights strictly from the pinned HuggingFace revision with `local_files_only=True`; `load()` loads a fine-tuned local checkpoint, validates its `meta.json` and `label_classes.json`, and raises `FileNotFoundError` (missing) or `ValueError` (corrupted/incompatible) without ever falling back to untrained base weights.
+- **Test Coverage:** Separate mocked boundary tests verify both `AutoTokenizer.from_pretrained` and `AutoModelForSequenceClassification.from_pretrained` receive `revision="fb53ab8802853c8e4fbdbcd0529f21fc6f459b2b"` and `local_files_only=True`, plus 8 cache tests covering exact hit, revision/data_hash/seed/lr/max_length mismatches, and corrupted `meta.json` rejection in both `load()` and `fit()`.
 
 ---
 
-## 5. Scientific Integrity & Reproducibility Classification (Phases 6 & 7)
+## 4. Scientific Integrity & Reproducibility Classification
 
 - **Scientific Integrity:** `git diff --stat 90fb3774..HEAD` confirms **zero modifications** to `results/canonical_results.json`, `tables/*.tex`, `figures/*.pdf`, `final_revised_submission/Main_Manuscript.pdf`, or `final_revised_submission/Highlighted_Manuscript.pdf`.
-- **Reproducibility Classification:** **Partially reproducible** — All public CI checks (`9/9` steps), source imports, pinned-revision/offline-loading/temporal-isolation unit tests (`76/76`), fresh-clone `--quick` and full `test_model.py` LTR evaluations (`89/89` each, `0` failures, original thresholds preserved), public artifact-parity checks (`332/332`, `3` skips), and repeated Thunderbird `--skip-transformer` end-to-end runs (`2/2` bit-for-bit identical to canonical JSON) succeed from a fresh public clone; however, (i) full 4-repository re-execution including DistilRoBERTa fine-tuning across Eclipse, Firefox, and Mozilla Core was not re-executed inside the fresh clone due to CPU runtime (>5 hours total), and (ii) offline execution requires pre-populating the local HuggingFace cache at the two pinned commit revisions.
+- **Reproducibility Classification:** **Partially reproducible** — All public CI checks (`10/10` steps on `f458056`), unit/regression/provenance tests (`92/92`), two-isolated-directory LTR repeatability (`8/8` bit-for-bit identical), public artifact parity (`332/332`, `3` skips), and repeated Thunderbird `--skip-transformer` runs (`2/2` bit-for-bit identical to canonical JSON) pass; full 4-dataset computational reproduction including DistilRoBERTa fine-tuning has not yet been re-executed from a fresh public clone.
