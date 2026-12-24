@@ -791,9 +791,19 @@ test("PinnedRev: AutoTokenizer.from_pretrained receives pinned revision & local_
 # Separate test that lets AutoTokenizer succeed and verifies AutoModelForSequenceClassification.from_pretrained
 _seen_tr_model: dict = {}
 class _DummyTok:
-    pad_token_id = 1
-    vocab_size = 50265
     name_or_path = "distilroberta-base"
+
+    def __init__(self, vocab_size: int = 50265, pad_token_id: int = 1) -> None:
+        self.vocab_size = vocab_size
+        self.pad_token_id = pad_token_id
+
+    def __call__(self, texts, padding=True, truncation=True, max_length=48, return_tensors="pt"):
+        import torch as _torch
+        bsz = len(texts) if isinstance(texts, list) else 1
+        return {
+            "input_ids": _torch.ones((bsz, 4), dtype=_torch.long),
+            "attention_mask": _torch.ones((bsz, 4), dtype=_torch.long),
+        }
 
 def _fake_tok_ok(model_name, revision=None, local_files_only=False, **kwargs):
     return _DummyTok()
@@ -987,6 +997,10 @@ class _StubLoadedModel:
         )
     def to(self, dev): return self
     def eval(self): return self
+    def __call__(self, input_ids, attention_mask):
+        import torch as _torch
+        bsz = input_ids.shape[0]
+        return _SimpleNS(logits=_torch.zeros((bsz, self.config.num_labels), dtype=_torch.float32))
 
 with _tempfile.TemporaryDirectory(prefix="tr_cache_tests_") as _tr_tmp:
     _ckpt_dir = Path(_tr_tmp) / "ckpt_match"
@@ -1103,30 +1117,114 @@ with _tempfile.TemporaryDirectory(prefix="tr_cache_tests_") as _tr_tmp:
         test(f"TrMeta: missing '{_drop_key}' in meta.json raises ValueError on load()",
              _inc_rejected, f"Expected ValueError when '{_drop_key}' is missing")
 
-    # 2l. Loaded tokenizer mismatch (vocab_size / pad_token_id) and loaded model.config mismatch (num_labels) rejected
-    class _BadVocabTok(_DummyTok):
-        vocab_size = 30522
-    _tok_mismatch_rejected = False
-    with _mock_patch("src.models.transformer_classifier.AutoTokenizer.from_pretrained", return_value=_BadVocabTok()), \
+    # 2l. Isolated post-load tokenizer mismatch tests (each changes ONLY one field)
+    # 2l-i. Same class (_DummyTok), incorrect vocab_size only
+    _clf_tok_v = _TTransClf(max_length=48)
+    _tok_vocab_err = ""
+    with _mock_patch("src.models.transformer_classifier.AutoTokenizer.from_pretrained", return_value=_DummyTok(vocab_size=30522, pad_token_id=1)), \
          _mock_patch("src.models.transformer_classifier.AutoModelForSequenceClassification.from_pretrained", return_value=_StubLoadedModel()):
         try:
-            _TTransClf(max_length=48).load(_ckpt_dir)
-        except ValueError:
-            _tok_mismatch_rejected = True
-    test("TrMeta: loaded tokenizer class/vocab mismatch raises ValueError on load()",
-         _tok_mismatch_rejected, "Expected ValueError on tokenizer mismatch")
+            _clf_tok_v.load(_ckpt_dir)
+        except ValueError as _ve:
+            _tok_vocab_err = str(_ve)
+    test("TrMeta: isolated tokenizer vocab_size mismatch raises ValueError & leaves instance clean",
+         "vocab_size" in _tok_vocab_err and _clf_tok_v.tokenizer is None and _clf_tok_v.model is None,
+         f"err={_tok_vocab_err!r}, tok={_clf_tok_v.tokenizer}, model={_clf_tok_v.model}")
 
-    _cfg_mismatch_rejected = False
-    with _mock_patch("src.models.transformer_classifier.AutoTokenizer.from_pretrained", return_value=_DummyTok()), \
-         _mock_patch("src.models.transformer_classifier.AutoModelForSequenceClassification.from_pretrained", return_value=_StubLoadedModel(num_labels=99)):
+    # 2l-ii. Same class (_DummyTok) & vocab_size, incorrect pad_token_id only
+    _clf_tok_p = _TTransClf(max_length=48)
+    _tok_pad_err = ""
+    with _mock_patch("src.models.transformer_classifier.AutoTokenizer.from_pretrained", return_value=_DummyTok(vocab_size=50265, pad_token_id=0)), \
+         _mock_patch("src.models.transformer_classifier.AutoModelForSequenceClassification.from_pretrained", return_value=_StubLoadedModel()):
         try:
-            _TTransClf(max_length=48).load(_ckpt_dir)
-        except ValueError:
-            _cfg_mismatch_rejected = True
-    test("TrMeta: loaded model.config num_labels mismatch raises ValueError on load()",
-         _cfg_mismatch_rejected, "Expected ValueError on model.config mismatch")
+            _clf_tok_p.load(_ckpt_dir)
+        except ValueError as _ve:
+            _tok_pad_err = str(_ve)
+    test("TrMeta: isolated tokenizer pad_token_id mismatch raises ValueError & leaves instance clean",
+         "pad_token_id" in _tok_pad_err and _clf_tok_p.tokenizer is None and _clf_tok_p.model is None,
+         f"err={_tok_pad_err!r}, tok={_clf_tok_p.tokenizer}, model={_clf_tok_p.model}")
 
-    # 2m. Deterministic fallback data_hash when data_hash=""
+    # 2l-iii. Incorrect tokenizer class name only (same vocab_size & pad_token_id)
+    class _WrongClassTok(_DummyTok):
+        pass
+    _clf_tok_c = _TTransClf(max_length=48)
+    _tok_cls_err = ""
+    with _mock_patch("src.models.transformer_classifier.AutoTokenizer.from_pretrained", return_value=_WrongClassTok(vocab_size=50265, pad_token_id=1)), \
+         _mock_patch("src.models.transformer_classifier.AutoModelForSequenceClassification.from_pretrained", return_value=_StubLoadedModel()):
+        try:
+            _clf_tok_c.load(_ckpt_dir)
+        except ValueError as _ve:
+            _tok_cls_err = str(_ve)
+    test("TrMeta: isolated tokenizer class_name mismatch raises ValueError & leaves instance clean",
+         "tokenizer class" in _tok_cls_err and _clf_tok_c.tokenizer is None and _clf_tok_c.model is None,
+         f"err={_tok_cls_err!r}, tok={_clf_tok_c.tokenizer}, model={_clf_tok_c.model}")
+
+    # 2l-iv. Incorrect tokenizer_identity.model_name and tokenizer_identity.revision in meta.json
+    for _tok_meta_field, _bad_val in (("model_name", "bert-base-uncased"), ("revision", "deadbeef00000000000000000000000000000000")):
+        _bad_tok_meta = _json.loads(_json.dumps(_tr_base_meta))
+        _bad_tok_meta["tokenizer_identity"][_tok_meta_field] = _bad_val
+        _bad_tok_dir = Path(_tr_tmp) / f"ckpt_bad_tok_{_tok_meta_field}"
+        _write_fake_tr_ckpt(_bad_tok_dir, _bad_tok_meta)
+        _clf_tm = _TTransClf(max_length=48)
+        _tm_err = ""
+        try:
+            _clf_tm.load(_bad_tok_dir)
+        except ValueError as _ve:
+            _tm_err = str(_ve)
+        test(f"TrMeta: isolated tokenizer_identity.{_tok_meta_field} mismatch raises ValueError & leaves instance clean",
+             f"tokenizer_identity.{_tok_meta_field}" in _tm_err and _clf_tm.tokenizer is None and _clf_tm.model is None,
+             f"err={_tm_err!r}")
+
+    # 2m. Isolated post-load model.config mismatch tests (each changes ONLY one field)
+    _model_cfg_cases = [
+        ("model_type", {"model_type": "bert"}),
+        ("num_labels", {"num_labels": 99}),
+        ("vocab_size", {"vocab_size": 30522}),
+        ("hidden_size", {"hidden_size": 512}),
+    ]
+    for _cfg_field, _cfg_kw in _model_cfg_cases:
+        _clf_mc = _TTransClf(max_length=48)
+        _mc_err = ""
+        with _mock_patch("src.models.transformer_classifier.AutoTokenizer.from_pretrained", return_value=_DummyTok()), \
+             _mock_patch("src.models.transformer_classifier.AutoModelForSequenceClassification.from_pretrained", return_value=_StubLoadedModel(**_cfg_kw)):
+            try:
+                _clf_mc.load(_ckpt_dir)
+            except ValueError as _ve:
+                _mc_err = str(_ve)
+        test(f"TrMeta: isolated model.config.{_cfg_field} mismatch raises ValueError & leaves instance clean",
+             f"model.config.{_cfg_field}" in _mc_err and _clf_mc.tokenizer is None and _clf_mc.model is None,
+             f"err={_mc_err!r}, tok={_clf_mc.tokenizer}, model={_clf_mc.model}")
+
+    # 2n. Standalone latency benchmark_transformer() dataset-identity validation (Task 1)
+    from scripts.run_latency_benchmark import benchmark_transformer as _bench_tr
+    with _mock_patch("src.models.transformer_classifier.AutoTokenizer.from_pretrained", return_value=_DummyTok()), \
+         _mock_patch("src.models.transformer_classifier.AutoModelForSequenceClassification.from_pretrained", return_value=_StubLoadedModel()):
+        _lat_ok = _bench_tr(
+            _ckpt_dir, _tr_bugs, n_warmup=1, max_length=48,
+            train_bugs=_tr_bugs, resolutions=_tr_res, data_hash="hash_abc123",
+        )
+    test("LatencyTrCache: benchmark_transformer() loads checkpoint with matching dataset identity",
+         isinstance(_lat_ok, dict) and "total_e2e" in _lat_ok and _lat_ok["total_e2e"]["mean_ms"] >= 0.0,
+         f"Got {_lat_ok}")
+
+    _stale_lat_meta = _json.loads(_json.dumps(_tr_base_meta))
+    _stale_lat_meta["data_hash"] = "stale_other_dataset_hash"
+    _stale_lat_dir = Path(_tr_tmp) / "ckpt_stale_lat"
+    _write_fake_tr_ckpt(_stale_lat_dir, _stale_lat_meta)
+    _lat_stale_err = ""
+    with _mock_patch("src.models.transformer_classifier.AutoTokenizer.from_pretrained", return_value=_DummyTok()), \
+         _mock_patch("src.models.transformer_classifier.AutoModelForSequenceClassification.from_pretrained", return_value=_StubLoadedModel()):
+        try:
+            _bench_tr(
+                _stale_lat_dir, _tr_bugs, n_warmup=1, max_length=48,
+                train_bugs=_tr_bugs, resolutions=_tr_res, data_hash="hash_abc123",
+            )
+        except ValueError as _ve:
+            _lat_stale_err = str(_ve)
+    test("LatencyTrCache: benchmark_transformer() rejects checkpoint with mismatched data_hash",
+         "data_hash" in _lat_stale_err, f"err={_lat_stale_err!r}")
+
+    # 2o. Deterministic fallback data_hash when data_hash=""
     _dh1 = _compute_training_data_hash(_tr_bugs, _tr_res)
     _dh2 = _compute_training_data_hash(_tr_bugs, _tr_res)
     _dh3 = _compute_training_data_hash(list(reversed(_tr_bugs)), _tr_res)

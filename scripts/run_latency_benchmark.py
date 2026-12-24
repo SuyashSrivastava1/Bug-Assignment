@@ -49,7 +49,13 @@ from src.models.assigner import BugAssigner
 from src.models.ltr_data_builder import LTRDataBuilder
 from src.models.ltr_trainer import LTRTrainer
 from src.models.alkhazi_ltr import AlkhaziLTRBaseline
-from src.models.transformer_classifier import TransformerBugClassifier
+from src.models.transformer_classifier import (
+    TransformerBugClassifier,
+    PINNED_TRANSFORMER_REVISIONS,
+    compute_bug_ids_hash,
+    compute_class_ids_hash,
+    compute_training_data_hash,
+)
 
 
 def get_hardware_specs() -> dict:
@@ -243,13 +249,63 @@ def benchmark_ltr_recency_k20(
     return summarize_ms(times)
 
 
+def build_expected_transformer_meta(
+    train_bugs: list,
+    resolutions: dict,
+    data_hash: str,
+    model_name: str = "distilroberta-base",
+    revision: str | None = None,
+    max_length: int = 48,
+) -> dict:
+    """Build expected dataset/model provenance spec for Transformer latency benchmarking."""
+    resolved_revision = (
+        revision if revision is not None else PINNED_TRANSFORMER_REVISIONS.get(model_name)
+    )
+    train_dev_ids = sorted({resolutions[b.id] for b in train_bugs if b.id in resolutions})
+    resolved_data_hash = (
+        data_hash if data_hash else compute_training_data_hash(train_bugs, resolutions)
+    )
+    return {
+        "model_name": model_name,
+        "revision": resolved_revision,
+        "max_length": int(max_length),
+        "data_hash": resolved_data_hash,
+        "train_bug_ids_hash": compute_bug_ids_hash(train_bugs),
+        "n_train": len(train_bugs),
+        "num_classes": len(train_dev_ids),
+        "class_ids_hash": compute_class_ids_hash(train_dev_ids),
+    }
+
+
 def benchmark_transformer(
-    clf_dir: Path, test_bugs: list, n_warmup: int = 10, max_length: int = 48
+    clf_dir: Path,
+    test_bugs: list,
+    n_warmup: int = 10,
+    max_length: int = 48,
+    train_bugs: list | None = None,
+    resolutions: dict | None = None,
+    data_hash: str = "",
+    expected_meta: dict | None = None,
+    model_name: str = "distilroberta-base",
+    revision: str | None = None,
 ) -> dict | None:
     if not (clf_dir / "meta.json").exists():
         return None
-    clf = TransformerBugClassifier(model_name="distilroberta-base", max_length=max_length)
-    clf.load(clf_dir)
+    if expected_meta is None and train_bugs is not None and resolutions is not None:
+        expected_meta = build_expected_transformer_meta(
+            train_bugs=train_bugs,
+            resolutions=resolutions,
+            data_hash=data_hash,
+            model_name=model_name,
+            revision=revision,
+            max_length=max_length,
+        )
+    clf = TransformerBugClassifier(
+        model_name=model_name,
+        max_length=max_length,
+        revision=revision,
+    )
+    clf.load(clf_dir, expected_meta=expected_meta)
     clf.model.to("cpu")
     clf.model.eval()
 
@@ -371,7 +427,14 @@ def main():
         alkhazi.train(model_path=Path("models") / f"alkhazi_ltr_{key}_{data_hash}.json")
         other_lat = benchmark_wsm_and_alkhazi(assigner, alkhazi, test_bugs)
 
-        tr_lat = benchmark_transformer(Path("models") / f"transformer_clf_{key}", test_bugs)
+        tr_lat = benchmark_transformer(
+            Path("models") / f"transformer_clf_{key}",
+            test_bugs,
+            train_bugs=train_bugs,
+            resolutions=resolutions,
+            data_hash=data_hash,
+            max_length=48,
+        )
         if tr_lat is not None:
             print(
                 f"  DistilRoBERTa (CPU): mean={tr_lat['total_e2e']['mean_ms']:.2f}ms, "

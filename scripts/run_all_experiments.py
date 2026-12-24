@@ -1379,7 +1379,14 @@ def run_dataset_canonical(key: str, args) -> dict:
     alk_lat_model.fit(train_bugs, resolutions)
     alk_lat_model.train(model_path=Path("models") / f"alkhazi_ltr_{key}_{data_hash}.json")
     other_lat = benchmark_wsm_and_alkhazi(assigner_full, alk_lat_model, test_bugs)
-    tr_lat = benchmark_transformer(Path("models") / f"transformer_clf_{key}", test_bugs)
+    tr_lat = benchmark_transformer(
+        Path("models") / f"transformer_clf_{key}",
+        test_bugs,
+        train_bugs=train_bugs,
+        resolutions=resolutions,
+        data_hash=data_hash,
+        max_length=48,
+    )
     lat_entry = {
         "ltr_by_k": ltr_k_lat,
         "ltr_recency_k20": ltr_rec_lat,
