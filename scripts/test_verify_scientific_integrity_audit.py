@@ -12,10 +12,13 @@ private MSR 2013 files), proves that:
   5. Tampered quantitative condition (52 vs. 53 Eclipse diffs) -> nonzero exit status (M-4 fail-closed).
   6. Explicitly supplied missing --msr-dir -> nonzero exit status (fail-closed, never silently skipped).
   7. M-6 causes_data_leakage is strictly derived from boundary checks (flips True & fails on boundary crossing).
-  8. C-1 exact FIXED handling never silently substitutes CSV Changed for missing FIXED events and rejects mismatched CSV assignees.
+  8. C-1 exact as-of-query resolution handling never silently substitutes CSV Changed for missing/incomplete/malformed
+     histories and rejects missing FIXED events or mismatched CSV assignees.
   9. C-2 separates first-to-final value differences from verified post-opening mutations (last_when > opening),
      reports missing/incomplete histories, and gates at/after-assignment counts strictly on CSV-verified Assignee matches.
  10. Privacy path redaction detects local Windows/POSIX paths and public-mode output contains zero local paths.
+ 11. As-of-query resolution state replay (unit + C-1 integration + Stage-1 Recall@K diagnostics) across all 6 synthetic
+     reopening, exact-boundary, and missing/incomplete/malformed history scenarios.
 
 Usage:
     python scripts/test_verify_scientific_integrity_audit.py
@@ -25,12 +28,15 @@ from __future__ import annotations
 
 import csv
 import json
+import math
 import os
 import shutil
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+import numpy as np
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
@@ -292,8 +298,16 @@ def test_6_c1_no_silent_fixed_fallback_and_csv_assignee_check() -> None:
                 rows.append({"Bug ID": bid, "Assignee": f"dev{i}@example.org"})
                 if key != "eclipse":
                     reports_data[bid] = {"opening": int(cr)}
-                    # On Firefox bug 11: omit FIXED event completely! On bug 12: mismatch Assignee!
-                    if key == "firefox" and i == 11:
+                    # On Firefox:
+                    #   bug 9 : missing resolution history ([])
+                    #   bug 10: incomplete resolution history (when=None)
+                    #   bug 11: valid history lacking FIXED (DUPLICATE)
+                    #   bug 12: mismatched CSV Assignee
+                    if key == "firefox" and i == 9:
+                        res_data[bid] = []
+                    elif key == "firefox" and i == 10:
+                        res_data[bid] = [{"when": None, "what": "FIXED"}]
+                    elif key == "firefox" and i == 11:
                         res_data[bid] = [{"when": int(cr + 100), "what": "DUPLICATE"}]
                     else:
                         res_data[bid] = [{"when": int(cl), "what": "FIXED"}]
@@ -333,24 +347,29 @@ def test_6_c1_no_silent_fixed_fallback_and_csv_assignee_check() -> None:
         )
         ff = out["msr2013_exact_fixed_and_assignee_leakage"]["datasets"]["Mozilla Firefox"]
         acct = ff["train_bugs_provenance_accounting"]
-        assert acct["exact_fixed_found_count"] == 11
-        assert acct["exact_fixed_missing_count"] == 1
+        assert acct["valid_resolution_history_count"] == 10
+        assert acct["resolution_history_missing_count"] == 1
+        assert acct["resolution_history_incomplete_count"] == 1
+        assert acct["resolution_history_malformed_count"] == 0
+        assert acct["exact_fixed_found_count"] == 9
+        assert acct["exact_fixed_missing_count"] == 3  # bugs 9 (missing), 10 (incomplete), 11 (DUPLICATE)
         assert acct["silent_csv_changed_fallback_count"] == 0
         assert acct["assignee_matched_csv_count"] == 11
         assert acct["assignee_mismatched_csv_count"] == 1
         assert acct["assignee_fallback_count"] == 0
-        # Missing FIXED bug (11) must be excluded from exact FIXED denominator (2 test queries x 1 bug = 2 excluded pairs)
-        assert ff["test_prior_30d_not_yet_fixed"]["excluded_missing_fixed_pairs"] == 2
-        assert ff["test_prior_30d_not_yet_fixed"]["denominator"] == 22
+        # Missing/incomplete bugs (9, 10) must be excluded from exact denominator (2 queries x 2 bugs = 4 excluded pairs)
+        assert ff["test_prior_30d_not_fixed_as_of_query"]["excluded_invalid_resolution_pairs"] == 4
+        assert ff["test_prior_30d_not_fixed_as_of_query"]["denominator"] == 20
         # Mismatched assignee bug (12) must be excluded from exact assignee denominator (2 excluded pairs)
         assert ff["test_prior_30d_final_assignee_in_future"]["excluded_unmatched_assignee_pairs"] == 2
         assert ff["test_prior_30d_final_assignee_in_future"]["denominator"] == 22
-        # And the MSR gate must fail closed on missing FIXED / mismatched assignee!
+        # And the MSR gate must fail closed on missing/incomplete histories, missing FIXED, and mismatched assignee!
         assert out["msr2013_exact_fixed_and_assignee_leakage"]["verified"] is False
         assert out["required_checks_passed"] is False
+        assert "firefox_all_train_have_valid_resolution_history" in out["msr2013_exact_fixed_and_assignee_leakage"]["failed_checks"]
         assert "firefox_all_train_have_exact_fixed" in out["msr2013_exact_fixed_and_assignee_leakage"]["failed_checks"]
         assert "firefox_all_train_assignees_match_csv" in out["msr2013_exact_fixed_and_assignee_leakage"]["failed_checks"]
-    print("[PASS] Test 6: C-1 never substitutes CSV Changed for missing FIXED events and flags assignee mismatches")
+    print("[PASS] Test 6: C-1 excludes missing/incomplete histories with zero CSV Changed fallback and flags assignee mismatches")
 
 
 def test_7_c2_separates_first_to_final_vs_post_opening_and_gates_assignee() -> None:
@@ -448,6 +467,223 @@ def test_8_privacy_path_detection() -> None:
     print("[PASS] Test 8: Privacy detector catches local Windows/POSIX paths and permits redacted labels")
 
 
+def test_9_as_of_query_resolution_state_all_six_scenarios() -> None:
+    # 1. FIXED before query, no reopening (intentionally unsorted input to verify chronological sorting)
+    st, w, s = vsia.parse_resolution_history([
+        {"when": 200, "what": "FIXED"},
+        {"when": 100, "what": ""},
+    ])
+    assert st == "ok" and w == [100.0, 200.0] and s == ["", "FIXED"]
+    assert vsia.is_fixed_as_of_query(w, s, 300.0) is True
+    assert vsia.has_reopening_after_fixed(s) is False
+
+    # 2. FIXED followed by reopening before query -> ineligible
+    st, w, s = vsia.parse_resolution_history([
+        {"when": 100, "what": ""},
+        {"when": 200, "what": "FIXED"},
+        {"when": 250, "what": ""},
+    ])
+    assert st == "ok" and vsia.has_reopening_after_fixed(s) is True
+    assert vsia.is_fixed_as_of_query(w, s, 300.0) is False
+
+    # 3. FIXED followed by reopening AFTER query -> eligible at earlier query (250)
+    st, w, s = vsia.parse_resolution_history([
+        {"when": 100, "what": ""},
+        {"when": 200, "what": "FIXED"},
+        {"when": 350, "what": ""},
+        {"when": 450, "what": "FIXED"},
+    ])
+    assert st == "ok" and vsia.has_reopening_after_fixed(s) is True
+    assert vsia.is_fixed_as_of_query(w, s, 250.0) is True
+
+    # 4. FIXED -> reopening -> FIXED again: eligibility toggles strictly by query timestamp
+    assert vsia.is_fixed_as_of_query(w, s, 150.0) is False  # before 1st FIXED
+    assert vsia.is_fixed_as_of_query(w, s, 200.0) is False  # exact 1st FIXED boundary -> unavailable
+    assert vsia.is_fixed_as_of_query(w, s, 250.0) is True   # strictly after 1st FIXED, before reopen
+    assert vsia.is_fixed_as_of_query(w, s, 350.0) is True   # exact reopen boundary -> reopen not yet observable
+    assert vsia.is_fixed_as_of_query(w, s, 400.0) is False  # reopened -> ineligible
+    assert vsia.is_fixed_as_of_query(w, s, 450.0) is False  # exact 2nd FIXED boundary -> unavailable
+    assert vsia.is_fixed_as_of_query(w, s, 451.0) is True   # strictly after 2nd FIXED -> eligible again
+
+    # 5. Resolution event exactly at query timestamp -> not yet eligible
+    st5, w5, s5 = vsia.parse_resolution_history([{"when": 300, "what": "FIXED"}])
+    assert st5 == "ok"
+    assert vsia.is_fixed_as_of_query(w5, s5, 300.0) is False
+    assert vsia.is_fixed_as_of_query(w5, s5, 300.001) is True
+
+    # 6. Missing, incomplete, and malformed histories explicitly distinguished
+    assert vsia.parse_resolution_history(None)[0] == "missing"
+    assert vsia.parse_resolution_history([])[0] == "missing"
+    assert vsia.parse_resolution_history([{"when": None, "what": "FIXED"}])[0] == "incomplete"
+    assert vsia.parse_resolution_history([{"when": 100}])[0] == "incomplete"
+    assert vsia.parse_resolution_history([{"when": math.nan, "what": "FIXED"}])[0] == "incomplete"
+    assert vsia.parse_resolution_history("not_a_list")[0] == "malformed"
+    assert vsia.parse_resolution_history([{"when": True, "what": "FIXED"}])[0] == "malformed"
+    assert vsia.parse_resolution_history([{"when": "200", "what": "FIXED"}])[0] == "malformed"
+    print("[PASS] Test 9: As-of-query resolution state replay passes all 6 required scenarios")
+
+
+def test_10_c1_reopening_and_malformed_integration() -> None:
+    """Prove C-1 accounts for both old_elig->new_inelig and old_inelig->new_elig transitions + malformed histories."""
+    with tempfile.TemporaryDirectory() as td:
+        troot = Path(td)
+        msr = troot / "msr"
+        msr.mkdir()
+        base_ts = 1_700_000_000.0
+        q_ts = base_ts + 10 * 86400.0  # single query at day 10
+
+        splits = {}
+        reports_data = {}
+        res_data = {}
+        assign_data = {}
+
+        for key, name in [("eclipse", "Eclipse IDE"), ("firefox", "Mozilla Firefox"), ("core", "Mozilla Core"), ("thunderbird", "Thunderbird")]:
+            rel_csv = f"{key}.csv"
+            rows = []
+            tr_bugs = []
+            # 6 synthetic training bugs created before q_ts (within 30d)
+            #   b1: FIXED before query (day 3), no reopening -> eligible (old=elig, new=elig)
+            #   b2: FIXED (day 3) then reopened (day 5) before query, NEVER re-fixed -> old=elig, new=inelig!
+            #   b3: FIXED (day 3), reopened AFTER query (day 12), re-fixed (day 15) -> old=inelig, new=elig!
+            #   b4: FIXED (day 3), reopened (day 5), re-fixed (day 8) -> eligible at day 10 (old=elig, new=elig)
+            #   b5: FIXED exactly AT query (day 10) -> not yet eligible (old=inelig, new=inelig)
+            #   b6: malformed history on Firefox (closed_at set to day 2 to prove NO proxy fallback!)
+            specs = [
+                (1, base_ts + 1 * 86400.0, base_ts + 3 * 86400.0, [{"when": int(base_ts + 1 * 86400), "what": ""}, {"when": int(base_ts + 3 * 86400), "what": "FIXED"}]),
+                (2, base_ts + 1 * 86400.0, base_ts + 3 * 86400.0, [{"when": int(base_ts + 1 * 86400), "what": ""}, {"when": int(base_ts + 3 * 86400), "what": "FIXED"}, {"when": int(base_ts + 5 * 86400), "what": ""}]),
+                (3, base_ts + 1 * 86400.0, base_ts + 15 * 86400.0, [{"when": int(base_ts + 1 * 86400), "what": ""}, {"when": int(base_ts + 3 * 86400), "what": "FIXED"}, {"when": int(base_ts + 12 * 86400), "what": ""}, {"when": int(base_ts + 15 * 86400), "what": "FIXED"}]),
+                (4, base_ts + 1 * 86400.0, base_ts + 8 * 86400.0, [{"when": int(base_ts + 1 * 86400), "what": ""}, {"when": int(base_ts + 3 * 86400), "what": "FIXED"}, {"when": int(base_ts + 5 * 86400), "what": ""}, {"when": int(base_ts + 8 * 86400), "what": "FIXED"}]),
+                (5, base_ts + 1 * 86400.0, q_ts, [{"when": int(base_ts + 1 * 86400), "what": ""}, {"when": int(q_ts), "what": "FIXED"}]),
+                (6, base_ts + 1 * 86400.0, base_ts + 2 * 86400.0, "MALFORMED" if key == "firefox" else [{"when": int(base_ts + 1 * 86400), "what": ""}, {"when": int(base_ts + 2 * 86400), "what": "FIXED"}]),
+            ]
+            for i, cr, cl, rh in specs:
+                bid = f"{key}_{i}"
+                tr_bugs.append(Bug(id=bid, description="crash", severity="normal", module="UI", created_at=cr, closed_at=cl, fix_time_hours=10.0))
+                rows.append({"Bug ID": bid, "Assignee": f"dev{i}@x"})
+                if key != "eclipse":
+                    reports_data[bid] = {"opening": int(cr)}
+                    res_data[bid] = rh
+                    assign_data[bid] = [{"when": int(cr + 60), "what": f"dev{i}@x"}]
+
+            te_bugs = [Bug(id=f"{key}_q", description="crash", severity="normal", module="UI", created_at=q_ts, closed_at=q_ts + 86400.0, fix_time_hours=10.0)]
+            rows.append({"Bug ID": f"{key}_q", "Assignee": "dev1@x"})
+            with open(troot / rel_csv, "w", newline="", encoding="utf-8") as f:
+                w = csv.DictWriter(f, fieldnames=["Bug ID", "Assignee"])
+                w.writeheader()
+                w.writerows(rows)
+            splits[key] = {"name": name, "csv": rel_csv, "all_bugs": tr_bugs + te_bugs, "train_bugs": tr_bugs, "test_bugs": te_bugs, "resolutions": {}, "train_devs": []}
+
+        (msr / "reports.json").write_text(json.dumps({"reports": reports_data}), encoding="utf-8")
+        (msr / "resolution.json").write_text(json.dumps({"resolution": res_data}), encoding="utf-8")
+        (msr / "assigned_to.json").write_text(json.dumps({"assigned_to": assign_data}), encoding="utf-8")
+
+        inv: dict = {}
+        out = vsia.verify_c1_unclosed_temporal_leakage(troot, splits, {"required_checks_passed": True}, msr, True, False, inv, set())
+        ff = out["msr2013_exact_fixed_and_assignee_leakage"]["datasets"]["Mozilla Firefox"]
+        acct = ff["train_bugs_provenance_accounting"]
+        assert acct["valid_resolution_history_count"] == 5
+        assert acct["resolution_history_malformed_count"] == 1
+        assert acct["bugs_with_reopening_history_count"] == 3  # b2, b3, b4
+        assert acct["silent_csv_changed_fallback_count"] == 0
+
+        p30 = ff["test_prior_30d_not_fixed_as_of_query"]
+        # Valid bugs = b1 (elig), b2 (inelig), b3 (elig), b4 (elig), b5 (inelig at exact boundary) -> 2 not fixed / 5 denom
+        assert p30["denominator"] == 5 and p30["numerator"] == 2
+        assert p30["excluded_invalid_resolution_pairs"] == 1  # b6 malformed excluded, NOT substituted with closed_at=day2!
+        cmp = p30["comparison_vs_prior_last_fixed_scalar"]
+        assert cmp["pairs_old_eligible_to_new_ineligible"] == 1  # b2
+        assert cmp["pairs_old_ineligible_to_new_eligible"] == 1  # b3
+        assert cmp["pairs_eligibility_changed_total"] == 2
+    print("[PASS] Test 10: C-1 integration catches both reopening change directions and excludes malformed histories")
+
+
+def test_11_stage1_retrieval_uses_same_as_of_query_resolution_logic() -> None:
+    """Verify evaluate_stage1_as_of_query_recall() applies exact as-of-query state & never uses closed_at proxy."""
+    # 7 synthetic train bugs (each resolved by a distinct dev id 1..7)
+    #   0 (dev 1): FIXED at 200 (no reopen) -> eligible at q1=300 and q2=500
+    #   1 (dev 2): FIXED at 200, reopened at 250 (not re-fixed) -> INELIGIBLE at q1=300 and q2=500
+    #   2 (dev 3): FIXED at 200, reopened at 350, re-fixed at 450 -> ELIGIBLE at q1=300, INELIGIBLE at q_mid=400, ELIGIBLE at q2=500
+    #   3 (dev 4): FIXED at 300 (exact q1 boundary) -> INELIGIBLE at q1=300, ELIGIBLE at q_mid=400
+    #   4 (dev 5): missing history ([]) with closed_at=150 -> MUST BE EXCLUDED at all queries (no closed_at fallback!)
+    #   5 (dev 6): incomplete history (when=None) with closed_at=150 -> MUST BE EXCLUDED at all queries
+    #   6 (dev 7): malformed history ("bad") with closed_at=150 -> MUST BE EXCLUDED at all queries
+    tr_bugs = [
+        Bug(id=f"tr{i}", description="x", severity="normal", module="M", created_at=100.0, closed_at=150.0, fix_time_hours=1.0)
+        for i in range(7)
+    ]
+    raw_histories = [
+        [{"when": 100, "what": ""}, {"when": 200, "what": "FIXED"}],
+        [{"when": 100, "what": ""}, {"when": 200, "what": "FIXED"}, {"when": 250, "what": ""}],
+        [{"when": 100, "what": ""}, {"when": 200, "what": "FIXED"}, {"when": 350, "what": ""}, {"when": 450, "what": "FIXED"}],
+        [{"when": 100, "what": ""}, {"when": 300, "what": "FIXED"}],
+        [],
+        [{"when": None, "what": "FIXED"}],
+        "bad",
+    ]
+    res_parsed = [vsia.parse_resolution_history(h) for h in raw_histories]
+    last_fx_scalar = np.array([200.0, 200.0, 450.0, 300.0, np.nan, np.nan, np.nan], dtype=np.float64)
+    assign_loc = np.array([120.0] * 7, dtype=np.float64)
+
+    # 6 single-query checks with k=1 targeting each specific historical bug (highest similarity = 0.99)
+    # Query 0 (t=300, actual=dev 1, targets bug 0): FIXED before query -> HIT
+    # Query 1 (t=300, actual=dev 2, targets bug 1): reopened before query -> MISS
+    # Query 2 (t=300, actual=dev 3, targets bug 2): reopened AFTER query -> HIT
+    # Query 3 (t=400, actual=dev 3, targets bug 2): reopened before query (at 350), re-fixed after (450) -> MISS
+    # Query 4 (t=500, actual=dev 3, targets bug 2): re-fixed before query (at 450) -> HIT
+    # Query 5 (t=300, actual=dev 4, targets bug 3): FIXED at exact query ts (300) -> MISS
+    # Query 6 (t=300, actual=dev 5, targets bug 4): missing history (closed_at=150) -> MISS (no fallback!)
+    # Query 7 (t=300, actual=dev 6, targets bug 5): incomplete history (closed_at=150) -> MISS (no fallback!)
+    # Query 8 (t=300, actual=dev 7, targets bug 6): malformed history (closed_at=150) -> MISS (no fallback!)
+    query_specs = [
+        ("q0", 300.0, 1, 0),
+        ("q1", 300.0, 2, 1),
+        ("q2", 300.0, 3, 2),
+        ("q3", 400.0, 3, 2),
+        ("q4", 500.0, 3, 2),
+        ("q5", 300.0, 4, 3),
+        ("q6", 300.0, 5, 4),
+        ("q7", 300.0, 6, 5),
+        ("q8", 300.0, 7, 6),
+    ]
+    te_bugs = [
+        Bug(id=qid, description="x", severity="normal", module="M", created_at=qts, closed_at=qts + 10.0, fix_time_hours=1.0)
+        for qid, qts, _, _ in query_specs
+    ]
+    resolutions = {f"tr{i}": i + 1 for i in range(7)}
+    for qid, _, actual_dev, _ in query_specs:
+        resolutions[qid] = actual_dev
+    dev_set = set(range(1, 8))
+
+    sims = np.full((len(query_specs), 7), 0.1, dtype=np.float64)
+    for row_i, (_, _, _, target_idx) in enumerate(query_specs):
+        sims[row_i, target_idx] = 0.99
+
+    out = vsia.evaluate_stage1_as_of_query_recall(
+        sims=sims,
+        tr_bugs=tr_bugs,
+        te_bugs=te_bugs,
+        resolutions=resolutions,
+        dev_set=dev_set,
+        res_parsed=res_parsed,
+        last_fixed_scalar=last_fx_scalar,
+        assign_local=assign_loc,
+        k=1,
+    )
+    # Under published (created_at < t) and conservative CSV (closed_at=150 < t), all 9/9 hit!
+    assert out["conservative_csv_changed_basis"]["recall_at_20_published_created_lt_t"]["numerator"] == 9
+    assert out["conservative_csv_changed_basis"]["recall_at_20_strict_closed_lt_t"]["numerator"] == 9
+
+    asof = out["exact_msr_as_of_query_fixed_basis"]
+    assert asof["excluded_invalid_resolution_train_bugs"] == 3  # bugs 4, 5, 6
+    # Only q0 (bug 0), q2 (bug 2 @300), and q4 (bug 2 @500) are eligible -> exactly 3/9 hits!
+    assert asof["recall_at_20_strict_as_of_query_fixed"]["numerator"] == 3
+    # 6 top-1 slots were NOT fixed as-of-query (q1, q3, q5, q6, q7, q8)
+    assert asof["topk_slots_not_fixed_as_of_query"]["numerator"] == 6
+    # Scalar vs as-of-query changed on q1 (bug 1: old elig -> new inelig) and q2 (bug 2 @300: old inelig -> new elig) = 2 slots!
+    assert asof["topk_slots_eligibility_changed_vs_last_fixed_scalar"] == 2
+    print("[PASS] Test 11: Stage-1 retrieval diagnostics use exact as-of-query resolution replay with zero proxy fallback")
+
+
 def main() -> int:
     tests = [
         test_1_missing_required_file_fails_closed,
@@ -458,6 +694,9 @@ def main() -> int:
         test_6_c1_no_silent_fixed_fallback_and_csv_assignee_check,
         test_7_c2_separates_first_to_final_vs_post_opening_and_gates_assignee,
         test_8_privacy_path_detection,
+        test_9_as_of_query_resolution_state_all_six_scenarios,
+        test_10_c1_reopening_and_malformed_integration,
+        test_11_stage1_retrieval_uses_same_as_of_query_resolution_logic,
     ]
     print("=== FAIL-CLOSED SCIENTIFIC INTEGRITY VERIFIER REGRESSION SUITE ===")
     for fn in tests:
