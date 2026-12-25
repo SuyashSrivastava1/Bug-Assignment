@@ -207,3 +207,7 @@ jobs:
       - name: Run counterfactual temporal-eligibility regression tests
         run: |
           python experiments/temporal_eligibility_counterfactual/test_counterfactual_temporal_eligibility.py
+
+      - name: Run Config C assignment-history, fix-time, C-2 & statistical regression tests
+        run: |
+          python experiments/temporal_eligibility_counterfactual/test_config_c_temporal_validation.py
