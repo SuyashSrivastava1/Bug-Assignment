@@ -1,0 +1,419 @@
+{
+  "metadata": {
+    "script": "experiments/temporal_eligibility_counterfactual/fix_time_and_c2_audit.py",
+    "version": "1.0.0-fixtime-c2-audit",
+    "generated_at_utc": "2026-12-25T02:03:24.089244+00:00",
+    "python_version": "3.13.7",
+    "msr_archive_label": "external_local_msr2013_archive (path redacted)",
+    "elapsed_seconds": 6.75,
+    "repo_head_sha": "2f3b0a079a661e5b877d73b06e6c108b696b44aa",
+    "working_tree_dirty": false,
+    "dirty_file_count": 0
+  },
+  "input_hashes": {
+    "src/evaluation/dataset_utils.py": {
+      "size_bytes": 14361,
+      "sha256": "a43978617b69f81e79ae2b3631892880d39605e7f12d751f8b9feb17a4b88e9b"
+    },
+    "src/loaders/base.py": {
+      "size_bytes": 6048,
+      "sha256": "5a98717c8952342a9b8d770d56e5e34f7d58e076880ce20586542ee31e3f3ad6"
+    },
+    "src/loaders/csv_loader.py": {
+      "size_bytes": 4460,
+      "sha256": "8b8d4f0306684644867cd49e612d4a1fa7d414fc4311a71d613aae79e9f19c11"
+    },
+    "src/models/bug.py": {
+      "size_bytes": 1889,
+      "sha256": "0e6a3215a9b10c1f64d00cc81f7c5f9088a67ba3ef75c2f5025c4254b7f05ef8"
+    },
+    "src/models/developer.py": {
+      "size_bytes": 2265,
+      "sha256": "f16ae5aa1f659143f66ffbaeb169303c7a3ce154e624d77171071fb8c0ef1ece"
+    },
+    "src/models/assigner.py": {
+      "size_bytes": 40783,
+      "sha256": "3a1e9fb5f1d44ab2a4fc81f5847fe63f5fd3180e23a32ab2d6b7745e9ae20bac"
+    },
+    "src/models/ltr_data_builder.py": {
+      "size_bytes": 8475,
+      "sha256": "ad95abe3e8e5d5a9ec8b1d8f8b4bc2abed8ff06efd366389c066929c0ed6e88b"
+    },
+    "src/models/ltr_trainer.py": {
+      "size_bytes": 6272,
+      "sha256": "5161580bad3c56b4d7ade9bb81f95d4cec2f7faf7a761800e35fdb89f07d814a"
+    },
+    "src/models/alkhazi_ltr.py": {
+      "size_bytes": 15031,
+      "sha256": "112ac76f05c018379202814d5168124580d1e817363b98c00c8329bfdac38887"
+    },
+    "src/models/transformer_classifier.py": {
+      "size_bytes": 26320,
+      "sha256": "695ab5dbb87aab91831b2a953f344cf1b5c532ee3dd12b52d403ee09d83e9a7f"
+    },
+    "experiments/temporal_eligibility_counterfactual/independent_discrepancy_reproduction.py": {
+      "size_bytes": 39839,
+      "sha256": "7b4df14b9426343cd48a1f15690d1a826e736f16a1183d1cd5f0dc1a2e53f6ca"
+    },
+    "experiments/temporal_eligibility_counterfactual/temporal_eligibility.py": {
+      "size_bytes": 15268,
+      "sha256": "7639609399968fd74c36046118b550abc33fdfdc227223f41bed49005efef3fb"
+    },
+    "experiments/temporal_eligibility_counterfactual/assignment_history_audit.py": {
+      "size_bytes": 46407,
+      "sha256": "6e230aef8be3e946fe957f92f7374cd90113bc1aee6510191e947520747bb7ed"
+    },
+    "experiments/temporal_eligibility_counterfactual/fix_time_and_c2_audit.py": {
+      "size_bytes": 44314,
+      "sha256": "3e3465471e1103df69a7c7375595c564cb77db7687da2ad2a122ba842c666f10"
+    },
+    "experiments/temporal_eligibility_counterfactual/statistical_validation.py": {
+      "size_bytes": 12299,
+      "sha256": "aff5a396e741e44f9c7472073e8dc4e2ef4a323df252ab2a395c7b5c7f1ae060"
+    },
+    "experiments/temporal_eligibility_counterfactual/run_config_c_counterfactual.py": {
+      "size_bytes": 97233,
+      "sha256": "41a4eece22a53e5567cc18895d08a9cef5106b51bf553bc680652460e03bbe9f"
+    },
+    "csv_eclipse": {
+      "path": "data/eclipse/final dataset for work ecllipse.csv",
+      "size_bytes": 3331086,
+      "sha256": "dc1d7ad8fe1556b94669aa73b5ce844f5bbfb344c07c20a363975af70af26b37"
+    },
+    "csv_firefox": {
+      "path": "data/mozilla_firefox/mozilla_firefox.csv",
+      "size_bytes": 3190571,
+      "sha256": "f35a5286b60cd054ddd6d17cfb7268d442d9113fa1a371b0e33d07d616bd0272"
+    },
+    "csv_core": {
+      "path": "data/mozilla_core/mozilla_core.csv",
+      "size_bytes": 16899753,
+      "sha256": "d1361e2af69e4c260d44551e7a00d200a2701e0cf9299c3bd75bc117c53ea2fe"
+    },
+    "csv_thunderbird": {
+      "path": "data/thunderbird/thunderbird.csv",
+      "size_bytes": 1127411,
+      "sha256": "04a31b122021c21323619f6c5063a23eac1b1a6bba4f871decf410710aa7d432"
+    },
+    "results/canonical_results.json": {
+      "size_bytes": 825838,
+      "sha256": "b9c6caac80751a857f272adbaf89a14e9e117a3c2cc6189a13704ae2072cc4f1"
+    },
+    "msr_raw_resolution.json": {
+      "path": "external_local_msr2013_archive (path redacted)/resolution.json",
+      "size_bytes": 40768511,
+      "sha256": "70e6aa5678e0973ef65e71ffc4e27e077c1cb4c1d9050c151fbbe236027b6ca0"
+    },
+    "msr_raw_bug_status.json": {
+      "path": "external_local_msr2013_archive (path redacted)/bug_status.json",
+      "size_bytes": 54999263,
+      "sha256": "0cd856ac8657399613479c62239d1815a8edefcd78ef0f6db9d0a62d5657f0c6"
+    },
+    "msr_raw_reports.json": {
+      "path": "external_local_msr2013_archive (path redacted)/reports.json",
+      "size_bytes": 42232157,
+      "sha256": "4de16a5a73597307eaa45cae8807008848f9a98880b74e41aa0c9cdb6ef7b158"
+    },
+    "msr_raw_assigned_to.json": {
+      "path": "external_local_msr2013_archive (path redacted)/assigned_to.json",
+      "size_bytes": 35294414,
+      "sha256": "9564fae898263704ee53973a6ff76a801afef224243ccc0a60f637ee92127ac2"
+    },
+    "msr_raw_component.json": {
+      "path": "external_local_msr2013_archive (path redacted)/component.json",
+      "size_bytes": 31838403,
+      "sha256": "8e6a45cb0aaa9d0577b61a4748b1f2fac6041ebe15647c6cf79a6b51aabb8b83"
+    },
+    "msr_raw_product.json": {
+      "path": "external_local_msr2013_archive (path redacted)/product.json",
+      "size_bytes": 25284751,
+      "sha256": "c5b02cf7f20f90c4d18eef081fa0d8ceb45ba70371b27c68db734e1a4bd106be"
+    },
+    "msr_raw_severity.json": {
+      "path": "external_local_msr2013_archive (path redacted)/severity.json",
+      "size_bytes": 25404352,
+      "sha256": "6a62b259ba0cd208f3fa303221da787693fc27b45d36479d4a85854eb636dd4e"
+    },
+    "msr_raw_short_desc.json": {
+      "path": "external_local_msr2013_archive (path redacted)/short_desc.json",
+      "size_bytes": 54747173,
+      "sha256": "f1ab3ce0339ea020b903308dfe5eda3a35f4adb61a6a5a8d97cd333a84d933d1"
+    }
+  },
+  "datasets": {
+    "Mozilla Firefox": {
+      "dataset_key": "firefox",
+      "eligibility_basis": "exact_msr2013_resolution_and_bug_status_plus_assigned_to",
+      "reopened_bug_treatment": "Variant B uses exact as-of-query FIXED duration: during a bug's first eligible FIXED+closed segment [t_fix1, t_reopen), its duration is (t_fix1 - opening)/3600 (zero future re-fix leakage); while reopened it is excluded; after re-resolution at t_fix_k, its duration is (t_fix_k - opening)/3600. Variant C excludes all reopened/multi-FIXED, status-discrepant, ambiguous, and non-positive-duration bugs.",
+      "variant_a_diagnostics": {
+        "n_bugs": 9389,
+        "n_valid_for_fix_time": 9389,
+        "n_excluded_from_fix_time": 0,
+        "default_median_hours": 813.8267
+      },
+      "variant_b_diagnostics": {
+        "n_bugs": 9389,
+        "variant": "B_exact_fixed",
+        "n_included_for_fix_time": 9389,
+        "n_excluded_from_fix_time": 0,
+        "n_single_clean_positive_fixed": 8485,
+        "n_multi_fixed_or_reopened": 904,
+        "n_status_vs_res_discrepant": 0,
+        "n_ambiguous_or_invalid_history": 0,
+        "n_non_positive_duration": 0,
+        "n_negative_duration": 0,
+        "n_zero_duration_instant_fix": 0,
+        "n_dynamic_reopened_segment_bugs": 904,
+        "default_median_positive_hours": 587.9239
+      },
+      "variant_c_diagnostics": {
+        "n_bugs": 9389,
+        "variant": "C_conservative_clean_fixed_only",
+        "n_included_for_fix_time": 8485,
+        "n_excluded_from_fix_time": 904,
+        "n_single_clean_positive_fixed": 8485,
+        "n_multi_fixed_or_reopened": 904,
+        "n_status_vs_res_discrepant": 0,
+        "n_ambiguous_or_invalid_history": 0,
+        "n_non_positive_duration": 0,
+        "n_negative_duration": 0,
+        "n_zero_duration_instant_fix": 0,
+        "n_dynamic_reopened_segment_bugs": 0,
+        "default_median_positive_hours": 529.7092
+      },
+      "bug_level_at_tsplit": {
+        "n_eligible_bugs_with_human_dev": 9221,
+        "n_valid_both_a_and_b": 9221,
+        "n_valid_c": 8331,
+        "a_csv_mean_hours": 3165.91,
+        "a_csv_median_hours": 806.19,
+        "a_csv_p90_hours": 8591.95,
+        "b_exact_mean_hours": 2705.47,
+        "b_exact_median_hours": 574.44,
+        "b_exact_p90_hours": 7445.47,
+        "c_conservative_mean_hours": 2557.13,
+        "c_conservative_median_hours": 512.48,
+        "c_conservative_p90_hours": 7102.45,
+        "a_minus_b_mean_hours": 460.44,
+        "a_minus_b_median_hours": 0.0,
+        "bugs_a_vs_b_differ_gt_1sec": 3251,
+        "bugs_a_vs_b_differ_gt_1h": 3131,
+        "bugs_a_vs_b_differ_gt_24h": 2642,
+        "bugs_a_vs_b_differ_gt_7d": 1694,
+        "bugs_a_vs_b_differ_gt_24h_pct": 28.65,
+        "b_vs_c_exact_match_on_clean_subset": true
+      },
+      "reopened_first_vs_last_fixed_gap": {
+        "n_multi_fixed_train_bugs": 904,
+        "mean_last_minus_first_fixed_hours": 1710.87,
+        "median_last_minus_first_fixed_hours": 192.6
+      },
+      "developer_mean_fix_time_at_tsplit": {
+        "n_active_human_developers": 837,
+        "dev_mean_a_hours": 4456.03,
+        "dev_mean_b_hours": 3970.24,
+        "dev_mean_c_hours": 3578.85,
+        "devs_a_vs_b_shift_gt_1h": 429,
+        "devs_a_vs_b_shift_gt_1h_pct": 51.25,
+        "devs_a_vs_b_shift_gt_24h": 354,
+        "devs_a_vs_b_shift_gt_24h_pct": 42.29,
+        "devs_b_vs_c_shift_gt_1h": 258,
+        "devs_b_vs_c_shift_gt_1h_pct": 30.82,
+        "devs_falling_back_to_default_median_in_c": 32,
+        "mean_abs_shift_a_vs_b_hours": 485.79,
+        "median_abs_shift_a_vs_b_hours": 2.93,
+        "mean_abs_shift_b_vs_c_hours": 583.98,
+        "spearman_rank_corr_a_vs_b": 0.943,
+        "spearman_rank_corr_a_vs_c": 0.853,
+        "spearman_rank_corr_b_vs_c": 0.9066
+      }
+    },
+    "Mozilla Core": {
+      "dataset_key": "core",
+      "eligibility_basis": "exact_msr2013_resolution_and_bug_status_plus_assigned_to",
+      "reopened_bug_treatment": "Variant B uses exact as-of-query FIXED duration: during a bug's first eligible FIXED+closed segment [t_fix1, t_reopen), its duration is (t_fix1 - opening)/3600 (zero future re-fix leakage); while reopened it is excluded; after re-resolution at t_fix_k, its duration is (t_fix_k - opening)/3600. Variant C excludes all reopened/multi-FIXED, status-discrepant, ambiguous, and non-positive-duration bugs.",
+      "variant_a_diagnostics": {
+        "n_bugs": 50640,
+        "n_valid_for_fix_time": 50640,
+        "n_excluded_from_fix_time": 0,
+        "default_median_hours": 862.8167
+      },
+      "variant_b_diagnostics": {
+        "n_bugs": 50640,
+        "variant": "B_exact_fixed",
+        "n_included_for_fix_time": 50640,
+        "n_excluded_from_fix_time": 0,
+        "n_single_clean_positive_fixed": 45771,
+        "n_multi_fixed_or_reopened": 4834,
+        "n_status_vs_res_discrepant": 616,
+        "n_ambiguous_or_invalid_history": 0,
+        "n_non_positive_duration": 39,
+        "n_negative_duration": 0,
+        "n_zero_duration_instant_fix": 39,
+        "n_dynamic_reopened_segment_bugs": 4828,
+        "default_median_positive_hours": 580.5969
+      },
+      "variant_c_diagnostics": {
+        "n_bugs": 50640,
+        "variant": "C_conservative_clean_fixed_only",
+        "n_included_for_fix_time": 45771,
+        "n_excluded_from_fix_time": 4869,
+        "n_single_clean_positive_fixed": 45771,
+        "n_multi_fixed_or_reopened": 4834,
+        "n_status_vs_res_discrepant": 616,
+        "n_ambiguous_or_invalid_history": 0,
+        "n_non_positive_duration": 39,
+        "n_negative_duration": 0,
+        "n_zero_duration_instant_fix": 39,
+        "n_dynamic_reopened_segment_bugs": 0,
+        "default_median_positive_hours": 509.3794
+      },
+      "bug_level_at_tsplit": {
+        "n_eligible_bugs_with_human_dev": 50197,
+        "n_valid_both_a_and_b": 50197,
+        "n_valid_c": 45442,
+        "a_csv_mean_hours": 4112.91,
+        "a_csv_median_hours": 859.03,
+        "a_csv_p90_hours": 10947.54,
+        "b_exact_mean_hours": 3538.22,
+        "b_exact_median_hours": 578.75,
+        "b_exact_p90_hours": 8946.22,
+        "c_conservative_mean_hours": 3335.6,
+        "c_conservative_median_hours": 507.19,
+        "c_conservative_p90_hours": 8349.31,
+        "a_minus_b_mean_hours": 574.69,
+        "a_minus_b_median_hours": 0.0,
+        "bugs_a_vs_b_differ_gt_1sec": 18021,
+        "bugs_a_vs_b_differ_gt_1h": 17037,
+        "bugs_a_vs_b_differ_gt_24h": 14279,
+        "bugs_a_vs_b_differ_gt_7d": 9596,
+        "bugs_a_vs_b_differ_gt_24h_pct": 28.45,
+        "b_vs_c_exact_match_on_clean_subset": true
+      },
+      "reopened_first_vs_last_fixed_gap": {
+        "n_multi_fixed_train_bugs": 4725,
+        "mean_last_minus_first_fixed_hours": 2251.58,
+        "median_last_minus_first_fixed_hours": 332.84
+      },
+      "developer_mean_fix_time_at_tsplit": {
+        "n_active_human_developers": 1973,
+        "dev_mean_a_hours": 6033.0,
+        "dev_mean_b_hours": 5501.04,
+        "dev_mean_c_hours": 4936.86,
+        "devs_a_vs_b_shift_gt_1h": 932,
+        "devs_a_vs_b_shift_gt_1h_pct": 47.24,
+        "devs_a_vs_b_shift_gt_24h": 780,
+        "devs_a_vs_b_shift_gt_24h_pct": 39.53,
+        "devs_b_vs_c_shift_gt_1h": 766,
+        "devs_b_vs_c_shift_gt_1h_pct": 38.82,
+        "devs_falling_back_to_default_median_in_c": 69,
+        "mean_abs_shift_a_vs_b_hours": 531.97,
+        "median_abs_shift_a_vs_b_hours": 0.01,
+        "mean_abs_shift_b_vs_c_hours": 797.35,
+        "spearman_rank_corr_a_vs_b": 0.954,
+        "spearman_rank_corr_a_vs_c": 0.8643,
+        "spearman_rank_corr_b_vs_c": 0.9102
+      }
+    },
+    "Thunderbird": {
+      "dataset_key": "thunderbird",
+      "eligibility_basis": "exact_msr2013_resolution_and_bug_status_plus_assigned_to",
+      "reopened_bug_treatment": "Variant B uses exact as-of-query FIXED duration: during a bug's first eligible FIXED+closed segment [t_fix1, t_reopen), its duration is (t_fix1 - opening)/3600 (zero future re-fix leakage); while reopened it is excluded; after re-resolution at t_fix_k, its duration is (t_fix_k - opening)/3600. Variant C excludes all reopened/multi-FIXED, status-discrepant, ambiguous, and non-positive-duration bugs.",
+      "variant_a_diagnostics": {
+        "n_bugs": 2709,
+        "n_valid_for_fix_time": 2709,
+        "n_excluded_from_fix_time": 0,
+        "default_median_hours": 911.9111
+      },
+      "variant_b_diagnostics": {
+        "n_bugs": 2709,
+        "variant": "B_exact_fixed",
+        "n_included_for_fix_time": 2709,
+        "n_excluded_from_fix_time": 0,
+        "n_single_clean_positive_fixed": 2527,
+        "n_multi_fixed_or_reopened": 182,
+        "n_status_vs_res_discrepant": 0,
+        "n_ambiguous_or_invalid_history": 0,
+        "n_non_positive_duration": 0,
+        "n_negative_duration": 0,
+        "n_zero_duration_instant_fix": 0,
+        "n_dynamic_reopened_segment_bugs": 182,
+        "default_median_positive_hours": 810.1014
+      },
+      "variant_c_diagnostics": {
+        "n_bugs": 2709,
+        "variant": "C_conservative_clean_fixed_only",
+        "n_included_for_fix_time": 2527,
+        "n_excluded_from_fix_time": 182,
+        "n_single_clean_positive_fixed": 2527,
+        "n_multi_fixed_or_reopened": 182,
+        "n_status_vs_res_discrepant": 0,
+        "n_ambiguous_or_invalid_history": 0,
+        "n_non_positive_duration": 0,
+        "n_negative_duration": 0,
+        "n_zero_duration_instant_fix": 0,
+        "n_dynamic_reopened_segment_bugs": 0,
+        "default_median_positive_hours": 710.0225
+      },
+      "bug_level_at_tsplit": {
+        "n_eligible_bugs_with_human_dev": 2622,
+        "n_valid_both_a_and_b": 2622,
+        "n_valid_c": 2445,
+        "a_csv_mean_hours": 5027.33,
+        "a_csv_median_hours": 838.16,
+        "a_csv_p90_hours": 15643.55,
+        "b_exact_mean_hours": 4868.43,
+        "b_exact_median_hours": 726.04,
+        "b_exact_p90_hours": 15212.57,
+        "c_conservative_mean_hours": 4569.3,
+        "c_conservative_median_hours": 659.81,
+        "c_conservative_p90_hours": 14410.39,
+        "a_minus_b_mean_hours": 158.91,
+        "a_minus_b_median_hours": 0.0,
+        "bugs_a_vs_b_differ_gt_1sec": 412,
+        "bugs_a_vs_b_differ_gt_1h": 380,
+        "bugs_a_vs_b_differ_gt_24h": 291,
+        "bugs_a_vs_b_differ_gt_7d": 142,
+        "bugs_a_vs_b_differ_gt_24h_pct": 11.1,
+        "b_vs_c_exact_match_on_clean_subset": true
+      },
+      "reopened_first_vs_last_fixed_gap": {
+        "n_multi_fixed_train_bugs": 182,
+        "mean_last_minus_first_fixed_hours": 3889.38,
+        "median_last_minus_first_fixed_hours": 464.14
+      },
+      "developer_mean_fix_time_at_tsplit": {
+        "n_active_human_developers": 316,
+        "dev_mean_a_hours": 7290.76,
+        "dev_mean_b_hours": 6953.96,
+        "dev_mean_c_hours": 6282.06,
+        "devs_a_vs_b_shift_gt_1h": 109,
+        "devs_a_vs_b_shift_gt_1h_pct": 34.49,
+        "devs_a_vs_b_shift_gt_24h": 78,
+        "devs_a_vs_b_shift_gt_24h_pct": 24.68,
+        "devs_b_vs_c_shift_gt_1h": 69,
+        "devs_b_vs_c_shift_gt_1h_pct": 21.84,
+        "devs_falling_back_to_default_median_in_c": 11,
+        "mean_abs_shift_a_vs_b_hours": 336.8,
+        "median_abs_shift_a_vs_b_hours": 0.0,
+        "mean_abs_shift_b_vs_c_hours": 784.51,
+        "spearman_rank_corr_a_vs_b": 0.9791,
+        "spearman_rank_corr_a_vs_c": 0.9128,
+        "spearman_rank_corr_b_vs_c": 0.9325
+      }
+    },
+    "Eclipse IDE": {
+      "dataset_key": "eclipse",
+      "eligibility_basis": "conservative_csv_changed_proxy (static CSV lacks raw Bugzilla FIXED transition history)",
+      "variant_a_diagnostics": {
+        "n_bugs": 9362,
+        "n_valid_for_fix_time": 9362,
+        "n_excluded_from_fix_time": 0,
+        "default_median_hours": 548.5042
+      },
+      "variant_b_status": "unavailable_static_csv_no_raw_resolution_history",
+      "variant_c_status": "unavailable_static_csv_no_raw_resolution_history",
+      "note": "Eclipse IDE retains CSV Changed - Opened strictly as a conservative proxy; exact FIXED-event duration cannot be reconstructed without raw Eclipse Bugzilla transition logs."
+    }
+  }
+}

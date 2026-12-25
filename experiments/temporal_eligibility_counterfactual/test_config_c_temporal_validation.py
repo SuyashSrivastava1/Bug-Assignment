@@ -431,6 +431,17 @@ def test_7_committed_config_c_artifact_provenance_and_privacy() -> None:
     print("[PASS] Test 7: Committed Config C JSON/Markdown provenance, clean-HEAD, parity & privacy checks verified")
 
 
+def test_8_transformer_api_contract() -> None:
+    from src.models.transformer_classifier import TransformerBugClassifier
+    import inspect
+    assert hasattr(TransformerBugClassifier, "rank_test_bugs")
+    sig = inspect.signature(TransformerBugClassifier.rank_test_bugs)
+    assert "test_bugs" in sig.parameters and "cand_pools" in sig.parameters
+    src_txt = (REPO_ROOT / "experiments/temporal_eligibility_counterfactual/run_config_c_counterfactual.py").read_text(encoding="utf-8")
+    assert "rank_test_bugs(" in src_txt and "predict_rankings(" not in src_txt
+    print("[PASS] Test 8: TransformerBugClassifier.rank_test_bugs API contract verified")
+
+
 def main() -> int:
     tests = [
         test_1_fail_closed_missing_or_partial_msr_dir,
@@ -440,6 +451,7 @@ def main() -> int:
         test_5_statistical_holm_bonferroni_and_temporal_block_bootstrap,
         test_6_end_to_end_config_c_simultaneous_isolation,
         test_7_committed_config_c_artifact_provenance_and_privacy,
+        test_8_transformer_api_contract,
     ]
     print("=== CONFIG C TEMPORAL VALIDATION REGRESSION SUITE ===")
     for fn in tests:

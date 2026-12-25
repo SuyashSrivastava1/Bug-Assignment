@@ -771,42 +771,9 @@ def evaluate_configuration(
     if svm_scores.ndim == 1:
         svm_scores = np.column_stack([-svm_scores, svm_scores])
 
-    # Optional fresh zero-cache DistilRoBERTa trained strictly on batch_train_bugs & batch_res_map
-    tr_full_rankings: list[list[int]] | None = None
-    tr_cand_rankings: list[list[int]] | None = None
+    # Optional fresh zero-cache DistilRoBERTa trained after cand_pools_hybrid is built (1 forward pass for both Full & Cand)
     transformer_meta: dict[str, Any] | None = None
     clf_tr = None
-    if train_transformer:
-        t_tr0 = time.time()
-        with tempfile.TemporaryDirectory() as td:
-            clf_tr = TransformerBugClassifier(model_name="distilroberta-base", max_length=48)
-            clf_tr.fit(
-                batch_train_bugs, batch_res_map,
-                epochs=transformer_epochs, batch_size=transformer_bs, lr=5e-5, seed=GLOBAL_SEED,
-                save_dir=td, data_hash=f"{elig_schedule.dataset_key}_{elig_schedule.mode}_{len(batch_train_bugs)}",
-            )
-            tr_full_rankings = clf_tr.predict_rankings(test_bugs, cand_pools=None)
-            w_p = Path(td) / "model.safetensors"
-            if not w_p.exists():
-                w_p = Path(td) / "pytorch_model.bin"
-            m_p = Path(td) / "meta.json"
-            transformer_meta = {
-                "trained_from_scratch": True,
-                "reused_stale_checkpoint": False,
-                "model_name": "distilroberta-base",
-                "pinned_revision": PINNED_TRANSFORMER_REVISIONS["distilroberta-base"],
-                "max_length": 48,
-                "n_train_bugs": len(batch_train_bugs),
-                "n_excluded_at_tsplit": corpus.n_train - len(batch_train_bugs),
-                "n_classes": len(set(batch_train_y)),
-                "epochs": transformer_epochs,
-                "batch_size": transformer_bs,
-                "lr": 5e-5,
-                "seed": GLOBAL_SEED,
-                "elapsed_seconds": round(time.time() - t_tr0, 2),
-                "meta_sha256": sha256_file(m_p) if m_p.exists() else None,
-                "weights_sha256": sha256_file(w_p) if w_p.exists() else None,
-            }
 
     # 4. Precompute test-vs-train similarities (exact canonical `cosine_similarity` path!)
     sims_dense = cosine_similarity(te_dense, corpus.dense)
@@ -1043,11 +1010,46 @@ def evaluate_configuration(
             rankings["TF-IDF + Cosine (Top-5 Profile)"].append([d for _, d in dev_tf_scores])
             rankings["SBERT + Cosine (Top-5 Profile)"].append([d for _, d in dev_dn_scores])
 
-    # Add Candidate-Space DistilRoBERTa rankings using exact hybrid candidate pools
-    if clf_tr is not None and tr_full_rankings is not None:
-        tr_cand_rankings = clf_tr.predict_rankings(test_bugs, cand_pools=cand_pools_hybrid)
-        rankings["DistilRoBERTa (Full Pool)"] = tr_full_rankings
-        rankings["DistilRoBERTa (Cand Space)"] = tr_cand_rankings
+    # Train fresh zero-cache DistilRoBERTa and score both Full Pool & Candidate Space in a single forward pass
+    if train_transformer:
+        t_tr0 = time.time()
+        with tempfile.TemporaryDirectory() as td:
+            tr_save = Path(td) / "fresh_transformer"
+            clf_tr = TransformerBugClassifier(model_name="distilroberta-base", max_length=48)
+            clf_tr.fit(
+                batch_train_bugs,
+                batch_res_map,
+                epochs=transformer_epochs,
+                batch_size=transformer_bs,
+                lr=5e-5,
+                seed=GLOBAL_SEED,
+                save_dir=tr_save,
+                data_hash=f"{elig_schedule.dataset_key}_{elig_schedule.mode}_{len(batch_train_bugs)}",
+            )
+            tr_full_rankings, tr_cand_rankings = clf_tr.rank_test_bugs(test_bugs, cand_pools=cand_pools_hybrid)
+            rankings["DistilRoBERTa (Full Pool)"] = tr_full_rankings
+            rankings["DistilRoBERTa (Cand Space)"] = tr_cand_rankings
+            w_p = tr_save / "model.safetensors"
+            if not w_p.exists():
+                w_p = tr_save / "pytorch_model.bin"
+            m_p = tr_save / "meta.json"
+            transformer_meta = {
+                "trained_from_scratch": True,
+                "reused_stale_checkpoint": False,
+                "model_name": "distilroberta-base",
+                "pinned_revision": PINNED_TRANSFORMER_REVISIONS["distilroberta-base"],
+                "max_length": 48,
+                "n_train_bugs": len(batch_train_bugs),
+                "n_excluded_at_tsplit": corpus.n_train - len(batch_train_bugs),
+                "n_classes": len(set(batch_train_y)),
+                "epochs": transformer_epochs,
+                "batch_size": transformer_bs,
+                "lr": 5e-5,
+                "seed": GLOBAL_SEED,
+                "elapsed_seconds": round(time.time() - t_tr0, 2),
+                "meta_sha256": sha256_file(m_p) if m_p.exists() else None,
+                "weights_sha256": sha256_file(w_p) if w_p.exists() else None,
+            }
 
     # 5. Evaluate all models
     models_summary: dict[str, dict[str, Any]] = {}

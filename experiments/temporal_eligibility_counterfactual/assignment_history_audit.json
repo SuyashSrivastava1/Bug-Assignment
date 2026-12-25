@@ -1,0 +1,829 @@
+{
+  "metadata": {
+    "script": "experiments/temporal_eligibility_counterfactual/assignment_history_audit.py",
+    "version": "1.0.0-assignment-history-audit",
+    "generated_at_utc": "2026-12-25T02:03:17.311502+00:00",
+    "python_version": "3.13.7",
+    "msr_archive_label": "external_local_msr2013_archive (path redacted)",
+    "elapsed_seconds": 1104.96,
+    "repo_head_sha": "2f3b0a079a661e5b877d73b06e6c108b696b44aa",
+    "working_tree_dirty": false,
+    "dirty_file_count": 0
+  },
+  "input_hashes": {
+    "script": {
+      "path": "experiments/temporal_eligibility_counterfactual/assignment_history_audit.py",
+      "sha256": "6e230aef8be3e946fe957f92f7374cd90113bc1aee6510191e947520747bb7ed"
+    },
+    "temporal_eligibility_module": {
+      "path": "experiments/temporal_eligibility_counterfactual/temporal_eligibility.py",
+      "sha256": "7639609399968fd74c36046118b550abc33fdfdc227223f41bed49005efef3fb"
+    },
+    "msr_raw_resolution.json": {
+      "path": "external_local_msr2013_archive (path redacted)/resolution.json",
+      "size_bytes": 40768511,
+      "sha256": "70e6aa5678e0973ef65e71ffc4e27e077c1cb4c1d9050c151fbbe236027b6ca0"
+    },
+    "msr_raw_bug_status.json": {
+      "path": "external_local_msr2013_archive (path redacted)/bug_status.json",
+      "size_bytes": 54999263,
+      "sha256": "0cd856ac8657399613479c62239d1815a8edefcd78ef0f6db9d0a62d5657f0c6"
+    },
+    "msr_raw_reports.json": {
+      "path": "external_local_msr2013_archive (path redacted)/reports.json",
+      "size_bytes": 42232157,
+      "sha256": "4de16a5a73597307eaa45cae8807008848f9a98880b74e41aa0c9cdb6ef7b158"
+    },
+    "msr_raw_assigned_to.json": {
+      "path": "external_local_msr2013_archive (path redacted)/assigned_to.json",
+      "size_bytes": 35294414,
+      "sha256": "9564fae898263704ee53973a6ff76a801afef224243ccc0a60f637ee92127ac2"
+    },
+    "csv_firefox": {
+      "path": "data/mozilla_firefox/mozilla_firefox.csv",
+      "size_bytes": 3190571,
+      "sha256": "f35a5286b60cd054ddd6d17cfb7268d442d9113fa1a371b0e33d07d616bd0272"
+    },
+    "csv_core": {
+      "path": "data/mozilla_core/mozilla_core.csv",
+      "size_bytes": 16899753,
+      "sha256": "d1361e2af69e4c260d44551e7a00d200a2701e0cf9299c3bd75bc117c53ea2fe"
+    },
+    "csv_thunderbird": {
+      "path": "data/thunderbird/thunderbird.csv",
+      "size_bytes": 1127411,
+      "sha256": "04a31b122021c21323619f6c5063a23eac1b1a6bba4f871decf410710aa7d432"
+    }
+  },
+  "datasets": {
+    "Mozilla Firefox": {
+      "dataset_key": "firefox",
+      "utc_offset_seconds": -19800.0,
+      "train_split_audit": {
+        "n_bugs": 9389,
+        "final_csv_matches_final_assigned_to_count": 9389,
+        "final_csv_mismatch_count": 0,
+        "already_assigned_at_or_before_last_fixed_count": 9306,
+        "already_assigned_at_or_before_last_fixed_pct": 99.12,
+        "already_assigned_strictly_before_last_fixed_count": 9108,
+        "assigned_same_timestamp_as_last_fixed_count": 198,
+        "assignee_changed_strictly_after_last_fixed_count": 92,
+        "assignee_changed_strictly_after_last_fixed_pct": 0.98,
+        "assignee_at_last_fixed_differs_from_final_csv_count": 83,
+        "assignee_at_last_fixed_differs_from_final_csv_pct": 0.88,
+        "exhaustive_taxonomy": {
+          "1_unambiguous_established_at_fixed": 9297,
+          "2_post_fixed_reverted_same_human": 9,
+          "3_post_fixed_placeholder_to_human": 70,
+          "4_post_fixed_human_to_other_human": 13,
+          "5_conflicting_tie_at_or_after_fixed": 0,
+          "6_missing_or_malformed_history": 0,
+          "sum_equals_n_bugs": true
+        },
+        "n_ambiguous_resolver_identity_excluded": 13,
+        "conflicting_equal_timestamp_tie_bugs": [
+          {
+            "bug_id": "607518",
+            "category": "1_unambiguous_established_at_fixed",
+            "n_conflicting_ties": 1,
+            "tie_occurs_at_or_after_last_fixed": false,
+            "resolved_before_fixed": true
+          }
+        ],
+        "sample_post_fixed_human_to_other_human_bug_ids": [
+          "263182",
+          "404084",
+          "430448",
+          "431548",
+          "432115",
+          "454363",
+          "489252",
+          "567007",
+          "586826",
+          "596439",
+          "597259",
+          "619057",
+          "790201"
+        ],
+        "sample_post_fixed_placeholder_to_human_bug_ids": [
+          "216899",
+          "227826",
+          "235665",
+          "300933",
+          "324447",
+          "335949",
+          "336416",
+          "336624",
+          "336922",
+          "342231",
+          "343648",
+          "343895",
+          "344132",
+          "344642",
+          "353150",
+          "398394",
+          "406255",
+          "407285",
+          "415521",
+          "423843",
+          "425375",
+          "452536",
+          "459546",
+          "459950",
+          "461891"
+        ]
+      },
+      "test_split_audit": {
+        "n_bugs": 200,
+        "final_csv_matches_final_assigned_to_count": 200,
+        "final_csv_mismatch_count": 0,
+        "already_assigned_at_or_before_last_fixed_count": 200,
+        "already_assigned_at_or_before_last_fixed_pct": 100.0,
+        "already_assigned_strictly_before_last_fixed_count": 194,
+        "assigned_same_timestamp_as_last_fixed_count": 6,
+        "assignee_changed_strictly_after_last_fixed_count": 0,
+        "assignee_changed_strictly_after_last_fixed_pct": 0.0,
+        "assignee_at_last_fixed_differs_from_final_csv_count": 0,
+        "assignee_at_last_fixed_differs_from_final_csv_pct": 0.0,
+        "exhaustive_taxonomy": {
+          "1_unambiguous_established_at_fixed": 200,
+          "2_post_fixed_reverted_same_human": 0,
+          "3_post_fixed_placeholder_to_human": 0,
+          "4_post_fixed_human_to_other_human": 0,
+          "5_conflicting_tie_at_or_after_fixed": 0,
+          "6_missing_or_malformed_history": 0,
+          "sum_equals_n_bugs": true
+        },
+        "n_ambiguous_resolver_identity_excluded": 0,
+        "conflicting_equal_timestamp_tie_bugs": [],
+        "sample_post_fixed_human_to_other_human_bug_ids": [],
+        "sample_post_fixed_placeholder_to_human_bug_ids": []
+      },
+      "resolution_who_validation": {
+        "n_train_bugs": 9389,
+        "who_present_on_last_fixed": 9389,
+        "who_is_anonymized_int_userid": 9389,
+        "who_is_string": 0,
+        "email_mapping_table_exists_in_msr_v02": false,
+        "who_equals_bug_reporter": 1555,
+        "who_equals_bug_reporter_pct": 16.56,
+        "who_equals_last_assigned_to_actor": 4598,
+        "who_equals_any_final_assignee_setter_actor": 4639,
+        "unique_resolution_who_ids": 432,
+        "who_ids_closing_multiple_distinct_assignees": 188,
+        "who_ids_closing_multiple_distinct_assignees_pct": 43.52,
+        "bugs_closed_by_multi_assignee_who": 8995,
+        "bugs_closed_by_multi_assignee_who_pct": 95.8,
+        "bugs_where_assignee_differs_from_closer_dominant_assignee_lower_bound": 4842,
+        "bugs_where_assignee_differs_from_closer_dominant_assignee_pct": 51.57,
+        "unique_final_assignees_closed_by_multiple_whos": 432,
+        "top_10_resolution_closers": [
+          {
+            "who_id": 219124,
+            "bugs_marked_fixed": 666,
+            "distinct_final_assignees": 132,
+            "dominant_assignee_count": 374,
+            "dominant_assignee_share_pct": 56.16
+          },
+          {
+            "who_id": 103593,
+            "bugs_marked_fixed": 665,
+            "distinct_final_assignees": 143,
+            "dominant_assignee_count": 288,
+            "dominant_assignee_share_pct": 43.31
+          },
+          {
+            "who_id": 105243,
+            "bugs_marked_fixed": 526,
+            "distinct_final_assignees": 67,
+            "dominant_assignee_count": 266,
+            "dominant_assignee_share_pct": 50.57
+          },
+          {
+            "who_id": 402526,
+            "bugs_marked_fixed": 509,
+            "distinct_final_assignees": 73,
+            "dominant_assignee_count": 52,
+            "dominant_assignee_share_pct": 10.22
+          },
+          {
+            "who_id": 240353,
+            "bugs_marked_fixed": 445,
+            "distinct_final_assignees": 92,
+            "dominant_assignee_count": 238,
+            "dominant_assignee_share_pct": 53.48
+          },
+          {
+            "who_id": 251051,
+            "bugs_marked_fixed": 363,
+            "distinct_final_assignees": 74,
+            "dominant_assignee_count": 79,
+            "dominant_assignee_share_pct": 21.76
+          },
+          {
+            "who_id": 373476,
+            "bugs_marked_fixed": 339,
+            "distinct_final_assignees": 105,
+            "dominant_assignee_count": 19,
+            "dominant_assignee_share_pct": 5.6
+          },
+          {
+            "who_id": 249294,
+            "bugs_marked_fixed": 304,
+            "distinct_final_assignees": 43,
+            "dominant_assignee_count": 70,
+            "dominant_assignee_share_pct": 23.03
+          },
+          {
+            "who_id": 159758,
+            "bugs_marked_fixed": 297,
+            "distinct_final_assignees": 82,
+            "dominant_assignee_count": 40,
+            "dominant_assignee_share_pct": 13.47
+          },
+          {
+            "who_id": 213632,
+            "bugs_marked_fixed": 269,
+            "distinct_final_assignees": 27,
+            "dominant_assignee_count": 172,
+            "dominant_assignee_share_pct": 63.94
+          }
+        ],
+        "semantic_verdict": "UNRELIABLE_AS_RESOLVER_IDENTITY: `resolution.json['who']` is an anonymized integer Bugzilla user ID recording the actor who clicked RESOLVED/FIXED (frequently a tree sheriff, merge bot/sheriff, reviewer, or triager rather than the patch author/assignee), with no userid-to-email lookup table in MSR 2013 v02."
+      },
+      "pipeline_impact_vs_config_b_csv_assignee": {
+        "similarity_basis": "hybrid_minilm_tfidf_0.5",
+        "schedule_summary": {
+          "dataset_key": "firefox",
+          "n_bugs": 9389,
+          "utc_offset_seconds": -19800.0,
+          "exclude_ambiguous_post_fixed_human": true,
+          "category_counts": {
+            "1_unambiguous_established_at_fixed": 9297,
+            "2_post_fixed_reverted_same_human": 9,
+            "3_post_fixed_placeholder_to_human": 70,
+            "4_post_fixed_human_to_other_human": 13
+          },
+          "n_permanently_excluded_ambiguous": 13,
+          "n_dynamic_timeline_bugs": 2503,
+          "n_auxiliary_historical_devs": 104
+        },
+        "batch_classifier_at_tsplit": {
+          "config_b_eligible_train_bugs": 9234,
+          "strict_asgn_eligible_train_bugs": 9221,
+          "dropped_placeholder_or_ambiguous_at_tsplit": 13,
+          "relabelled_to_different_human_at_tsplit": 0
+        },
+        "historical_train_queries_impact": {
+          "total_train_queries": 9389,
+          "affected_train_queries": 8983,
+          "affected_train_queries_pct": 95.68,
+          "changed_prior_bug_attributions": 83570,
+          "changed_prior_dropped_placeholder_or_ambiguous": 76668,
+          "changed_prior_reattributed_to_other_human": 6902,
+          "changed_dev_experience_pairs": 77803
+        },
+        "test_200_stage1_impact": {
+          "stage1_recall_config_b_pct": 60.0,
+          "stage1_recall_strict_asgn_pct": 60.0,
+          "delta_stage1_recall_pp": 0.0,
+          "test_queries_with_changed_top20_bug_slots": 14,
+          "test_queries_with_changed_cand_dev_pool": 13,
+          "test_shared_cand_rows": 2520,
+          "test_shared_cand_rows_exp_changed": 350,
+          "test_shared_cand_rows_exp_changed_pct": 13.89
+        },
+        "ltr_training_replay_impact": {
+          "train_queries_changed_cand_pool": 480,
+          "ltr_groups_config_b": 4047,
+          "ltr_groups_strict_asgn": 4042,
+          "ltr_groups_shared": 4033,
+          "ltr_groups_dropped": 14,
+          "ltr_groups_dropped_due_to_ambiguous_target": 4,
+          "ltr_groups_added": 9,
+          "ltr_rows_config_b": 52091,
+          "ltr_rows_strict_asgn": 51972,
+          "ltr_shared_rows": 51733,
+          "ltr_shared_rows_exp_changed": 6222,
+          "ltr_shared_rows_exp_changed_pct": 12.03
+        }
+      }
+    },
+    "Mozilla Core": {
+      "dataset_key": "core",
+      "utc_offset_seconds": -19800.0,
+      "train_split_audit": {
+        "n_bugs": 50640,
+        "final_csv_matches_final_assigned_to_count": 50640,
+        "final_csv_mismatch_count": 0,
+        "already_assigned_at_or_before_last_fixed_count": 49530,
+        "already_assigned_at_or_before_last_fixed_pct": 97.81,
+        "already_assigned_strictly_before_last_fixed_count": 48608,
+        "assigned_same_timestamp_as_last_fixed_count": 932,
+        "assignee_changed_strictly_after_last_fixed_count": 1151,
+        "assignee_changed_strictly_after_last_fixed_pct": 2.27,
+        "assignee_at_last_fixed_differs_from_final_csv_count": 1110,
+        "assignee_at_last_fixed_differs_from_final_csv_pct": 2.19,
+        "exhaustive_taxonomy": {
+          "1_unambiguous_established_at_fixed": 49489,
+          "2_post_fixed_reverted_same_human": 41,
+          "3_post_fixed_placeholder_to_human": 909,
+          "4_post_fixed_human_to_other_human": 201,
+          "5_conflicting_tie_at_or_after_fixed": 0,
+          "6_missing_or_malformed_history": 0,
+          "sum_equals_n_bugs": true
+        },
+        "n_ambiguous_resolver_identity_excluded": 201,
+        "conflicting_equal_timestamp_tie_bugs": [
+          {
+            "bug_id": "589529",
+            "category": "1_unambiguous_established_at_fixed",
+            "n_conflicting_ties": 1,
+            "tie_occurs_at_or_after_last_fixed": false,
+            "resolved_before_fixed": true
+          },
+          {
+            "bug_id": "719531",
+            "category": "1_unambiguous_established_at_fixed",
+            "n_conflicting_ties": 1,
+            "tie_occurs_at_or_after_last_fixed": false,
+            "resolved_before_fixed": true
+          }
+        ],
+        "sample_post_fixed_human_to_other_human_bug_ids": [
+          "588",
+          "1357",
+          "1590",
+          "1623",
+          "1793",
+          "1828",
+          "1933",
+          "2296",
+          "2392",
+          "2452",
+          "2460",
+          "2560",
+          "2753",
+          "2777",
+          "3448",
+          "4709",
+          "4734",
+          "4819",
+          "4825",
+          "4959",
+          "5205",
+          "5229",
+          "5346",
+          "5697",
+          "6079"
+        ],
+        "sample_post_fixed_placeholder_to_human_bug_ids": [
+          "22596",
+          "23435",
+          "50104",
+          "54696",
+          "97506",
+          "98997",
+          "123696",
+          "127878",
+          "135011",
+          "137155",
+          "138403",
+          "143397",
+          "156888",
+          "163110",
+          "166591",
+          "171808",
+          "172288",
+          "175600",
+          "183499",
+          "196745",
+          "211636",
+          "236956",
+          "237682",
+          "238928",
+          "239716"
+        ]
+      },
+      "test_split_audit": {
+        "n_bugs": 200,
+        "final_csv_matches_final_assigned_to_count": 200,
+        "final_csv_mismatch_count": 0,
+        "already_assigned_at_or_before_last_fixed_count": 199,
+        "already_assigned_at_or_before_last_fixed_pct": 99.5,
+        "already_assigned_strictly_before_last_fixed_count": 187,
+        "assigned_same_timestamp_as_last_fixed_count": 12,
+        "assignee_changed_strictly_after_last_fixed_count": 1,
+        "assignee_changed_strictly_after_last_fixed_pct": 0.5,
+        "assignee_at_last_fixed_differs_from_final_csv_count": 1,
+        "assignee_at_last_fixed_differs_from_final_csv_pct": 0.5,
+        "exhaustive_taxonomy": {
+          "1_unambiguous_established_at_fixed": 199,
+          "2_post_fixed_reverted_same_human": 0,
+          "3_post_fixed_placeholder_to_human": 1,
+          "4_post_fixed_human_to_other_human": 0,
+          "5_conflicting_tie_at_or_after_fixed": 0,
+          "6_missing_or_malformed_history": 0,
+          "sum_equals_n_bugs": true
+        },
+        "n_ambiguous_resolver_identity_excluded": 0,
+        "conflicting_equal_timestamp_tie_bugs": [],
+        "sample_post_fixed_human_to_other_human_bug_ids": [],
+        "sample_post_fixed_placeholder_to_human_bug_ids": [
+          "821283"
+        ]
+      },
+      "resolution_who_validation": {
+        "n_train_bugs": 50640,
+        "who_present_on_last_fixed": 50640,
+        "who_is_anonymized_int_userid": 50640,
+        "who_is_string": 0,
+        "email_mapping_table_exists_in_msr_v02": false,
+        "who_equals_bug_reporter": 8352,
+        "who_equals_bug_reporter_pct": 16.49,
+        "who_equals_last_assigned_to_actor": 21423,
+        "who_equals_any_final_assignee_setter_actor": 21632,
+        "unique_resolution_who_ids": 1424,
+        "who_ids_closing_multiple_distinct_assignees": 656,
+        "who_ids_closing_multiple_distinct_assignees_pct": 46.07,
+        "bugs_closed_by_multi_assignee_who": 49042,
+        "bugs_closed_by_multi_assignee_who_pct": 96.84,
+        "bugs_where_assignee_differs_from_closer_dominant_assignee_lower_bound": 22900,
+        "bugs_where_assignee_differs_from_closer_dominant_assignee_pct": 45.22,
+        "unique_final_assignees_closed_by_multiple_whos": 1156,
+        "top_10_resolution_closers": [
+          {
+            "who_id": 373476,
+            "bugs_marked_fixed": 3192,
+            "distinct_final_assignees": 425,
+            "dominant_assignee_count": 86,
+            "dominant_assignee_share_pct": 2.69
+          },
+          {
+            "who_id": 20209,
+            "bugs_marked_fixed": 2434,
+            "distinct_final_assignees": 259,
+            "dominant_assignee_count": 1823,
+            "dominant_assignee_share_pct": 74.9
+          },
+          {
+            "who_id": 75935,
+            "bugs_marked_fixed": 1778,
+            "distinct_final_assignees": 321,
+            "dominant_assignee_count": 59,
+            "dominant_assignee_share_pct": 3.32
+          },
+          {
+            "who_id": 180188,
+            "bugs_marked_fixed": 1568,
+            "distinct_final_assignees": 94,
+            "dominant_assignee_count": 264,
+            "dominant_assignee_share_pct": 16.84
+          },
+          {
+            "who_id": 251051,
+            "bugs_marked_fixed": 1348,
+            "distinct_final_assignees": 260,
+            "dominant_assignee_count": 313,
+            "dominant_assignee_share_pct": 23.22
+          },
+          {
+            "who_id": 240353,
+            "bugs_marked_fixed": 1243,
+            "distinct_final_assignees": 258,
+            "dominant_assignee_count": 41,
+            "dominant_assignee_share_pct": 3.3
+          },
+          {
+            "who_id": 5038,
+            "bugs_marked_fixed": 1083,
+            "distinct_final_assignees": 120,
+            "dominant_assignee_count": 693,
+            "dominant_assignee_share_pct": 63.99
+          },
+          {
+            "who_id": 3881,
+            "bugs_marked_fixed": 963,
+            "distinct_final_assignees": 103,
+            "dominant_assignee_count": 296,
+            "dominant_assignee_share_pct": 30.74
+          },
+          {
+            "who_id": 69426,
+            "bugs_marked_fixed": 833,
+            "distinct_final_assignees": 54,
+            "dominant_assignee_count": 696,
+            "dominant_assignee_share_pct": 83.55
+          },
+          {
+            "who_id": 1214,
+            "bugs_marked_fixed": 819,
+            "distinct_final_assignees": 37,
+            "dominant_assignee_count": 723,
+            "dominant_assignee_share_pct": 88.28
+          }
+        ],
+        "semantic_verdict": "UNRELIABLE_AS_RESOLVER_IDENTITY: `resolution.json['who']` is an anonymized integer Bugzilla user ID recording the actor who clicked RESOLVED/FIXED (frequently a tree sheriff, merge bot/sheriff, reviewer, or triager rather than the patch author/assignee), with no userid-to-email lookup table in MSR 2013 v02."
+      },
+      "pipeline_impact_vs_config_b_csv_assignee": {
+        "similarity_basis": "hybrid_minilm_tfidf_0.5",
+        "schedule_summary": {
+          "dataset_key": "core",
+          "n_bugs": 50640,
+          "utc_offset_seconds": -19800.0,
+          "exclude_ambiguous_post_fixed_human": true,
+          "category_counts": {
+            "1_unambiguous_established_at_fixed": 49489,
+            "2_post_fixed_reverted_same_human": 41,
+            "3_post_fixed_placeholder_to_human": 909,
+            "4_post_fixed_human_to_other_human": 201
+          },
+          "n_permanently_excluded_ambiguous": 201,
+          "n_dynamic_timeline_bugs": 22601,
+          "n_auxiliary_historical_devs": 409
+        },
+        "batch_classifier_at_tsplit": {
+          "config_b_eligible_train_bugs": 50400,
+          "strict_asgn_eligible_train_bugs": 50197,
+          "dropped_placeholder_or_ambiguous_at_tsplit": 203,
+          "relabelled_to_different_human_at_tsplit": 0
+        },
+        "historical_train_queries_impact": {
+          "total_train_queries": 50640,
+          "affected_train_queries": 50607,
+          "affected_train_queries_pct": 99.93,
+          "changed_prior_bug_attributions": 10718928,
+          "changed_prior_dropped_placeholder_or_ambiguous": 10225053,
+          "changed_prior_reattributed_to_other_human": 493875,
+          "changed_dev_experience_pairs": 3835722
+        },
+        "test_200_stage1_impact": {
+          "stage1_recall_config_b_pct": 53.5,
+          "stage1_recall_strict_asgn_pct": 53.5,
+          "delta_stage1_recall_pp": 0.0,
+          "test_queries_with_changed_top20_bug_slots": 34,
+          "test_queries_with_changed_cand_dev_pool": 16,
+          "test_shared_cand_rows": 2637,
+          "test_shared_cand_rows_exp_changed": 776,
+          "test_shared_cand_rows_exp_changed_pct": 29.43
+        },
+        "ltr_training_replay_impact": {
+          "train_queries_changed_cand_pool": 9438,
+          "ltr_groups_config_b": 22555,
+          "ltr_groups_strict_asgn": 22313,
+          "ltr_groups_shared": 22189,
+          "ltr_groups_dropped": 366,
+          "ltr_groups_dropped_due_to_ambiguous_target": 77,
+          "ltr_groups_added": 124,
+          "ltr_rows_config_b": 291168,
+          "ltr_rows_strict_asgn": 287535,
+          "ltr_shared_rows": 282593,
+          "ltr_shared_rows_exp_changed": 100092,
+          "ltr_shared_rows_exp_changed_pct": 35.42
+        }
+      }
+    },
+    "Thunderbird": {
+      "dataset_key": "thunderbird",
+      "utc_offset_seconds": -19800.0,
+      "train_split_audit": {
+        "n_bugs": 2709,
+        "final_csv_matches_final_assigned_to_count": 2709,
+        "final_csv_mismatch_count": 0,
+        "already_assigned_at_or_before_last_fixed_count": 2665,
+        "already_assigned_at_or_before_last_fixed_pct": 98.38,
+        "already_assigned_strictly_before_last_fixed_count": 2545,
+        "assigned_same_timestamp_as_last_fixed_count": 120,
+        "assignee_changed_strictly_after_last_fixed_count": 45,
+        "assignee_changed_strictly_after_last_fixed_pct": 1.66,
+        "assignee_at_last_fixed_differs_from_final_csv_count": 44,
+        "assignee_at_last_fixed_differs_from_final_csv_pct": 1.62,
+        "exhaustive_taxonomy": {
+          "1_unambiguous_established_at_fixed": 2664,
+          "2_post_fixed_reverted_same_human": 1,
+          "3_post_fixed_placeholder_to_human": 41,
+          "4_post_fixed_human_to_other_human": 3,
+          "5_conflicting_tie_at_or_after_fixed": 0,
+          "6_missing_or_malformed_history": 0,
+          "sum_equals_n_bugs": true
+        },
+        "n_ambiguous_resolver_identity_excluded": 3,
+        "conflicting_equal_timestamp_tie_bugs": [],
+        "sample_post_fixed_human_to_other_human_bug_ids": [
+          "221360",
+          "452162",
+          "529057"
+        ],
+        "sample_post_fixed_placeholder_to_human_bug_ids": [
+          "249684",
+          "289411",
+          "421382",
+          "439291",
+          "452832",
+          "456725",
+          "457151",
+          "457556",
+          "465846",
+          "478468",
+          "478809",
+          "485583",
+          "495919",
+          "517326",
+          "521000",
+          "525718",
+          "528600",
+          "534589",
+          "538354",
+          "572694",
+          "588786",
+          "593710",
+          "614205",
+          "628586",
+          "647955"
+        ]
+      },
+      "test_split_audit": {
+        "n_bugs": 200,
+        "final_csv_matches_final_assigned_to_count": 200,
+        "final_csv_mismatch_count": 0,
+        "already_assigned_at_or_before_last_fixed_count": 199,
+        "already_assigned_at_or_before_last_fixed_pct": 99.5,
+        "already_assigned_strictly_before_last_fixed_count": 174,
+        "assigned_same_timestamp_as_last_fixed_count": 25,
+        "assignee_changed_strictly_after_last_fixed_count": 1,
+        "assignee_changed_strictly_after_last_fixed_pct": 0.5,
+        "assignee_at_last_fixed_differs_from_final_csv_count": 1,
+        "assignee_at_last_fixed_differs_from_final_csv_pct": 0.5,
+        "exhaustive_taxonomy": {
+          "1_unambiguous_established_at_fixed": 199,
+          "2_post_fixed_reverted_same_human": 0,
+          "3_post_fixed_placeholder_to_human": 1,
+          "4_post_fixed_human_to_other_human": 0,
+          "5_conflicting_tie_at_or_after_fixed": 0,
+          "6_missing_or_malformed_history": 0,
+          "sum_equals_n_bugs": true
+        },
+        "n_ambiguous_resolver_identity_excluded": 0,
+        "conflicting_equal_timestamp_tie_bugs": [],
+        "sample_post_fixed_human_to_other_human_bug_ids": [],
+        "sample_post_fixed_placeholder_to_human_bug_ids": [
+          "799504"
+        ]
+      },
+      "resolution_who_validation": {
+        "n_train_bugs": 2709,
+        "who_present_on_last_fixed": 2709,
+        "who_is_anonymized_int_userid": 2709,
+        "who_is_string": 0,
+        "email_mapping_table_exists_in_msr_v02": false,
+        "who_equals_bug_reporter": 423,
+        "who_equals_bug_reporter_pct": 15.61,
+        "who_equals_last_assigned_to_actor": 1584,
+        "who_equals_any_final_assignee_setter_actor": 1591,
+        "unique_resolution_who_ids": 148,
+        "who_ids_closing_multiple_distinct_assignees": 51,
+        "who_ids_closing_multiple_distinct_assignees_pct": 34.46,
+        "bugs_closed_by_multi_assignee_who": 2554,
+        "bugs_closed_by_multi_assignee_who_pct": 94.28,
+        "bugs_where_assignee_differs_from_closer_dominant_assignee_lower_bound": 1152,
+        "bugs_where_assignee_differs_from_closer_dominant_assignee_pct": 42.52,
+        "unique_final_assignees_closed_by_multiple_whos": 122,
+        "top_10_resolution_closers": [
+          {
+            "who_id": 112088,
+            "bugs_marked_fixed": 669,
+            "distinct_final_assignees": 130,
+            "dominant_assignee_count": 159,
+            "dominant_assignee_share_pct": 23.77
+          },
+          {
+            "who_id": 4410,
+            "bugs_marked_fixed": 440,
+            "distinct_final_assignees": 48,
+            "dominant_assignee_count": 350,
+            "dominant_assignee_share_pct": 79.55
+          },
+          {
+            "who_id": 135518,
+            "bugs_marked_fixed": 223,
+            "distinct_final_assignees": 41,
+            "dominant_assignee_count": 114,
+            "dominant_assignee_share_pct": 51.12
+          },
+          {
+            "who_id": 101158,
+            "bugs_marked_fixed": 191,
+            "distinct_final_assignees": 28,
+            "dominant_assignee_count": 148,
+            "dominant_assignee_share_pct": 77.49
+          },
+          {
+            "who_id": 403756,
+            "bugs_marked_fixed": 138,
+            "distinct_final_assignees": 17,
+            "dominant_assignee_count": 87,
+            "dominant_assignee_share_pct": 63.04
+          },
+          {
+            "who_id": 93208,
+            "bugs_marked_fixed": 90,
+            "distinct_final_assignees": 32,
+            "dominant_assignee_count": 30,
+            "dominant_assignee_share_pct": 33.33
+          },
+          {
+            "who_id": 352169,
+            "bugs_marked_fixed": 81,
+            "distinct_final_assignees": 5,
+            "dominant_assignee_count": 72,
+            "dominant_assignee_share_pct": 88.89
+          },
+          {
+            "who_id": 75935,
+            "bugs_marked_fixed": 80,
+            "distinct_final_assignees": 17,
+            "dominant_assignee_count": 40,
+            "dominant_assignee_share_pct": 50.0
+          },
+          {
+            "who_id": 306754,
+            "bugs_marked_fixed": 72,
+            "distinct_final_assignees": 12,
+            "dominant_assignee_count": 57,
+            "dominant_assignee_share_pct": 79.17
+          },
+          {
+            "who_id": 149052,
+            "bugs_marked_fixed": 50,
+            "distinct_final_assignees": 3,
+            "dominant_assignee_count": 47,
+            "dominant_assignee_share_pct": 94.0
+          }
+        ],
+        "semantic_verdict": "UNRELIABLE_AS_RESOLVER_IDENTITY: `resolution.json['who']` is an anonymized integer Bugzilla user ID recording the actor who clicked RESOLVED/FIXED (frequently a tree sheriff, merge bot/sheriff, reviewer, or triager rather than the patch author/assignee), with no userid-to-email lookup table in MSR 2013 v02."
+      },
+      "pipeline_impact_vs_config_b_csv_assignee": {
+        "similarity_basis": "hybrid_minilm_tfidf_0.5",
+        "schedule_summary": {
+          "dataset_key": "thunderbird",
+          "n_bugs": 2709,
+          "utc_offset_seconds": -19800.0,
+          "exclude_ambiguous_post_fixed_human": true,
+          "category_counts": {
+            "1_unambiguous_established_at_fixed": 2664,
+            "2_post_fixed_reverted_same_human": 1,
+            "3_post_fixed_placeholder_to_human": 41,
+            "4_post_fixed_human_to_other_human": 3
+          },
+          "n_permanently_excluded_ambiguous": 3,
+          "n_dynamic_timeline_bugs": 998,
+          "n_auxiliary_historical_devs": 42
+        },
+        "batch_classifier_at_tsplit": {
+          "config_b_eligible_train_bugs": 2625,
+          "strict_asgn_eligible_train_bugs": 2622,
+          "dropped_placeholder_or_ambiguous_at_tsplit": 3,
+          "relabelled_to_different_human_at_tsplit": 0
+        },
+        "historical_train_queries_impact": {
+          "total_train_queries": 2709,
+          "affected_train_queries": 2612,
+          "affected_train_queries_pct": 96.42,
+          "changed_prior_bug_attributions": 8281,
+          "changed_prior_dropped_placeholder_or_ambiguous": 6399,
+          "changed_prior_reattributed_to_other_human": 1882,
+          "changed_dev_experience_pairs": 9012
+        },
+        "test_200_stage1_impact": {
+          "stage1_recall_config_b_pct": 61.5,
+          "stage1_recall_strict_asgn_pct": 61.5,
+          "delta_stage1_recall_pp": 0.0,
+          "test_queries_with_changed_top20_bug_slots": 3,
+          "test_queries_with_changed_cand_dev_pool": 3,
+          "test_shared_cand_rows": 2387,
+          "test_shared_cand_rows_exp_changed": 33,
+          "test_shared_cand_rows_exp_changed_pct": 1.38
+        },
+        "ltr_training_replay_impact": {
+          "train_queries_changed_cand_pool": 145,
+          "ltr_groups_config_b": 1335,
+          "ltr_groups_strict_asgn": 1333,
+          "ltr_groups_shared": 1332,
+          "ltr_groups_dropped": 3,
+          "ltr_groups_dropped_due_to_ambiguous_target": 0,
+          "ltr_groups_added": 1,
+          "ltr_rows_config_b": 14216,
+          "ltr_rows_strict_asgn": 14180,
+          "ltr_shared_rows": 14129,
+          "ltr_shared_rows_exp_changed": 799,
+          "ltr_shared_rows_exp_changed_pct": 5.66
+        }
+      }
+    },
+    "Eclipse IDE": {
+      "dataset_key": "eclipse",
+      "status": "unavailable_static_csv_no_raw_assigned_to_history",
+      "note": "Eclipse IDE (`data/eclipse/final dataset for work ecllipse.csv`) is a static CSV snapshot without raw Bugzilla `assigned_to.json` event logs. No assignment history is fabricated or silently substituted."
+    }
+  }
+}

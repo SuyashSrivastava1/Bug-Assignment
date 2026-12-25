@@ -1,0 +1,715 @@
+{
+  "metadata": {
+    "script": "experiments/temporal_eligibility_counterfactual/fix_time_and_c2_audit.py",
+    "version": "1.0.0-fixtime-c2-audit",
+    "generated_at_utc": "2026-12-25T02:12:56.548018+00:00",
+    "python_version": "3.13.7",
+    "msr_archive_label": "external_local_msr2013_archive (path redacted)",
+    "elapsed_seconds": 572.43,
+    "repo_head_sha": "2f3b0a079a661e5b877d73b06e6c108b696b44aa",
+    "working_tree_dirty": false,
+    "dirty_file_count": 0
+  },
+  "input_hashes": {
+    "src/evaluation/dataset_utils.py": {
+      "size_bytes": 14361,
+      "sha256": "a43978617b69f81e79ae2b3631892880d39605e7f12d751f8b9feb17a4b88e9b"
+    },
+    "src/loaders/base.py": {
+      "size_bytes": 6048,
+      "sha256": "5a98717c8952342a9b8d770d56e5e34f7d58e076880ce20586542ee31e3f3ad6"
+    },
+    "src/loaders/csv_loader.py": {
+      "size_bytes": 4460,
+      "sha256": "8b8d4f0306684644867cd49e612d4a1fa7d414fc4311a71d613aae79e9f19c11"
+    },
+    "src/models/bug.py": {
+      "size_bytes": 1889,
+      "sha256": "0e6a3215a9b10c1f64d00cc81f7c5f9088a67ba3ef75c2f5025c4254b7f05ef8"
+    },
+    "src/models/developer.py": {
+      "size_bytes": 2265,
+      "sha256": "f16ae5aa1f659143f66ffbaeb169303c7a3ce154e624d77171071fb8c0ef1ece"
+    },
+    "src/models/assigner.py": {
+      "size_bytes": 40783,
+      "sha256": "3a1e9fb5f1d44ab2a4fc81f5847fe63f5fd3180e23a32ab2d6b7745e9ae20bac"
+    },
+    "src/models/ltr_data_builder.py": {
+      "size_bytes": 8475,
+      "sha256": "ad95abe3e8e5d5a9ec8b1d8f8b4bc2abed8ff06efd366389c066929c0ed6e88b"
+    },
+    "src/models/ltr_trainer.py": {
+      "size_bytes": 6272,
+      "sha256": "5161580bad3c56b4d7ade9bb81f95d4cec2f7faf7a761800e35fdb89f07d814a"
+    },
+    "src/models/alkhazi_ltr.py": {
+      "size_bytes": 15031,
+      "sha256": "112ac76f05c018379202814d5168124580d1e817363b98c00c8329bfdac38887"
+    },
+    "src/models/transformer_classifier.py": {
+      "size_bytes": 26320,
+      "sha256": "695ab5dbb87aab91831b2a953f344cf1b5c532ee3dd12b52d403ee09d83e9a7f"
+    },
+    "experiments/temporal_eligibility_counterfactual/independent_discrepancy_reproduction.py": {
+      "size_bytes": 39839,
+      "sha256": "7b4df14b9426343cd48a1f15690d1a826e736f16a1183d1cd5f0dc1a2e53f6ca"
+    },
+    "experiments/temporal_eligibility_counterfactual/temporal_eligibility.py": {
+      "size_bytes": 15268,
+      "sha256": "7639609399968fd74c36046118b550abc33fdfdc227223f41bed49005efef3fb"
+    },
+    "experiments/temporal_eligibility_counterfactual/assignment_history_audit.py": {
+      "size_bytes": 46407,
+      "sha256": "6e230aef8be3e946fe957f92f7374cd90113bc1aee6510191e947520747bb7ed"
+    },
+    "experiments/temporal_eligibility_counterfactual/fix_time_and_c2_audit.py": {
+      "size_bytes": 44314,
+      "sha256": "3e3465471e1103df69a7c7375595c564cb77db7687da2ad2a122ba842c666f10"
+    },
+    "experiments/temporal_eligibility_counterfactual/statistical_validation.py": {
+      "size_bytes": 12299,
+      "sha256": "aff5a396e741e44f9c7472073e8dc4e2ef4a323df252ab2a395c7b5c7f1ae060"
+    },
+    "experiments/temporal_eligibility_counterfactual/run_config_c_counterfactual.py": {
+      "size_bytes": 97233,
+      "sha256": "41a4eece22a53e5567cc18895d08a9cef5106b51bf553bc680652460e03bbe9f"
+    },
+    "csv_eclipse": {
+      "path": "data/eclipse/final dataset for work ecllipse.csv",
+      "size_bytes": 3331086,
+      "sha256": "dc1d7ad8fe1556b94669aa73b5ce844f5bbfb344c07c20a363975af70af26b37"
+    },
+    "csv_firefox": {
+      "path": "data/mozilla_firefox/mozilla_firefox.csv",
+      "size_bytes": 3190571,
+      "sha256": "f35a5286b60cd054ddd6d17cfb7268d442d9113fa1a371b0e33d07d616bd0272"
+    },
+    "csv_core": {
+      "path": "data/mozilla_core/mozilla_core.csv",
+      "size_bytes": 16899753,
+      "sha256": "d1361e2af69e4c260d44551e7a00d200a2701e0cf9299c3bd75bc117c53ea2fe"
+    },
+    "csv_thunderbird": {
+      "path": "data/thunderbird/thunderbird.csv",
+      "size_bytes": 1127411,
+      "sha256": "04a31b122021c21323619f6c5063a23eac1b1a6bba4f871decf410710aa7d432"
+    },
+    "results/canonical_results.json": {
+      "size_bytes": 825838,
+      "sha256": "b9c6caac80751a857f272adbaf89a14e9e117a3c2cc6189a13704ae2072cc4f1"
+    },
+    "msr_raw_resolution.json": {
+      "path": "external_local_msr2013_archive (path redacted)/resolution.json",
+      "size_bytes": 40768511,
+      "sha256": "70e6aa5678e0973ef65e71ffc4e27e077c1cb4c1d9050c151fbbe236027b6ca0"
+    },
+    "msr_raw_bug_status.json": {
+      "path": "external_local_msr2013_archive (path redacted)/bug_status.json",
+      "size_bytes": 54999263,
+      "sha256": "0cd856ac8657399613479c62239d1815a8edefcd78ef0f6db9d0a62d5657f0c6"
+    },
+    "msr_raw_reports.json": {
+      "path": "external_local_msr2013_archive (path redacted)/reports.json",
+      "size_bytes": 42232157,
+      "sha256": "4de16a5a73597307eaa45cae8807008848f9a98880b74e41aa0c9cdb6ef7b158"
+    },
+    "msr_raw_assigned_to.json": {
+      "path": "external_local_msr2013_archive (path redacted)/assigned_to.json",
+      "size_bytes": 35294414,
+      "sha256": "9564fae898263704ee53973a6ff76a801afef224243ccc0a60f637ee92127ac2"
+    },
+    "msr_raw_component.json": {
+      "path": "external_local_msr2013_archive (path redacted)/component.json",
+      "size_bytes": 31838403,
+      "sha256": "8e6a45cb0aaa9d0577b61a4748b1f2fac6041ebe15647c6cf79a6b51aabb8b83"
+    },
+    "msr_raw_product.json": {
+      "path": "external_local_msr2013_archive (path redacted)/product.json",
+      "size_bytes": 25284751,
+      "sha256": "c5b02cf7f20f90c4d18eef081fa0d8ceb45ba70371b27c68db734e1a4bd106be"
+    },
+    "msr_raw_severity.json": {
+      "path": "external_local_msr2013_archive (path redacted)/severity.json",
+      "size_bytes": 25404352,
+      "sha256": "6a62b259ba0cd208f3fa303221da787693fc27b45d36479d4a85854eb636dd4e"
+    },
+    "msr_raw_short_desc.json": {
+      "path": "external_local_msr2013_archive (path redacted)/short_desc.json",
+      "size_bytes": 54747173,
+      "sha256": "f1ab3ce0339ea020b903308dfe5eda3a35f4adb61a6a5a8d97cd333a84d933d1"
+    }
+  },
+  "datasets": {
+    "Mozilla Firefox": {
+      "dataset_key": "firefox",
+      "reconstruction_basis": "exact_msr2013_opening_timestamp_events (when == reports.opening; post-opening strictly excluded; zero CSV fallback)",
+      "train_split_metadata_audit": {
+        "dataset_key": "firefox",
+        "n_bugs": 9389,
+        "n_any_field_mutated_post_opening": 4710,
+        "pct_any_field_mutated_post_opening": 50.17,
+        "n_any_field_missing_or_ambiguous": 0,
+        "per_field": {
+          "component": {
+            "status_counts": {
+              "ok": 9389
+            },
+            "n_mutated_post_opening": 2476,
+            "pct_mutated_post_opening": 26.37,
+            "n_empty_at_opening": 0,
+            "sample_empty_at_opening_bug_ids": [],
+            "n_missing_or_ambiguous": 0
+          },
+          "product": {
+            "status_counts": {
+              "ok": 9389
+            },
+            "n_mutated_post_opening": 409,
+            "pct_mutated_post_opening": 4.36,
+            "n_empty_at_opening": 0,
+            "sample_empty_at_opening_bug_ids": [],
+            "n_missing_or_ambiguous": 0
+          },
+          "severity": {
+            "status_counts": {
+              "ok": 9389
+            },
+            "n_mutated_post_opening": 814,
+            "pct_mutated_post_opening": 8.67,
+            "n_empty_at_opening": 0,
+            "sample_empty_at_opening_bug_ids": [],
+            "n_missing_or_ambiguous": 0
+          },
+          "short_desc": {
+            "status_counts": {
+              "ok": 9389
+            },
+            "n_mutated_post_opening": 2777,
+            "pct_mutated_post_opening": 29.58,
+            "n_empty_at_opening": 0,
+            "sample_empty_at_opening_bug_ids": [],
+            "n_missing_or_ambiguous": 0
+          }
+        },
+        "mapped_3class_severity_changed_count": 737,
+        "mapped_3class_severity_changed_pct": 7.85,
+        "top_product_migrations": [
+          [
+            "Core -> Firefox",
+            145
+          ],
+          [
+            "Mozilla Labs -> Firefox",
+            99
+          ],
+          [
+            "Toolkit -> Firefox",
+            35
+          ],
+          [
+            "Web Apps -> Firefox",
+            31
+          ],
+          [
+            "Browser -> Firefox",
+            26
+          ],
+          [
+            "Mozilla Localizations -> Firefox",
+            16
+          ],
+          [
+            "mozilla.org -> Firefox",
+            13
+          ],
+          [
+            "Websites -> Firefox",
+            7
+          ],
+          [
+            "Mozilla Services -> Firefox",
+            6
+          ],
+          [
+            "Thunderbird -> Firefox",
+            5
+          ]
+        ]
+      },
+      "test_split_metadata_audit": {
+        "dataset_key": "firefox",
+        "n_bugs": 200,
+        "n_any_field_mutated_post_opening": 50,
+        "pct_any_field_mutated_post_opening": 25.0,
+        "n_any_field_missing_or_ambiguous": 0,
+        "per_field": {
+          "component": {
+            "status_counts": {
+              "ok": 200
+            },
+            "n_mutated_post_opening": 18,
+            "pct_mutated_post_opening": 9.0,
+            "n_empty_at_opening": 0,
+            "sample_empty_at_opening_bug_ids": [],
+            "n_missing_or_ambiguous": 0
+          },
+          "product": {
+            "status_counts": {
+              "ok": 200
+            },
+            "n_mutated_post_opening": 3,
+            "pct_mutated_post_opening": 1.5,
+            "n_empty_at_opening": 0,
+            "sample_empty_at_opening_bug_ids": [],
+            "n_missing_or_ambiguous": 0
+          },
+          "severity": {
+            "status_counts": {
+              "ok": 200
+            },
+            "n_mutated_post_opening": 2,
+            "pct_mutated_post_opening": 1.0,
+            "n_empty_at_opening": 0,
+            "sample_empty_at_opening_bug_ids": [],
+            "n_missing_or_ambiguous": 0
+          },
+          "short_desc": {
+            "status_counts": {
+              "ok": 200
+            },
+            "n_mutated_post_opening": 39,
+            "pct_mutated_post_opening": 19.5,
+            "n_empty_at_opening": 0,
+            "sample_empty_at_opening_bug_ids": [],
+            "n_missing_or_ambiguous": 0
+          }
+        },
+        "mapped_3class_severity_changed_count": 2,
+        "mapped_3class_severity_changed_pct": 1.0,
+        "top_product_migrations": [
+          [
+            "Core -> Firefox",
+            2
+          ],
+          [
+            "mozilla.org -> Firefox",
+            1
+          ]
+        ]
+      },
+      "strict_opening_boundary_checks": {
+        "train_bugs_sharing_equal_opening_ts": 0,
+        "train_bugs_with_opening_ts_equal_to_a_test_bug": 0,
+        "cross_bug_equal_ts_treated_as_prior": false,
+        "post_opening_events_included": false,
+        "silent_csv_fallback_used": false
+      },
+      "product_cohort_selection_caveat": "409 train bugs and 3 test bugs were originally filed under a different Bugzilla Product before migrating into this repository's final Product cohort (`scripts/parse_msr2013.py` filtered by final Product). Train/test split membership is held fixed across Configs A/B/C for paired comparability while restoring each bug's true opening-time Product attribute.",
+      "test_200_stage1_and_feature_impact_vs_b_plus_assign": {
+        "similarity_basis": "hybrid_minilm_tfidf_0.5",
+        "stage1_recall_csv_text_pct": 60.0,
+        "stage1_recall_opening_text_pct": 60.0,
+        "delta_stage1_recall_pp": 0.0,
+        "test_queries_with_changed_top20_slots": 194,
+        "test_queries_with_changed_cand_dev_pool": 185,
+        "test_shared_cand_rows": 2040,
+        "test_shared_rows_component_match_changed": 117,
+        "test_shared_rows_component_match_changed_pct": 5.74,
+        "test_shared_rows_domain_skill_changed": 254,
+        "test_shared_rows_domain_skill_changed_pct": 12.45
+      }
+    },
+    "Mozilla Core": {
+      "dataset_key": "core",
+      "reconstruction_basis": "exact_msr2013_opening_timestamp_events (when == reports.opening; post-opening strictly excluded; zero CSV fallback)",
+      "train_split_metadata_audit": {
+        "dataset_key": "core",
+        "n_bugs": 50640,
+        "n_any_field_mutated_post_opening": 24142,
+        "pct_any_field_mutated_post_opening": 47.67,
+        "n_any_field_missing_or_ambiguous": 0,
+        "per_field": {
+          "component": {
+            "status_counts": {
+              "empty_at_opening": 1,
+              "ok": 50639
+            },
+            "n_mutated_post_opening": 13745,
+            "pct_mutated_post_opening": 27.14,
+            "n_empty_at_opening": 1,
+            "sample_empty_at_opening_bug_ids": [
+              "133"
+            ],
+            "n_missing_or_ambiguous": 0
+          },
+          "product": {
+            "status_counts": {
+              "ok": 50640
+            },
+            "n_mutated_post_opening": 5020,
+            "pct_mutated_post_opening": 9.91,
+            "n_empty_at_opening": 0,
+            "sample_empty_at_opening_bug_ids": [],
+            "n_missing_or_ambiguous": 0
+          },
+          "severity": {
+            "status_counts": {
+              "ok": 50640
+            },
+            "n_mutated_post_opening": 5099,
+            "pct_mutated_post_opening": 10.07,
+            "n_empty_at_opening": 0,
+            "sample_empty_at_opening_bug_ids": [],
+            "n_missing_or_ambiguous": 0
+          },
+          "short_desc": {
+            "status_counts": {
+              "empty_at_opening": 48,
+              "ok": 50592
+            },
+            "n_mutated_post_opening": 14757,
+            "pct_mutated_post_opening": 29.14,
+            "n_empty_at_opening": 48,
+            "sample_empty_at_opening_bug_ids": [
+              "1425",
+              "1461",
+              "1725",
+              "1868",
+              "2125",
+              "2797",
+              "3636",
+              "4128",
+              "4143",
+              "4279",
+              "6217",
+              "6529",
+              "6965",
+              "6992",
+              "7222"
+            ],
+            "n_missing_or_ambiguous": 0
+          }
+        },
+        "mapped_3class_severity_changed_count": 4387,
+        "mapped_3class_severity_changed_pct": 8.66,
+        "top_product_migrations": [
+          [
+            "Firefox -> Core",
+            3371
+          ],
+          [
+            "PSM -> Core",
+            281
+          ],
+          [
+            "Browser -> Core",
+            259
+          ],
+          [
+            "Mozilla Application Suite -> Core",
+            211
+          ],
+          [
+            "Fennec -> Core",
+            147
+          ],
+          [
+            "Thunderbird -> Core",
+            134
+          ],
+          [
+            "Boot2Gecko -> Core",
+            96
+          ],
+          [
+            "Toolkit -> Core",
+            82
+          ],
+          [
+            "Camino -> Core",
+            74
+          ],
+          [
+            "SeaMonkey -> Core",
+            47
+          ]
+        ]
+      },
+      "test_split_metadata_audit": {
+        "dataset_key": "core",
+        "n_bugs": 200,
+        "n_any_field_mutated_post_opening": 51,
+        "pct_any_field_mutated_post_opening": 25.5,
+        "n_any_field_missing_or_ambiguous": 0,
+        "per_field": {
+          "component": {
+            "status_counts": {
+              "ok": 200
+            },
+            "n_mutated_post_opening": 20,
+            "pct_mutated_post_opening": 10.0,
+            "n_empty_at_opening": 0,
+            "sample_empty_at_opening_bug_ids": [],
+            "n_missing_or_ambiguous": 0
+          },
+          "product": {
+            "status_counts": {
+              "ok": 200
+            },
+            "n_mutated_post_opening": 12,
+            "pct_mutated_post_opening": 6.0,
+            "n_empty_at_opening": 0,
+            "sample_empty_at_opening_bug_ids": [],
+            "n_missing_or_ambiguous": 0
+          },
+          "severity": {
+            "status_counts": {
+              "ok": 200
+            },
+            "n_mutated_post_opening": 10,
+            "pct_mutated_post_opening": 5.0,
+            "n_empty_at_opening": 0,
+            "sample_empty_at_opening_bug_ids": [],
+            "n_missing_or_ambiguous": 0
+          },
+          "short_desc": {
+            "status_counts": {
+              "ok": 200
+            },
+            "n_mutated_post_opening": 33,
+            "pct_mutated_post_opening": 16.5,
+            "n_empty_at_opening": 0,
+            "sample_empty_at_opening_bug_ids": [],
+            "n_missing_or_ambiguous": 0
+          }
+        },
+        "mapped_3class_severity_changed_count": 9,
+        "mapped_3class_severity_changed_pct": 4.5,
+        "top_product_migrations": [
+          [
+            "Firefox -> Core",
+            7
+          ],
+          [
+            "Boot2Gecko -> Core",
+            4
+          ],
+          [
+            "MailNews Core -> Core",
+            1
+          ]
+        ]
+      },
+      "strict_opening_boundary_checks": {
+        "train_bugs_sharing_equal_opening_ts": 16,
+        "train_bugs_with_opening_ts_equal_to_a_test_bug": 0,
+        "cross_bug_equal_ts_treated_as_prior": false,
+        "post_opening_events_included": false,
+        "silent_csv_fallback_used": false
+      },
+      "product_cohort_selection_caveat": "5020 train bugs and 12 test bugs were originally filed under a different Bugzilla Product before migrating into this repository's final Product cohort (`scripts/parse_msr2013.py` filtered by final Product). Train/test split membership is held fixed across Configs A/B/C for paired comparability while restoring each bug's true opening-time Product attribute.",
+      "test_200_stage1_and_feature_impact_vs_b_plus_assign": {
+        "similarity_basis": "hybrid_minilm_tfidf_0.5",
+        "stage1_recall_csv_text_pct": 53.5,
+        "stage1_recall_opening_text_pct": 51.5,
+        "delta_stage1_recall_pp": -2.0,
+        "test_queries_with_changed_top20_slots": 200,
+        "test_queries_with_changed_cand_dev_pool": 187,
+        "test_shared_cand_rows": 2119,
+        "test_shared_rows_component_match_changed": 191,
+        "test_shared_rows_component_match_changed_pct": 9.01,
+        "test_shared_rows_domain_skill_changed": 222,
+        "test_shared_rows_domain_skill_changed_pct": 10.48
+      }
+    },
+    "Thunderbird": {
+      "dataset_key": "thunderbird",
+      "reconstruction_basis": "exact_msr2013_opening_timestamp_events (when == reports.opening; post-opening strictly excluded; zero CSV fallback)",
+      "train_split_metadata_audit": {
+        "dataset_key": "thunderbird",
+        "n_bugs": 2709,
+        "n_any_field_mutated_post_opening": 1140,
+        "pct_any_field_mutated_post_opening": 42.08,
+        "n_any_field_missing_or_ambiguous": 0,
+        "per_field": {
+          "component": {
+            "status_counts": {
+              "ok": 2709
+            },
+            "n_mutated_post_opening": 369,
+            "pct_mutated_post_opening": 13.62,
+            "n_empty_at_opening": 0,
+            "sample_empty_at_opening_bug_ids": [],
+            "n_missing_or_ambiguous": 0
+          },
+          "product": {
+            "status_counts": {
+              "ok": 2709
+            },
+            "n_mutated_post_opening": 92,
+            "pct_mutated_post_opening": 3.4,
+            "n_empty_at_opening": 0,
+            "sample_empty_at_opening_bug_ids": [],
+            "n_missing_or_ambiguous": 0
+          },
+          "severity": {
+            "status_counts": {
+              "ok": 2709
+            },
+            "n_mutated_post_opening": 329,
+            "pct_mutated_post_opening": 12.14,
+            "n_empty_at_opening": 0,
+            "sample_empty_at_opening_bug_ids": [],
+            "n_missing_or_ambiguous": 0
+          },
+          "short_desc": {
+            "status_counts": {
+              "ok": 2709
+            },
+            "n_mutated_post_opening": 811,
+            "pct_mutated_post_opening": 29.94,
+            "n_empty_at_opening": 0,
+            "sample_empty_at_opening_bug_ids": [],
+            "n_missing_or_ambiguous": 0
+          }
+        },
+        "mapped_3class_severity_changed_count": 289,
+        "mapped_3class_severity_changed_pct": 10.67,
+        "top_product_migrations": [
+          [
+            "MailNews -> Thunderbird",
+            24
+          ],
+          [
+            "Browser -> Thunderbird",
+            13
+          ],
+          [
+            "Core -> Thunderbird",
+            9
+          ],
+          [
+            "Mozilla Localizations -> Thunderbird",
+            9
+          ],
+          [
+            "MailNews Core -> Thunderbird",
+            7
+          ],
+          [
+            "Mozilla Messaging -> Thunderbird",
+            6
+          ],
+          [
+            "Penelope -> Thunderbird",
+            5
+          ],
+          [
+            "Calendar -> Thunderbird",
+            5
+          ],
+          [
+            "Toolkit -> Thunderbird",
+            4
+          ],
+          [
+            "Testing -> Thunderbird",
+            2
+          ]
+        ]
+      },
+      "test_split_metadata_audit": {
+        "dataset_key": "thunderbird",
+        "n_bugs": 200,
+        "n_any_field_mutated_post_opening": 50,
+        "pct_any_field_mutated_post_opening": 25.0,
+        "n_any_field_missing_or_ambiguous": 0,
+        "per_field": {
+          "component": {
+            "status_counts": {
+              "ok": 200
+            },
+            "n_mutated_post_opening": 16,
+            "pct_mutated_post_opening": 8.0,
+            "n_empty_at_opening": 0,
+            "sample_empty_at_opening_bug_ids": [],
+            "n_missing_or_ambiguous": 0
+          },
+          "product": {
+            "status_counts": {
+              "ok": 200
+            },
+            "n_mutated_post_opening": 3,
+            "pct_mutated_post_opening": 1.5,
+            "n_empty_at_opening": 0,
+            "sample_empty_at_opening_bug_ids": [],
+            "n_missing_or_ambiguous": 0
+          },
+          "severity": {
+            "status_counts": {
+              "ok": 200
+            },
+            "n_mutated_post_opening": 16,
+            "pct_mutated_post_opening": 8.0,
+            "n_empty_at_opening": 0,
+            "sample_empty_at_opening_bug_ids": [],
+            "n_missing_or_ambiguous": 0
+          },
+          "short_desc": {
+            "status_counts": {
+              "ok": 200
+            },
+            "n_mutated_post_opening": 29,
+            "pct_mutated_post_opening": 14.5,
+            "n_empty_at_opening": 0,
+            "sample_empty_at_opening_bug_ids": [],
+            "n_missing_or_ambiguous": 0
+          }
+        },
+        "mapped_3class_severity_changed_count": 15,
+        "mapped_3class_severity_changed_pct": 7.5,
+        "top_product_migrations": [
+          [
+            "Mozilla Localizations -> Thunderbird",
+            1
+          ],
+          [
+            "MailNews Core -> Thunderbird",
+            1
+          ],
+          [
+            "Core -> Thunderbird",
+            1
+          ]
+        ]
+      },
+      "strict_opening_boundary_checks": {
+        "train_bugs_sharing_equal_opening_ts": 0,
+        "train_bugs_with_opening_ts_equal_to_a_test_bug": 0,
+        "cross_bug_equal_ts_treated_as_prior": false,
+        "post_opening_events_included": false,
+        "silent_csv_fallback_used": false
+      },
+      "product_cohort_selection_caveat": "92 train bugs and 3 test bugs were originally filed under a different Bugzilla Product before migrating into this repository's final Product cohort (`scripts/parse_msr2013.py` filtered by final Product). Train/test split membership is held fixed across Configs A/B/C for paired comparability while restoring each bug's true opening-time Product attribute.",
+      "test_200_stage1_and_feature_impact_vs_b_plus_assign": {
+        "similarity_basis": "hybrid_minilm_tfidf_0.5",
+        "stage1_recall_csv_text_pct": 61.5,
+        "stage1_recall_opening_text_pct": 59.5,
+        "delta_stage1_recall_pp": -2.0,
+        "test_queries_with_changed_top20_slots": 200,
+        "test_queries_with_changed_cand_dev_pool": 188,
+        "test_shared_cand_rows": 1985,
+        "test_shared_rows_component_match_changed": 154,
+        "test_shared_rows_component_match_changed_pct": 7.76,
+        "test_shared_rows_domain_skill_changed": 150,
+        "test_shared_rows_domain_skill_changed_pct": 7.56
+      }
+    },
+    "Eclipse IDE": {
+      "dataset_key": "eclipse",
+      "status": "unavailable_static_csv_no_raw_field_history",
+      "note": "Eclipse IDE (`data/eclipse/final dataset for work ecllipse.csv`) is a static CSV snapshot without raw Bugzilla field-history logs (`component.json`, `product.json`, `severity.json`, `short_desc.json`). Opening-time metadata cannot be reconstructed and is never fabricated."
+    }
+  }
+}
