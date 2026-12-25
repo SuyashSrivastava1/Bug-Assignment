@@ -203,3 +203,7 @@ jobs:
       - name: Run fail-closed scientific integrity verifier regression tests
         run: |
           python scripts/test_verify_scientific_integrity_audit.py
+
+      - name: Run counterfactual temporal-eligibility regression tests
+        run: |
+          python experiments/temporal_eligibility_counterfactual/test_counterfactual_temporal_eligibility.py

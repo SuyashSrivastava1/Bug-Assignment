@@ -1,0 +1,501 @@
+{
+  "metadata": {
+    "script": "experiments/temporal_eligibility_counterfactual/independent_discrepancy_reproduction.py",
+    "script_version": "1.0.0-independent-phase1",
+    "script_sha256": "7b4df14b9426343cd48a1f15690d1a826e736f16a1183d1cd5f0dc1a2e53f6ca",
+    "repo_head_sha": "9f1060dc820502fd43cbe42612b6cb91c66d8ca8",
+    "generated_at_utc": "2026-12-24T19:32:48.161950+00:00",
+    "msr_archive_label": "external_local_msr2013_archive (path redacted)",
+    "independent_from_verifier_helpers": true
+  },
+  "input_hashes": {
+    "msr_raw_resolution.json": {
+      "path": "external_local_msr2013_archive (path redacted)/resolution.json",
+      "size_bytes": 40768511,
+      "sha256": "70e6aa5678e0973ef65e71ffc4e27e077c1cb4c1d9050c151fbbe236027b6ca0"
+    },
+    "msr_raw_bug_status.json": {
+      "path": "external_local_msr2013_archive (path redacted)/bug_status.json",
+      "size_bytes": 54999263,
+      "sha256": "0cd856ac8657399613479c62239d1815a8edefcd78ef0f6db9d0a62d5657f0c6"
+    },
+    "msr_raw_reports.json": {
+      "path": "external_local_msr2013_archive (path redacted)/reports.json",
+      "size_bytes": 42232157,
+      "sha256": "4de16a5a73597307eaa45cae8807008848f9a98880b74e41aa0c9cdb6ef7b158"
+    },
+    "msr_raw_assigned_to.json": {
+      "path": "external_local_msr2013_archive (path redacted)/assigned_to.json",
+      "size_bytes": 35294414,
+      "sha256": "9564fae898263704ee53973a6ff76a801afef224243ccc0a60f637ee92127ac2"
+    },
+    "verifier_reference_json": {
+      "path": "final_revised_submission/scientific_integrity_audit_validation.json",
+      "size_bytes": 164617,
+      "sha256": "a9ca82ec3d5e78b4cd2da7b50dd98bb30800ab1415aac55ac11f2780bbda11ea"
+    },
+    "csv_firefox": {
+      "path": "data/mozilla_firefox/mozilla_firefox.csv",
+      "size_bytes": 3190571,
+      "sha256": "f35a5286b60cd054ddd6d17cfb7268d442d9113fa1a371b0e33d07d616bd0272"
+    },
+    "csv_core": {
+      "path": "data/mozilla_core/mozilla_core.csv",
+      "size_bytes": 16899753,
+      "sha256": "d1361e2af69e4c260d44551e7a00d200a2701e0cf9299c3bd75bc117c53ea2fe"
+    },
+    "csv_thunderbird": {
+      "path": "data/thunderbird/thunderbird.csv",
+      "size_bytes": 1127411,
+      "sha256": "04a31b122021c21323619f6c5063a23eac1b1a6bba4f871decf410710aa7d432"
+    }
+  },
+  "cross_check_vs_verifier_v2_3_0": {
+    "all_assertions_passed": true,
+    "passed_count": 144,
+    "total_count": 144,
+    "failed_assertions": []
+  },
+  "datasets": {
+    "Mozilla Firefox": {
+      "n_train_bugs": 9389,
+      "n_test_bugs": 200,
+      "utc_to_csv_offset_seconds": -19800.0,
+      "resolution_parse_flags": {
+        "ok": 9389
+      },
+      "bug_status_parse_flags": {
+        "ok": 9389
+      },
+      "same_ts_ties": {
+        "resolution_identical_bugs": 0,
+        "resolution_conflicting_bugs": 0,
+        "status_identical_bugs": 0,
+        "status_identical_bug_ids": [],
+        "status_same_class_open_bugs": 1,
+        "status_same_class_open_bug_ids": [
+          "607518"
+        ],
+        "status_conflicting_closed_vs_open_bugs": 0
+      },
+      "discrepancy_partition": {
+        "total_discrepant_bugs": 0,
+        "exhaustive": true,
+        "mutually_exclusive_zero_pairwise_overlaps": true,
+        "sum_matches_total": true,
+        "counts": {
+          "1_legacy_reopened_without_res_clear": 0,
+          "2_unclosed_final_bug_status_log": 0,
+          "3_initial_res_fixed_while_open_migration": 0,
+          "4_delayed_res_clear_after_open_status": 0,
+          "5_post_fixed_new_or_assigned_without_res_clear": 0,
+          "6_conflicting_equal_ts_ambiguous": 0
+        }
+      },
+      "legacy_72_reopened_without_clear_bug_ids": [],
+      "legacy_72_summary": {
+        "count": 0,
+        "opened_utc_range": [],
+        "open_duration_hours_median": 0.0,
+        "open_duration_hours_max": 0.0,
+        "final_status_counts": {}
+      },
+      "bug_8184_detail": null,
+      "historical_training_and_feature_impacts": {
+        "all_discrepant_bugs_combined": {
+          "bug_count": 0,
+          "bugs_overlapping_ge1_train_query": 0,
+          "affected_train_queries_count": 0,
+          "affected_train_queries_pct": 0.0,
+          "affected_train_query_prior_bug_pairs": 0,
+          "affected_dev_experience_query_dev_pairs": 0,
+          "affected_dev_same_component_query_dev_pairs": 0,
+          "affected_dev_recency_30d_query_dev_pairs": 0,
+          "affected_dev_recency_90d_query_dev_pairs": 0,
+          "test_200_prior_30d_changed_pairs": 0,
+          "test_200_prior_90d_changed_pairs": 0,
+          "test_200_all_prior_changed_pairs": 0
+        },
+        "all_finite_interval_discrepant_bugs_excl_unclosed_tail": {
+          "bug_count": 0,
+          "bugs_overlapping_ge1_train_query": 0,
+          "affected_train_queries_count": 0,
+          "affected_train_queries_pct": 0.0,
+          "affected_train_query_prior_bug_pairs": 0,
+          "affected_dev_experience_query_dev_pairs": 0,
+          "affected_dev_same_component_query_dev_pairs": 0,
+          "affected_dev_recency_30d_query_dev_pairs": 0,
+          "affected_dev_recency_90d_query_dev_pairs": 0,
+          "test_200_prior_30d_changed_pairs": 0,
+          "test_200_prior_90d_changed_pairs": 0,
+          "test_200_all_prior_changed_pairs": 0
+        },
+        "legacy_reopened_without_res_clear_only": {
+          "bug_count": 0,
+          "bugs_overlapping_ge1_train_query": 0,
+          "affected_train_queries_count": 0,
+          "affected_train_queries_pct": 0.0,
+          "affected_train_query_prior_bug_pairs": 0,
+          "affected_dev_experience_query_dev_pairs": 0,
+          "affected_dev_same_component_query_dev_pairs": 0,
+          "affected_dev_recency_30d_query_dev_pairs": 0,
+          "affected_dev_recency_90d_query_dev_pairs": 0,
+          "test_200_prior_30d_changed_pairs": 0,
+          "test_200_prior_90d_changed_pairs": 0,
+          "test_200_all_prior_changed_pairs": 0
+        },
+        "unclosed_final_status_bugs_only": {
+          "bug_count": 0,
+          "bugs_overlapping_ge1_train_query": 0,
+          "affected_train_queries_count": 0,
+          "affected_train_queries_pct": 0.0,
+          "affected_train_query_prior_bug_pairs": 0,
+          "affected_dev_experience_query_dev_pairs": 0,
+          "affected_dev_same_component_query_dev_pairs": 0,
+          "affected_dev_recency_30d_query_dev_pairs": 0,
+          "affected_dev_recency_90d_query_dev_pairs": 0,
+          "test_200_prior_30d_changed_pairs": 0,
+          "test_200_prior_90d_changed_pairs": 0,
+          "test_200_all_prior_changed_pairs": 0
+        }
+      },
+      "historical_stage1_and_ltr_impacts": {
+        "status": "not_applicable_zero_discrepant_bugs"
+      }
+    },
+    "Mozilla Core": {
+      "n_train_bugs": 50640,
+      "n_test_bugs": 200,
+      "utc_to_csv_offset_seconds": -19800.0,
+      "resolution_parse_flags": {
+        "ok": 50640
+      },
+      "bug_status_parse_flags": {
+        "ok": 50640
+      },
+      "same_ts_ties": {
+        "resolution_identical_bugs": 1,
+        "resolution_conflicting_bugs": 0,
+        "status_identical_bugs": 1,
+        "status_identical_bug_ids": [
+          "711095"
+        ],
+        "status_same_class_open_bugs": 1,
+        "status_same_class_open_bug_ids": [
+          "589529"
+        ],
+        "status_conflicting_closed_vs_open_bugs": 0
+      },
+      "discrepancy_partition": {
+        "total_discrepant_bugs": 616,
+        "exhaustive": true,
+        "mutually_exclusive_zero_pairwise_overlaps": true,
+        "sum_matches_total": true,
+        "counts": {
+          "1_legacy_reopened_without_res_clear": 72,
+          "2_unclosed_final_bug_status_log": 1,
+          "3_initial_res_fixed_while_open_migration": 35,
+          "4_delayed_res_clear_after_open_status": 470,
+          "5_post_fixed_new_or_assigned_without_res_clear": 38,
+          "6_conflicting_equal_ts_ambiguous": 0
+        }
+      },
+      "legacy_72_reopened_without_clear_bug_ids": [
+        644,
+        809,
+        1042,
+        1049,
+        1157,
+        1190,
+        1260,
+        1357,
+        1485,
+        1827,
+        1838,
+        1848,
+        1858,
+        1970,
+        1978,
+        3249,
+        3262,
+        3448,
+        3597,
+        3822,
+        3930,
+        4220,
+        4396,
+        4575,
+        4709,
+        5301,
+        5516,
+        5732,
+        5874,
+        6084,
+        6103,
+        6153,
+        6354,
+        6476,
+        6480,
+        6612,
+        6746,
+        6787,
+        7035,
+        7615,
+        7957,
+        8915,
+        9635,
+        9693,
+        9698,
+        9926,
+        10144,
+        11141,
+        11803,
+        12094,
+        12148,
+        12585,
+        13289,
+        13688,
+        14160,
+        15153,
+        15371,
+        15487,
+        15842,
+        16355,
+        17205,
+        17697,
+        18134,
+        18683,
+        19058,
+        19132,
+        19606,
+        20071,
+        20408,
+        21412,
+        21459,
+        21864
+      ],
+      "legacy_72_summary": {
+        "count": 72,
+        "opened_utc_range": [
+          "1998-08-08",
+          "1999-12-15"
+        ],
+        "open_duration_hours_median": 4.21,
+        "open_duration_hours_max": 2353.67,
+        "final_status_counts": {
+          "RESOLVED": 3,
+          "VERIFIED": 69
+        }
+      },
+      "bug_8184_detail": {
+        "bug_id": 8184,
+        "train_idx": 1560,
+        "resolver_id": 138,
+        "resolver_name": "shaver@mozilla.org",
+        "opened_utc": "1999-06-15T02:45:11+00:00",
+        "last_status_transition_utc": "1999-08-19T12:50:33+00:00",
+        "last_status_values": [
+          "NEW"
+        ],
+        "reports_current_status": "RESOLVED",
+        "reports_current_resolution": "FIXED",
+        "resolution_event_count": 2,
+        "bug_status_event_count": 4
+      },
+      "historical_training_and_feature_impacts": {
+        "all_discrepant_bugs_combined": {
+          "bug_count": 616,
+          "bugs_overlapping_ge1_train_query": 366,
+          "affected_train_queries_count": 50473,
+          "affected_train_queries_pct": 99.67,
+          "affected_train_query_prior_bug_pairs": 80401,
+          "affected_dev_experience_query_dev_pairs": 71275,
+          "affected_dev_same_component_query_dev_pairs": 2852,
+          "affected_dev_recency_30d_query_dev_pairs": 7167,
+          "affected_dev_recency_90d_query_dev_pairs": 13209,
+          "test_200_prior_30d_changed_pairs": 0,
+          "test_200_prior_90d_changed_pairs": 0,
+          "test_200_all_prior_changed_pairs": 200
+        },
+        "all_finite_interval_discrepant_bugs_excl_unclosed_tail": {
+          "bug_count": 615,
+          "bugs_overlapping_ge1_train_query": 365,
+          "affected_train_queries_count": 10422,
+          "affected_train_queries_pct": 20.58,
+          "affected_train_query_prior_bug_pairs": 32059,
+          "affected_dev_experience_query_dev_pairs": 22935,
+          "affected_dev_same_component_query_dev_pairs": 1509,
+          "affected_dev_recency_30d_query_dev_pairs": 7167,
+          "affected_dev_recency_90d_query_dev_pairs": 12913,
+          "test_200_prior_30d_changed_pairs": 0,
+          "test_200_prior_90d_changed_pairs": 0,
+          "test_200_all_prior_changed_pairs": 0
+        },
+        "legacy_reopened_without_res_clear_only": {
+          "bug_count": 72,
+          "bugs_overlapping_ge1_train_query": 50,
+          "affected_train_queries_count": 1384,
+          "affected_train_queries_pct": 2.73,
+          "affected_train_query_prior_bug_pairs": 1947,
+          "affected_dev_experience_query_dev_pairs": 1915,
+          "affected_dev_same_component_query_dev_pairs": 192,
+          "affected_dev_recency_30d_query_dev_pairs": 798,
+          "affected_dev_recency_90d_query_dev_pairs": 1462,
+          "test_200_prior_30d_changed_pairs": 0,
+          "test_200_prior_90d_changed_pairs": 0,
+          "test_200_all_prior_changed_pairs": 0
+        },
+        "unclosed_final_status_bugs_only": {
+          "bug_count": 1,
+          "bugs_overlapping_ge1_train_query": 1,
+          "affected_train_queries_count": 48342,
+          "affected_train_queries_pct": 95.46,
+          "affected_train_query_prior_bug_pairs": 48342,
+          "affected_dev_experience_query_dev_pairs": 48342,
+          "affected_dev_same_component_query_dev_pairs": 1343,
+          "affected_dev_recency_30d_query_dev_pairs": 0,
+          "affected_dev_recency_90d_query_dev_pairs": 296,
+          "test_200_prior_30d_changed_pairs": 0,
+          "test_200_prior_90d_changed_pairs": 0,
+          "test_200_all_prior_changed_pairs": 200
+        }
+      },
+      "historical_stage1_and_ltr_impacts": {
+        "status": "verified_read_only",
+        "overlapping_train_queries": 10422,
+        "actual_ltr_groups_in_overlapping_window": 5919,
+        "all_finite_interval_bugs": {
+          "published_top20_slots_hitting_affected_bugs": 497,
+          "published_top20_queries_hitting_affected_bugs": 431,
+          "filtered_asof_top20_candidate_pool_changed_queries": 431,
+          "ltr_training_groups_top20_hit": 297,
+          "ltr_training_groups_actual_dev_sole_top20_support": 6,
+          "ltr_training_groups_candidate_dev_feature_changed": 2462,
+          "ltr_training_candidate_rows_feature_changed": 3252
+        },
+        "legacy_reopened_without_res_clear_only": {
+          "published_top20_slots_hitting_affected_bugs": 74,
+          "published_top20_queries_hitting_affected_bugs": 73,
+          "filtered_asof_top20_candidate_pool_changed_queries": 63,
+          "ltr_training_groups_top20_hit": 48,
+          "ltr_training_groups_actual_dev_sole_top20_support": 0,
+          "ltr_training_groups_candidate_dev_feature_changed": 357,
+          "ltr_training_candidate_rows_feature_changed": 407
+        },
+        "unclosed_final_status_tail_bugs": {
+          "8184": {
+            "subsequent_train_queries": 48342,
+            "bug_in_published_top20_queries": 65,
+            "bug_in_ltr_training_groups": 29,
+            "resolver_in_published_top20_queries": 2764,
+            "resolver_in_ltr_training_groups": 1306
+          }
+        }
+      }
+    },
+    "Thunderbird": {
+      "n_train_bugs": 2709,
+      "n_test_bugs": 200,
+      "utc_to_csv_offset_seconds": -19800.0,
+      "resolution_parse_flags": {
+        "ok": 2709
+      },
+      "bug_status_parse_flags": {
+        "ok": 2709
+      },
+      "same_ts_ties": {
+        "resolution_identical_bugs": 0,
+        "resolution_conflicting_bugs": 0,
+        "status_identical_bugs": 0,
+        "status_identical_bug_ids": [],
+        "status_same_class_open_bugs": 0,
+        "status_same_class_open_bug_ids": [],
+        "status_conflicting_closed_vs_open_bugs": 0
+      },
+      "discrepancy_partition": {
+        "total_discrepant_bugs": 0,
+        "exhaustive": true,
+        "mutually_exclusive_zero_pairwise_overlaps": true,
+        "sum_matches_total": true,
+        "counts": {
+          "1_legacy_reopened_without_res_clear": 0,
+          "2_unclosed_final_bug_status_log": 0,
+          "3_initial_res_fixed_while_open_migration": 0,
+          "4_delayed_res_clear_after_open_status": 0,
+          "5_post_fixed_new_or_assigned_without_res_clear": 0,
+          "6_conflicting_equal_ts_ambiguous": 0
+        }
+      },
+      "legacy_72_reopened_without_clear_bug_ids": [],
+      "legacy_72_summary": {
+        "count": 0,
+        "opened_utc_range": [],
+        "open_duration_hours_median": 0.0,
+        "open_duration_hours_max": 0.0,
+        "final_status_counts": {}
+      },
+      "bug_8184_detail": null,
+      "historical_training_and_feature_impacts": {
+        "all_discrepant_bugs_combined": {
+          "bug_count": 0,
+          "bugs_overlapping_ge1_train_query": 0,
+          "affected_train_queries_count": 0,
+          "affected_train_queries_pct": 0.0,
+          "affected_train_query_prior_bug_pairs": 0,
+          "affected_dev_experience_query_dev_pairs": 0,
+          "affected_dev_same_component_query_dev_pairs": 0,
+          "affected_dev_recency_30d_query_dev_pairs": 0,
+          "affected_dev_recency_90d_query_dev_pairs": 0,
+          "test_200_prior_30d_changed_pairs": 0,
+          "test_200_prior_90d_changed_pairs": 0,
+          "test_200_all_prior_changed_pairs": 0
+        },
+        "all_finite_interval_discrepant_bugs_excl_unclosed_tail": {
+          "bug_count": 0,
+          "bugs_overlapping_ge1_train_query": 0,
+          "affected_train_queries_count": 0,
+          "affected_train_queries_pct": 0.0,
+          "affected_train_query_prior_bug_pairs": 0,
+          "affected_dev_experience_query_dev_pairs": 0,
+          "affected_dev_same_component_query_dev_pairs": 0,
+          "affected_dev_recency_30d_query_dev_pairs": 0,
+          "affected_dev_recency_90d_query_dev_pairs": 0,
+          "test_200_prior_30d_changed_pairs": 0,
+          "test_200_prior_90d_changed_pairs": 0,
+          "test_200_all_prior_changed_pairs": 0
+        },
+        "legacy_reopened_without_res_clear_only": {
+          "bug_count": 0,
+          "bugs_overlapping_ge1_train_query": 0,
+          "affected_train_queries_count": 0,
+          "affected_train_queries_pct": 0.0,
+          "affected_train_query_prior_bug_pairs": 0,
+          "affected_dev_experience_query_dev_pairs": 0,
+          "affected_dev_same_component_query_dev_pairs": 0,
+          "affected_dev_recency_30d_query_dev_pairs": 0,
+          "affected_dev_recency_90d_query_dev_pairs": 0,
+          "test_200_prior_30d_changed_pairs": 0,
+          "test_200_prior_90d_changed_pairs": 0,
+          "test_200_all_prior_changed_pairs": 0
+        },
+        "unclosed_final_status_bugs_only": {
+          "bug_count": 0,
+          "bugs_overlapping_ge1_train_query": 0,
+          "affected_train_queries_count": 0,
+          "affected_train_queries_pct": 0.0,
+          "affected_train_query_prior_bug_pairs": 0,
+          "affected_dev_experience_query_dev_pairs": 0,
+          "affected_dev_same_component_query_dev_pairs": 0,
+          "affected_dev_recency_30d_query_dev_pairs": 0,
+          "affected_dev_recency_90d_query_dev_pairs": 0,
+          "test_200_prior_30d_changed_pairs": 0,
+          "test_200_prior_90d_changed_pairs": 0,
+          "test_200_all_prior_changed_pairs": 0
+        }
+      },
+      "historical_stage1_and_ltr_impacts": {
+        "status": "not_applicable_zero_discrepant_bugs"
+      }
+    }
+  }
+}
