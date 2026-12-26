@@ -1,0 +1,660 @@
+{
+  "metadata": {
+    "script": "experiments/temporal_eligibility_counterfactual/config_d_cohort_builder.py",
+    "version": "1.0.0-config-d-opening-product-cohort-builder",
+    "generated_at_utc": "2026-12-26T02:05:35.780620+00:00",
+    "python_version": "3.13.7",
+    "msr_archive_label": "external_local_msr2013_archive (path redacted)",
+    "elapsed_seconds": 10.71,
+    "repo_head_sha": "848afe888be87ace3455c4e3866c0add641f3b7d",
+    "working_tree_dirty": false,
+    "dirty_file_count": 0
+  },
+  "input_hashes": {
+    "script": {
+      "path": "experiments/temporal_eligibility_counterfactual/config_d_cohort_builder.py",
+      "sha256": "b51134370cd2a3ca4a66ce06a3c5856e4525f73b11ea2546c0c68396e554e403"
+    },
+    "msr_raw_resolution.json": {
+      "path": "external_local_msr2013_archive (path redacted)/resolution.json",
+      "size_bytes": 40768511,
+      "sha256": "70e6aa5678e0973ef65e71ffc4e27e077c1cb4c1d9050c151fbbe236027b6ca0"
+    },
+    "msr_raw_bug_status.json": {
+      "path": "external_local_msr2013_archive (path redacted)/bug_status.json",
+      "size_bytes": 54999263,
+      "sha256": "0cd856ac8657399613479c62239d1815a8edefcd78ef0f6db9d0a62d5657f0c6"
+    },
+    "msr_raw_reports.json": {
+      "path": "external_local_msr2013_archive (path redacted)/reports.json",
+      "size_bytes": 42232157,
+      "sha256": "4de16a5a73597307eaa45cae8807008848f9a98880b74e41aa0c9cdb6ef7b158"
+    },
+    "msr_raw_assigned_to.json": {
+      "path": "external_local_msr2013_archive (path redacted)/assigned_to.json",
+      "size_bytes": 35294414,
+      "sha256": "9564fae898263704ee53973a6ff76a801afef224243ccc0a60f637ee92127ac2"
+    },
+    "msr_raw_component.json": {
+      "path": "external_local_msr2013_archive (path redacted)/component.json",
+      "size_bytes": 31838403,
+      "sha256": "8e6a45cb0aaa9d0577b61a4748b1f2fac6041ebe15647c6cf79a6b51aabb8b83"
+    },
+    "msr_raw_product.json": {
+      "path": "external_local_msr2013_archive (path redacted)/product.json",
+      "size_bytes": 25284751,
+      "sha256": "c5b02cf7f20f90c4d18eef081fa0d8ceb45ba70371b27c68db734e1a4bd106be"
+    },
+    "msr_raw_severity.json": {
+      "path": "external_local_msr2013_archive (path redacted)/severity.json",
+      "size_bytes": 25404352,
+      "sha256": "6a62b259ba0cd208f3fa303221da787693fc27b45d36479d4a85854eb636dd4e"
+    },
+    "msr_raw_short_desc.json": {
+      "path": "external_local_msr2013_archive (path redacted)/short_desc.json",
+      "size_bytes": 54747173,
+      "sha256": "f1ab3ce0339ea020b903308dfe5eda3a35f4adb61a6a5a8d97cd333a84d933d1"
+    },
+    "csv_eclipse": {
+      "path": "data/eclipse/final dataset for work ecllipse.csv",
+      "size_bytes": 3331086,
+      "sha256": "dc1d7ad8fe1556b94669aa73b5ce844f5bbfb344c07c20a363975af70af26b37"
+    },
+    "csv_firefox": {
+      "path": "data/mozilla_firefox/mozilla_firefox.csv",
+      "size_bytes": 3190571,
+      "sha256": "f35a5286b60cd054ddd6d17cfb7268d442d9113fa1a371b0e33d07d616bd0272"
+    },
+    "csv_core": {
+      "path": "data/mozilla_core/mozilla_core.csv",
+      "size_bytes": 16899753,
+      "sha256": "d1361e2af69e4c260d44551e7a00d200a2701e0cf9299c3bd75bc117c53ea2fe"
+    },
+    "csv_thunderbird": {
+      "path": "data/thunderbird/thunderbird.csv",
+      "size_bytes": 1127411,
+      "sha256": "04a31b122021c21323619f6c5063a23eac1b1a6bba4f871decf410710aa7d432"
+    }
+  },
+  "ambiguous_opening_product_bugs_in_raw_msr": 0,
+  "datasets": {
+    "Mozilla Firefox": {
+      "dataset_key": "firefox",
+      "opening_product_name": "Firefox",
+      "selection_funnel": {
+        "01_all_opened_in_product": 138416,
+        "02_joint_finally_fixed_and_closed": 19277,
+        "03_final_human_assignee": 12653,
+        "04_valid_nonempty_opening_summary": 12653,
+        "05_strict_pre_fixed_valid_config_d": 12273,
+        "asgn_cat__1_strict_unambiguous_pre_fixed": 12257,
+        "asgn_cat__2_strict_pre_fixed_reverted_same_human": 16,
+        "asgn_cat__3_post_fixed_placeholder_to_human": 109,
+        "asgn_cat__4_post_fixed_human_to_other_human": 23,
+        "asgn_cat__4b_same_timestamp_assignment_fixed_ambiguous": 248,
+        "excl_final_assignee_placeholder": 6624,
+        "excl_not_finally_fixed": 119139
+      },
+      "n_empty_opening_summary_excluded": 0,
+      "sample_empty_opening_summary_bug_ids": [],
+      "n_rescued_empty_or_tied_final_summary_valid_opening": 5,
+      "rescued_empty_or_tied_final_summary_bug_ids": [
+        "248215",
+        "572134",
+        "668606",
+        "721389",
+        "729596"
+      ],
+      "cohort_membership_transition_full_opening_vs_canonical_final": {
+        "canonical_final_product_count": 9589,
+        "full_opening_product_count": 12653,
+        "net_change": 3064,
+        "retained_bugs": 9177,
+        "entering_bugs_count": 3476,
+        "leaving_bugs_count": 412,
+        "entering_by_final_product": {
+          "Core": 3378,
+          "Browser": 94,
+          "Bugzilla": 3,
+          "Firefox": 1
+        },
+        "leaving_reason_breakdown": {
+          "migrated_from_other_opening_product": 412
+        },
+        "leaving_by_original_opening_product": {
+          "Core": 147,
+          "Mozilla Labs": 99,
+          "Toolkit": 35,
+          "Web Apps": 31,
+          "Browser": 26,
+          "Mozilla Localizations": 16,
+          "mozilla.org": 14,
+          "Websites": 7,
+          "Mozilla Services": 6,
+          "Thunderbird": 5,
+          "Fennec": 5,
+          "Bugzilla": 3,
+          "Documentation": 3,
+          "Marketing": 2,
+          "Mozilla Application Suite": 2,
+          "Other Applications": 2,
+          "Testing": 2,
+          "Weave": 2,
+          "Firebird": 1,
+          "NSS": 1,
+          "Mozilla QA": 1,
+          "Mozilla Developer Network": 1,
+          "www.mozilla.org": 1
+        }
+      },
+      "full_opening_last_200_assignment_taxonomy": {
+        "1_strict_unambiguous_pre_fixed": 192,
+        "4b_same_timestamp_assignment_fixed_ambiguous": 8
+      },
+      "cohort_membership_transition_config_d_strict_vs_canonical_final": {
+        "canonical_final_product_count": 9589,
+        "config_d_strict_count": 12273,
+        "net_change": 2684,
+        "retained_bugs": 8913,
+        "entering_bugs_count": 3360,
+        "leaving_bugs_count": 676,
+        "test_200_overlap_with_canonical_test_200": 163,
+        "test_200_new_bugs_not_in_canonical_test_200": 37,
+        "test_200_old_bugs_dropped_from_canonical_test_200": 37,
+        "train_overlap_with_canonical_train": 8722,
+        "train_devs_canonical": 840,
+        "train_devs_config_d_strict": 1039,
+        "train_devs_shared": 809,
+        "train_devs_entering": 230,
+        "train_devs_leaving": 31
+      },
+      "split_hashes": {
+        "config_d_strict_all_hash": "d1f0af859fca",
+        "config_d_strict_train_hash": "78ce9d2b08be",
+        "config_d_strict_test_hash": "afcfa53f7089",
+        "full_opening_all_hash": "e94c780d7cb6"
+      },
+      "distribution_comparison": {
+        "canonical_final_product_cohort": {
+          "n_all_bugs": 9589,
+          "n_train_bugs": 9389,
+          "n_test_bugs": 200,
+          "n_unique_devs_all": 847,
+          "n_unique_devs_train": 840,
+          "n_unique_devs_test": 48,
+          "n_unique_components_opening": 47,
+          "singleton_dev_count": 355,
+          "singleton_dev_pct": 41.91,
+          "top1_dev_share_pct": 5.36,
+          "top10_dev_share_pct": 27.54,
+          "test_bugs_with_resolver_seen_in_train": 193,
+          "test_bugs_with_resolver_seen_in_train_pct": 96.5,
+          "cv_5fold_policy_layout": {
+            "n_folds": 5,
+            "fold_size": 1917,
+            "test_per_fold": 479,
+            "total_pooled_cv_queries": 2395
+          },
+          "opening_utc_range": [
+            "2001-06-04 15:58:26",
+            "2012-12-29 06:16:08"
+          ]
+        },
+        "full_opening_product_cohort": {
+          "n_all_bugs": 12653,
+          "n_train_bugs": 12453,
+          "n_test_bugs": 200,
+          "n_unique_devs_all": 1078,
+          "n_unique_devs_train": 1071,
+          "n_unique_devs_test": 61,
+          "n_unique_components_opening": 64,
+          "singleton_dev_count": 449,
+          "singleton_dev_pct": 41.65,
+          "top1_dev_share_pct": 3.94,
+          "top10_dev_share_pct": 21.71,
+          "test_bugs_with_resolver_seen_in_train": 193,
+          "test_bugs_with_resolver_seen_in_train_pct": 96.5,
+          "cv_5fold_policy_layout": {
+            "n_folds": 5,
+            "fold_size": 2530,
+            "test_per_fold": 500,
+            "total_pooled_cv_queries": 2500
+          },
+          "opening_utc_range": [
+            "2002-08-08 09:29:02",
+            "2012-12-29 11:46:08"
+          ]
+        },
+        "config_d_strict_opening_product_cohort": {
+          "n_all_bugs": 12273,
+          "n_train_bugs": 12073,
+          "n_test_bugs": 200,
+          "n_unique_devs_all": 1047,
+          "n_unique_devs_train": 1039,
+          "n_unique_devs_test": 63,
+          "n_unique_components_opening": 64,
+          "singleton_dev_count": 432,
+          "singleton_dev_pct": 41.26,
+          "top1_dev_share_pct": 3.91,
+          "top10_dev_share_pct": 21.39,
+          "test_bugs_with_resolver_seen_in_train": 192,
+          "test_bugs_with_resolver_seen_in_train_pct": 96.0,
+          "cv_5fold_policy_layout": {
+            "n_folds": 5,
+            "fold_size": 2454,
+            "test_per_fold": 500,
+            "total_pooled_cv_queries": 2500
+          },
+          "opening_utc_range": [
+            "2002-08-08 09:29:02",
+            "2012-12-29 11:46:08"
+          ]
+        }
+      }
+    },
+    "Mozilla Core": {
+      "dataset_key": "core",
+      "opening_product_name": "Core",
+      "selection_funnel": {
+        "01_all_opened_in_product": 190611,
+        "02_joint_finally_fixed_and_closed": 79989,
+        "03_final_human_assignee": 45972,
+        "04_valid_nonempty_opening_summary": 45924,
+        "05_strict_pre_fixed_valid_config_d": 44046,
+        "asgn_cat__1_strict_unambiguous_pre_fixed": 44029,
+        "asgn_cat__2_strict_pre_fixed_reverted_same_human": 17,
+        "asgn_cat__3_post_fixed_placeholder_to_human": 834,
+        "asgn_cat__4_post_fixed_human_to_other_human": 142,
+        "asgn_cat__4b_same_timestamp_assignment_fixed_ambiguous": 902,
+        "excl_conflicting_res_status_tie": 1,
+        "excl_empty_opening_summary": 48,
+        "excl_final_assignee_placeholder": 34017,
+        "excl_final_fixed_but_unclosed_status": 2,
+        "excl_not_finally_fixed": 110619
+      },
+      "n_empty_opening_summary_excluded": 48,
+      "sample_empty_opening_summary_bug_ids": [
+        "10016",
+        "10231",
+        "10236",
+        "10306",
+        "10774",
+        "11173",
+        "11281",
+        "11286",
+        "11431",
+        "12143",
+        "12327",
+        "12643",
+        "12881",
+        "13933",
+        "1425"
+      ],
+      "n_rescued_empty_or_tied_final_summary_valid_opening": 11,
+      "rescued_empty_or_tied_final_summary_bug_ids": [
+        "216714",
+        "252836",
+        "268482",
+        "492675",
+        "580077",
+        "580525",
+        "612103",
+        "629851",
+        "728423",
+        "753852",
+        "97620"
+      ],
+      "cohort_membership_transition_full_opening_vs_canonical_final": {
+        "canonical_final_product_count": 50840,
+        "full_opening_product_count": 45924,
+        "net_change": -4916,
+        "retained_bugs": 45759,
+        "entering_bugs_count": 165,
+        "leaving_bugs_count": 5081,
+        "entering_by_final_product": {
+          "Firefox": 147,
+          "Thunderbird": 10,
+          "Core": 7,
+          "Bugzilla": 1
+        },
+        "leaving_reason_breakdown": {
+          "migrated_from_other_opening_product": 5032,
+          "empty_opening_summary_excluded": 48,
+          "unclosed_final_status_or_tie_excluded": 1
+        },
+        "leaving_by_original_opening_product": {
+          "Firefox": 3378,
+          "PSM": 281,
+          "Browser": 259,
+          "Mozilla Application Suite": 211,
+          "Fennec": 147,
+          "Thunderbird": 134,
+          "Boot2Gecko": 100,
+          "Toolkit": 82,
+          "Camino": 74,
+          "SeaMonkey": 47,
+          "mozilla.org": 47,
+          "Other Applications": 39,
+          "NSS": 36,
+          "Fennec Native": 36,
+          "MailNews": 22,
+          "MailNews Core": 14,
+          "Testing": 12,
+          "Web Apps": 12,
+          "NSPR": 11,
+          "Add-on SDK": 11,
+          "Tamarin": 10,
+          "Calendar": 9,
+          "Mozilla Labs": 7,
+          "Plugins": 7,
+          "Webtools": 6,
+          "Minimo": 6,
+          "Firefox for Android": 6,
+          "Mozilla Localizations": 5,
+          "Weave": 3,
+          "Mozilla Services": 3,
+          "Documentation": 2,
+          "Bugzilla": 2,
+          "Rhino": 2,
+          "Websites": 2,
+          "Mozilla Messaging": 2,
+          "Phoenix": 1,
+          "Chimera": 1,
+          "Directory": 1,
+          "Mozilla Stats": 1,
+          "Mozilla QA": 1,
+          "Socorro": 1,
+          "addons.mozilla.org": 1
+        }
+      },
+      "full_opening_last_200_assignment_taxonomy": {
+        "1_strict_unambiguous_pre_fixed": 187,
+        "3_post_fixed_placeholder_to_human": 1,
+        "4b_same_timestamp_assignment_fixed_ambiguous": 12
+      },
+      "cohort_membership_transition_config_d_strict_vs_canonical_final": {
+        "canonical_final_product_count": 50840,
+        "config_d_strict_count": 44046,
+        "net_change": -6794,
+        "retained_bugs": 43887,
+        "entering_bugs_count": 159,
+        "leaving_bugs_count": 6953,
+        "test_200_overlap_with_canonical_test_200": 175,
+        "test_200_new_bugs_not_in_canonical_test_200": 25,
+        "test_200_old_bugs_dropped_from_canonical_test_200": 25,
+        "train_overlap_with_canonical_train": 43687,
+        "train_devs_canonical": 1996,
+        "train_devs_config_d_strict": 1803,
+        "train_devs_shared": 1792,
+        "train_devs_entering": 11,
+        "train_devs_leaving": 204
+      },
+      "split_hashes": {
+        "config_d_strict_all_hash": "e02a91d8d481",
+        "config_d_strict_train_hash": "ea613f07c413",
+        "config_d_strict_test_hash": "b98ab4152830",
+        "full_opening_all_hash": "6cffc81048c9"
+      },
+      "distribution_comparison": {
+        "canonical_final_product_cohort": {
+          "n_all_bugs": 50840,
+          "n_train_bugs": 50640,
+          "n_test_bugs": 200,
+          "n_unique_devs_all": 2000,
+          "n_unique_devs_train": 1996,
+          "n_unique_devs_test": 88,
+          "n_unique_components_opening": 176,
+          "singleton_dev_count": 706,
+          "singleton_dev_pct": 35.3,
+          "top1_dev_share_pct": 4.29,
+          "top10_dev_share_pct": 16.35,
+          "test_bugs_with_resolver_seen_in_train": 194,
+          "test_bugs_with_resolver_seen_in_train_pct": 97.0,
+          "cv_5fold_policy_layout": {
+            "n_folds": 5,
+            "fold_size": 10168,
+            "test_per_fold": 500,
+            "total_pooled_cv_queries": 2500
+          },
+          "opening_utc_range": [
+            "1997-03-28 01:30:00",
+            "2012-12-30 05:15:52"
+          ]
+        },
+        "full_opening_product_cohort": {
+          "n_all_bugs": 45924,
+          "n_train_bugs": 45724,
+          "n_test_bugs": 200,
+          "n_unique_devs_all": 1858,
+          "n_unique_devs_train": 1854,
+          "n_unique_devs_test": 90,
+          "n_unique_components_opening": 296,
+          "singleton_dev_count": 646,
+          "singleton_dev_pct": 34.77,
+          "top1_dev_share_pct": 3.96,
+          "top10_dev_share_pct": 15.86,
+          "test_bugs_with_resolver_seen_in_train": 194,
+          "test_bugs_with_resolver_seen_in_train_pct": 97.0,
+          "cv_5fold_policy_layout": {
+            "n_folds": 5,
+            "fold_size": 9184,
+            "test_per_fold": 500,
+            "total_pooled_cv_queries": 2500
+          },
+          "opening_utc_range": [
+            "1997-03-28 07:00:00",
+            "2012-12-30 10:45:52"
+          ]
+        },
+        "config_d_strict_opening_product_cohort": {
+          "n_all_bugs": 44046,
+          "n_train_bugs": 43846,
+          "n_test_bugs": 200,
+          "n_unique_devs_all": 1808,
+          "n_unique_devs_train": 1803,
+          "n_unique_devs_test": 90,
+          "n_unique_components_opening": 295,
+          "singleton_dev_count": 616,
+          "singleton_dev_pct": 34.07,
+          "top1_dev_share_pct": 3.95,
+          "top10_dev_share_pct": 16.07,
+          "test_bugs_with_resolver_seen_in_train": 193,
+          "test_bugs_with_resolver_seen_in_train_pct": 96.5,
+          "cv_5fold_policy_layout": {
+            "n_folds": 5,
+            "fold_size": 8809,
+            "test_per_fold": 500,
+            "total_pooled_cv_queries": 2500
+          },
+          "opening_utc_range": [
+            "1997-03-28 07:00:00",
+            "2012-12-30 10:45:52"
+          ]
+        }
+      }
+    },
+    "Thunderbird": {
+      "dataset_key": "thunderbird",
+      "opening_product_name": "Thunderbird",
+      "selection_funnel": {
+        "01_all_opened_in_product": 37614,
+        "02_joint_finally_fixed_and_closed": 5357,
+        "03_final_human_assignee": 2960,
+        "04_valid_nonempty_opening_summary": 2960,
+        "05_strict_pre_fixed_valid_config_d": 2773,
+        "asgn_cat__1_strict_unambiguous_pre_fixed": 2771,
+        "asgn_cat__2_strict_pre_fixed_reverted_same_human": 2,
+        "asgn_cat__3_post_fixed_placeholder_to_human": 42,
+        "asgn_cat__4_post_fixed_human_to_other_human": 3,
+        "asgn_cat__4b_same_timestamp_assignment_fixed_ambiguous": 142,
+        "excl_final_assignee_placeholder": 2397,
+        "excl_not_finally_fixed": 32257
+      },
+      "n_empty_opening_summary_excluded": 0,
+      "sample_empty_opening_summary_bug_ids": [],
+      "n_rescued_empty_or_tied_final_summary_valid_opening": 0,
+      "rescued_empty_or_tied_final_summary_bug_ids": [],
+      "cohort_membership_transition_full_opening_vs_canonical_final": {
+        "canonical_final_product_count": 2909,
+        "full_opening_product_count": 2960,
+        "net_change": 51,
+        "retained_bugs": 2814,
+        "entering_bugs_count": 146,
+        "leaving_bugs_count": 95,
+        "entering_by_final_product": {
+          "Core": 134,
+          "Browser": 7,
+          "Firefox": 5
+        },
+        "leaving_reason_breakdown": {
+          "migrated_from_other_opening_product": 95
+        },
+        "leaving_by_original_opening_product": {
+          "MailNews": 24,
+          "Browser": 13,
+          "Core": 10,
+          "Mozilla Localizations": 10,
+          "MailNews Core": 8,
+          "Mozilla Messaging": 6,
+          "Penelope": 5,
+          "Calendar": 5,
+          "Toolkit": 4,
+          "Testing": 2,
+          "mozilla.org": 2,
+          "Firebird": 1,
+          "Bugzilla": 1,
+          "Mozilla Application Suite": 1,
+          "Webtools": 1,
+          "addons.mozilla.org": 1,
+          "Mozilla Labs": 1
+        }
+      },
+      "full_opening_last_200_assignment_taxonomy": {
+        "1_strict_unambiguous_pre_fixed": 174,
+        "3_post_fixed_placeholder_to_human": 1,
+        "4b_same_timestamp_assignment_fixed_ambiguous": 25
+      },
+      "cohort_membership_transition_config_d_strict_vs_canonical_final": {
+        "canonical_final_product_count": 2909,
+        "config_d_strict_count": 2773,
+        "net_change": -136,
+        "retained_bugs": 2629,
+        "entering_bugs_count": 144,
+        "leaving_bugs_count": 280,
+        "test_200_overlap_with_canonical_test_200": 171,
+        "test_200_new_bugs_not_in_canonical_test_200": 29,
+        "test_200_old_bugs_dropped_from_canonical_test_200": 29,
+        "train_overlap_with_canonical_train": 2438,
+        "train_devs_canonical": 326,
+        "train_devs_config_d_strict": 331,
+        "train_devs_shared": 298,
+        "train_devs_entering": 33,
+        "train_devs_leaving": 28
+      },
+      "split_hashes": {
+        "config_d_strict_all_hash": "111a7d1ff4ea",
+        "config_d_strict_train_hash": "401e58d8fc4b",
+        "config_d_strict_test_hash": "841d81975449",
+        "full_opening_all_hash": "9634946b082f"
+      },
+      "distribution_comparison": {
+        "canonical_final_product_cohort": {
+          "n_all_bugs": 2909,
+          "n_train_bugs": 2709,
+          "n_test_bugs": 200,
+          "n_unique_devs_all": 339,
+          "n_unique_devs_train": 326,
+          "n_unique_devs_test": 42,
+          "n_unique_components_opening": 21,
+          "singleton_dev_count": 162,
+          "singleton_dev_pct": 47.79,
+          "top1_dev_share_pct": 13.65,
+          "top10_dev_share_pct": 53.11,
+          "test_bugs_with_resolver_seen_in_train": 181,
+          "test_bugs_with_resolver_seen_in_train_pct": 90.5,
+          "cv_5fold_policy_layout": {
+            "n_folds": 5,
+            "fold_size": 581,
+            "test_per_fold": 145,
+            "total_pooled_cv_queries": 725
+          },
+          "opening_utc_range": [
+            "2000-04-12 09:55:04",
+            "2012-12-18 20:23:43"
+          ]
+        },
+        "full_opening_product_cohort": {
+          "n_all_bugs": 2960,
+          "n_train_bugs": 2760,
+          "n_test_bugs": 200,
+          "n_unique_devs_all": 370,
+          "n_unique_devs_train": 354,
+          "n_unique_devs_test": 46,
+          "n_unique_components_opening": 23,
+          "singleton_dev_count": 184,
+          "singleton_dev_pct": 49.73,
+          "top1_dev_share_pct": 13.38,
+          "top10_dev_share_pct": 51.62,
+          "test_bugs_with_resolver_seen_in_train": 178,
+          "test_bugs_with_resolver_seen_in_train_pct": 89.0,
+          "cv_5fold_policy_layout": {
+            "n_folds": 5,
+            "fold_size": 592,
+            "test_per_fold": 148,
+            "total_pooled_cv_queries": 740
+          },
+          "opening_utc_range": [
+            "2003-07-27 15:01:09",
+            "2012-12-19 01:53:43"
+          ]
+        },
+        "config_d_strict_opening_product_cohort": {
+          "n_all_bugs": 2773,
+          "n_train_bugs": 2573,
+          "n_test_bugs": 200,
+          "n_unique_devs_all": 346,
+          "n_unique_devs_train": 331,
+          "n_unique_devs_test": 41,
+          "n_unique_components_opening": 23,
+          "singleton_dev_count": 169,
+          "singleton_dev_pct": 48.84,
+          "top1_dev_share_pct": 14.28,
+          "top10_dev_share_pct": 52.61,
+          "test_bugs_with_resolver_seen_in_train": 178,
+          "test_bugs_with_resolver_seen_in_train_pct": 89.0,
+          "cv_5fold_policy_layout": {
+            "n_folds": 5,
+            "fold_size": 554,
+            "test_per_fold": 138,
+            "total_pooled_cv_queries": 690
+          },
+          "opening_utc_range": [
+            "2003-07-27 15:01:09",
+            "2012-12-19 01:53:43"
+          ]
+        }
+      }
+    }
+  },
+  "eclipse_msr_coverage_verification": {
+    "eclipse_msr_v02_present": true,
+    "eclipse_msr_reports_sha256": "3372f1656592211c184e6efce0fe15d8741ef1a7aa29197e8dec1c49077ed61e",
+    "eclipse_msr_reports_count": 165547,
+    "eclipse_msr_bug_id_range": [
+      1,
+      345065
+    ],
+    "eclipse_csv_bug_id_range": [
+      43,
+      500344
+    ],
+    "n_csv_train": 9362,
+    "n_csv_train_covered_by_msr": 8551,
+    "n_csv_train_missing_from_msr": 811,
+    "n_csv_test": 200,
+    "n_csv_test_covered_by_msr": 0,
+    "n_csv_test_missing_from_msr": 200,
+    "status": "proxy_only_incomplete_msr_coverage_zero_test_overlap",
+    "verdict": "Eclipse CSV spans Bug IDs 43..500344, whereas MSR 2013 v02 Eclipse stops at Bug ID 345065. Exactly 811 late training bugs and 200/200 held-out test bugs are absent from MSR 2013 v02. Eclipse IDE therefore MUST remain a separately labelled `conservative_csv_changed_proxy_only` track."
+  }
+}

@@ -34,6 +34,7 @@ Coverage:
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import sys
@@ -551,10 +552,15 @@ def test_7_committed_config_d_artifacts_verification() -> None:
         _assert(cp.exists(), f"Companion audit JSON missing on disk: {fn}")
         c_raw = cp.read_text(encoding="utf-8")
         _assert(not check_privacy_clean(c_raw), f"Privacy leak in {fn}: {check_privacy_clean(c_raw)}")
-        actual_sha = sha256_file(cp)
+        raw_bytes = cp.read_bytes()
+        sha_raw = hashlib.sha256(raw_bytes).hexdigest()
+        norm_lf = raw_bytes.replace(b"\r\n", b"\n")
+        sha_lf = hashlib.sha256(norm_lf).hexdigest()
+        sha_crlf = hashlib.sha256(norm_lf.replace(b"\n", b"\r\n")).hexdigest()
+        expected_sha = comp_hashes[fn]["sha256"]
         _assert(
-            actual_sha == comp_hashes[fn]["sha256"],
-            f"Companion SHA-256 mismatch for {fn}: disk={actual_sha} vs main JSON={comp_hashes[fn]['sha256']}",
+            expected_sha in (sha_raw, sha_lf, sha_crlf),
+            f"Companion SHA-256 mismatch for {fn}: raw={sha_raw}, lf={sha_lf}, crlf={sha_crlf} vs main JSON={expected_sha}",
         )
         c_obj = json.loads(c_raw)
         _assert(c_obj["metadata"]["working_tree_dirty"] is False, f"{fn} working_tree_dirty must be False")
