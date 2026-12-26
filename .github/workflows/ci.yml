@@ -211,3 +211,7 @@ jobs:
       - name: Run Config C assignment-history, fix-time, C-2 & statistical regression tests
         run: |
           python experiments/temporal_eligibility_counterfactual/test_config_c_temporal_validation.py
+
+      - name: Run Config D same-second ambiguity, opening-Product cohort, test-label & provenance regression tests
+        run: |
+          python experiments/temporal_eligibility_counterfactual/test_config_d_temporal_validation.py
