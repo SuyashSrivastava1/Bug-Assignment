@@ -169,7 +169,7 @@ def generate_figures(data: dict, fig_dir: Path) -> None:
     ax = axes[0]
     w2 = 0.36
     ba = ax.bar(x - w2/2, bugs, w2, label="Eligible FIXED Bugs", color="#1f78b4", edgecolor="black", linewidth=0.5)
-    bb = ax.bar(x + w2/2, devs, w2, label="Human Developers", color="#33a02c", edgecolor="black", linewidth=0.5)
+    bb = ax.bar(x + w2/2, devs, w2, label="Developer Identities", color="#33a02c", edgecolor="black", linewidth=0.5)
     ax.axvline(2.5, color="#666666", linestyle=":", linewidth=0.9)
     ax.set_yscale("log")
     ax.set_ylim(100, 140000)
@@ -467,7 +467,7 @@ def write_tab_ablation(data: dict, tab_dir: Path) -> None:
     lines = [
         r"\begin{table*}[t]",
         r"\centering",
-        r"\caption{5-fold expanding-window temporal CV ablation study under strict C-1/C-2 isolation (9 variants, all retrained from scratch; Track~1 Mozilla strict vs.\ Track~2 Eclipse IDE$^{\ddagger}$ CSV proxy). $\Delta\mathrm{MRR}$ and two-tailed $p_{\mathrm{strat}}\,/\,p_{\mathrm{holm}}$ compare Full LTR minus each ablated variant via fold-stratified paired bootstrap ($n=10{,}000$) with Holm--Bonferroni correction across the 8 comparisons per repository.}",
+        r"\caption{5-fold expanding-window temporal CV ablation study under strict C-1/C-2 isolation (9 variants, all LTR variants retrained from scratch; Track~1 Mozilla strict vs.\ Track~2 Eclipse IDE$^{\ddagger}$ CSV proxy). $\Delta\mathrm{MRR}$ and two-tailed $p_{\mathrm{strat}}\,/\,p_{\mathrm{holm}}$ compare Full LTR minus each ablated variant via fold-stratified paired bootstrap ($n=10{,}000$) with Holm--Bonferroni correction across the 8 comparisons per repository. $\pm$ gives the population standard deviation over the five folds.}",
         r"\label{tab:ablation}",
         r"\renewcommand{\arraystretch}{1.11}",
         r"\resizebox{\textwidth}{!}{%",
@@ -617,7 +617,7 @@ def write_tab_temporal_cv(data: dict, tab_dir: Path) -> None:
     lines = [
         r"\begin{table*}[t]",
         r"\centering",
-        r"\caption{5-fold expanding-window temporal cross-validation results under strict C-1/C-2 isolation (Track~1 Mozilla strict vs.\ Track~2 Eclipse IDE$^{\ddagger}$ conservative CSV proxy): raw per-fold Top-1 (\%) / MRR, Mean $\pm$ Std, and two-tailed fold-stratified paired bootstrap ($n=10{,}000$) Holm--Bonferroni-adjusted MRR $p_{\mathrm{holm}}$ comparing recency-free Hybrid SPW + LTR with the model in each row. $\uparrow$: Hybrid SPW + LTR has significantly higher MRR than the row's model; $\downarrow$: the row's model has significantly higher MRR than Hybrid SPW + LTR (so $\downarrow$ on the +Recency rows means that adding recency improves MRR). The +Recency rows show the raw fold-stratified $p_{\mathrm{strat}}$.}",
+        r"\caption{5-fold expanding-window temporal cross-validation results under strict C-1/C-2 isolation (Track~1 Mozilla strict vs.\ Track~2 Eclipse IDE$^{\ddagger}$ conservative CSV proxy): raw per-fold Top-1 (\%) / MRR, Mean $\pm$ Std, and two-tailed fold-stratified paired bootstrap ($n=10{,}000$) Holm--Bonferroni-adjusted MRR $p_{\mathrm{holm}}$ comparing recency-free Hybrid SPW + LTR with the model in each row. $\uparrow$: Hybrid SPW + LTR has significantly higher MRR than the row's model; $\downarrow$: the row's model has significantly higher MRR than Hybrid SPW + LTR (so $\downarrow$ on the +Recency rows means that adding recency improves MRR). The +Recency rows show the raw fold-stratified $p_{\mathrm{strat}}$. $\pm$ gives the population standard deviation over the five folds.}",
         r"\label{tab:temporal_cv}",
         r"\renewcommand{\arraystretch}{1.08}",
         r"\resizebox{\textwidth}{!}{%",
@@ -685,7 +685,7 @@ def write_tab_temporal_cv_top35(data: dict, tab_dir: Path) -> None:
     lines = [
         r"\begin{table*}[t]",
         r"\centering",
-        r"\caption{5-fold expanding-window temporal cross-validation Top-3 (\%) and Top-5 (\%) results under strict C-1/C-2 isolation (companion to Table~\ref{tab:temporal_cv}; Track~1 Mozilla strict vs.\ Track~2 Eclipse IDE$^{\ddagger}$ CSV proxy).}",
+        r"\caption{5-fold expanding-window temporal cross-validation Top-3 (\%) and Top-5 (\%) results under strict C-1/C-2 isolation (companion to Table~\ref{tab:temporal_cv}; Track~1 Mozilla strict vs.\ Track~2 Eclipse IDE$^{\ddagger}$ CSV proxy). $\pm$ gives the population standard deviation over the five folds.}",
         r"\label{tab:temporal_cv_top35}",
         r"\renewcommand{\arraystretch}{1.08}",
         r"\resizebox{\textwidth}{!}{%",

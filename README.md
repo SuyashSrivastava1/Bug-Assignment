@@ -60,7 +60,7 @@ Bug-Assignment/
 
 ## Audited Datasets & Preprocessing
 
-All four benchmark repositories are derived from the **MSR 2013 Bugzilla Mining Challenge** dataset (Lamkanfi et al., MSR 2013). Using `scripts/parse_msr2013.py`, raw records are filtered strictly to **`Resolution == FIXED`** and scrubbed of non-human/placeholder accounts (`"None"`, `*.bugs`, `inbox`, etc.).
+The three Mozilla repositories are derived from the **MSR 2013 Bugzilla Mining Challenge** dataset (Lamkanfi et al., MSR 2013) using `scripts/parse_msr2013.py`. Eclipse IDE is a separate Bugzilla export, capped at 10,000 records, that contains bugs opened up to 2016-08-26 and includes enhancement requests. For all four repositories, records are filtered strictly to **`Resolution == FIXED`** and scrubbed of non-human/placeholder accounts (`"None"`, `*.bugs`, `inbox`, etc.).
 
 | Repository | Eligible Bugs | Train / Test (Single Split) | Developers | Components | Singleton Dev % | Top-10 Dev Share | Stage-1 R@20 | In-Train UB | Date Range |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
