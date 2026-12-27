@@ -85,7 +85,7 @@ class LTRDataBuilder:
         dev_by_id = {d.id: d for d in self.assigner._active_developers}
         hist_bugs = self.assigner._historical_bugs
         has_ts = getattr(self.assigner, "_has_timestamps", False)
-        hist_created = getattr(self.assigner, "_hist_created_arr", None)
+        temporal_ctx = getattr(self.assigner, "_temporal_ctx", None)
 
         for start in range(0, n_train, batch_size):
             end = min(n_train, start + batch_size)
@@ -100,11 +100,19 @@ class LTRDataBuilder:
                     skipped += 1
                     continue
 
-                sims = sims_batch[offset]
-                if has_ts and hist_created is not None and getattr(bug, "created_at", 0.0) > 0.0:
-                    sims[hist_created >= bug.created_at] = -1.0  # Strict t(h) < t(B_new)
+                if temporal_ctx is not None and has_ts and not temporal_ctx.is_target_valid(bug_idx):
+                    skipped += 1
+                    continue
+
+                sims = sims_batch[offset].copy()
+                if temporal_ctx is not None and has_ts and getattr(bug, "created_at", 0.0) > 0.0:
+                    resolved_state = temporal_ctx.resolve_at(float(bug.created_at), exclude_idx=bug_idx)
+                    obs_dev_ids, eff_elig, _, _ = resolved_state
+                    sims[~eff_elig] = -1.0
                     sims[bug_idx] = -1.0
                 else:
+                    resolved_state = None
+                    obs_dev_ids = None
                     sims[bug_idx:] = -1.0  # Fallback when timestamps are unavailable
 
                 if len(sims) <= k:
@@ -117,9 +125,14 @@ class LTRDataBuilder:
                 for idx in top_k_indices:
                     if sims[idx] < 0:
                         continue
-                    b = hist_bugs[idx]
-                    if b.id in resolutions:
-                        candidate_ids.add(resolutions[b.id])
+                    if obs_dev_ids is not None:
+                        did = int(obs_dev_ids[idx])
+                        if did > 0:
+                            candidate_ids.add(did)
+                    else:
+                        b = hist_bugs[idx]
+                        if b.id in resolutions:
+                            candidate_ids.add(resolutions[b.id])
 
                 if actual_dev_id not in candidate_ids or actual_dev_id not in dev_by_id:
                     skipped += 1
@@ -138,7 +151,9 @@ class LTRDataBuilder:
                 bug_features = []
                 bug_labels = []
                 for dev in available:
-                    valid_indices, exp, ft, ds, comp_match = self.assigner._get_temporal_stats(dev, bug, bug_idx)
+                    valid_indices, exp, ft, ds, comp_match = self.assigner._get_temporal_stats(
+                        dev, bug, bug_idx, resolved_state=resolved_state
+                    )
                     if len(valid_indices) > 0:
                         sims_dev = sims[valid_indices]
                         knn_aff = float(sims_dev.mean())
@@ -154,7 +169,11 @@ class LTRDataBuilder:
                         *proto_scores,
                     ]
                     if include_recency:
-                        feat.extend(self.assigner._get_recency_features(dev.id, bug, bug_idx))
+                        feat.extend(
+                            self.assigner._get_recency_features(
+                                dev.id, bug, bug_idx, resolved_state=resolved_state
+                            )
+                        )
                     bug_features.append(feat)
                     bug_labels.append(1.0 if dev.id == actual_dev_id else 0.0)
 

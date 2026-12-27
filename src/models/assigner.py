@@ -48,6 +48,7 @@ import os
 
 from src.models.bug import Bug
 from src.models.developer import Developer
+from src.evaluation.temporal_eligibility import TemporalEligibilityContext
 
 logger = logging.getLogger(__name__)
 
@@ -219,7 +220,11 @@ class BugAssigner:
         self._dev_components: dict[int, set[str]]   = {}  # dev_id -> {module, ...}
         self._bug_id_to_idx: dict[int | str, int]   = {}  # bug_id -> hist index
 
-        # Vectorized temporal index arrays for O(log m) zero-leakage lookups
+        # Centralized strict C-1 temporal eligibility context (when timestamps exist)
+        self._temporal_ctx: TemporalEligibilityContext | None = None
+        self._active_dev_id_set: set[int] = set()
+
+        # Vectorized temporal index arrays (retained for untimestamped fallback only)
         self._has_timestamps: bool = False
         self._default_fix_time: float = 24.0
         self._hist_created_arr: np.ndarray = np.empty(0, dtype=np.float64)
@@ -261,28 +266,29 @@ class BugAssigner:
         developers: list[Developer],
         resolutions: dict,
         n_context: int = 0,
+        temporal_context: TemporalEligibilityContext | None = None,
     ) -> None:
         """
         Fit the TF-IDF model and build per-developer lookup tables.
 
         Parameters
         ----------
-        historical_bugs : All Bug objects (NLP context + project bugs) for the vectoriser.
-        developers      : Candidate Developer objects (project-specific pool).
-        resolutions     : dict mapping bug.id -> developer.id (who fixed what).
-        n_context       : Number of leading bugs in historical_bugs that are offline
-                          NLP context (Eclipse + Bugzilla).  Their embeddings are cached
-                          on disk keyed by this count and reused across runs.  The
-                          remaining bugs (project-specific) are always encoded fresh.
-                          Pass 0 (default) to disable split-caching and encode everything.
+        historical_bugs  : All Bug objects (NLP context + project bugs) for the vectoriser.
+        developers       : Candidate Developer objects (project-specific pool).
+        resolutions      : dict mapping bug.id -> developer.id (who fixed what).
+        n_context        : Number of leading bugs in historical_bugs that are offline
+                           NLP context (Eclipse + Bugzilla).
+        temporal_context : Optional centralized TemporalEligibilityContext enforcing strict
+                           as-of-query completion-time and developer-identity isolation (C-1).
+                           When omitted on timestamped datasets, automatically defaults to
+                           fail-closed conservative completion-time isolation
+                           (`created_at < query_ts AND closed_at < query_ts`).
         """
         self._historical_bugs = historical_bugs
         self._developers      = developers
         self._resolutions     = resolutions
 
         # Build per-developer bug-index and component maps.
-        # Only project bugs in the resolutions dict are mapped — NLP context bugs
-        # (Eclipse / Bugzilla) are not in resolutions so they are skipped.
         self._dev_bug_indices = {}
         self._dev_components  = {}
         self._bug_id_to_idx   = {}
@@ -295,23 +301,44 @@ class BugAssigner:
                 self._dev_bug_indices[dev_id] = []
                 self._dev_components[dev_id]  = set()
             self._dev_bug_indices[dev_id].append(idx)
-            self._dev_components[dev_id].add(bug.module)
+            if bug.module:
+                self._dev_components[dev_id].add(bug.module)
 
-        # Build vectorized temporal index arrays for O(log m) strict timestamp lookups
         self._has_timestamps = any(getattr(b, "created_at", 0.0) > 0.0 for b in historical_bugs)
         self._hist_created_arr = np.array(
             [getattr(b, "created_at", 0.0) for b in historical_bugs],
             dtype=np.float64,
         )
-        valid_fts = [
-            getattr(b, "fix_time_hours", 24.0)
-            for b in historical_bugs
-            if getattr(b, "fix_time_hours", 0.0) > 0.0
-        ]
-        self._default_fix_time = float(np.median(valid_fts)) if (self._has_timestamps and valid_fts) else 24.0
 
-        self._dev_idx_arr = {}
-        self._dev_created_arr = {}
+        # Attach or build centralized strict temporal eligibility context (C-1)
+        if temporal_context is not None:
+            if temporal_context.n_bugs != len(historical_bugs):
+                raise ValueError(
+                    f"TemporalEligibilityContext length ({temporal_context.n_bugs}) "
+                    f"does not match historical_bugs ({len(historical_bugs)})."
+                )
+            self._temporal_ctx = temporal_context
+            self._has_timestamps = True
+            self._default_fix_time = temporal_context.default_fix_time_hours
+        elif self._has_timestamps:
+            id_to_name = {d.id: d.name for d in developers}
+            self._temporal_ctx = TemporalEligibilityContext.from_conservative_closure_proxy(
+                "inline", historical_bugs, resolutions, id_to_name
+            )
+            self._default_fix_time = self._temporal_ctx.default_fix_time_hours
+        else:
+            self._temporal_ctx = None
+            self._default_fix_time = 24.0
+
+        # Untimestamped index lookup fallback
+        self._dev_idx_arr = {
+            dev_id: np.array(indices, dtype=np.int32)
+            for dev_id, indices in self._dev_bug_indices.items()
+        }
+        self._dev_created_arr = {
+            dev_id: np.zeros(len(indices), dtype=np.float64)
+            for dev_id, indices in self._dev_bug_indices.items()
+        }
         self._dev_closed_ts_sorted = {}
         self._dev_closed_ft_cumsum = {}
         self._dev_comp_first_idx = {}
@@ -319,48 +346,14 @@ class BugAssigner:
         self._dev_comp_first_ts = {}
         self._dev_first_comp_ts_sorted = {}
 
-        for dev_id, indices in self._dev_bug_indices.items():
-            if self._has_timestamps:
-                ordered_pairs = sorted(
-                    (float(getattr(historical_bugs[i], "created_at", 0.0)), i)
-                    for i in indices
-                )
-                created_arr = np.array([p[0] for p in ordered_pairs], dtype=np.float64)
-                idx_arr = np.array([p[1] for p in ordered_pairs], dtype=np.int32)
-            else:
-                idx_arr = np.array(indices, dtype=np.int32)
-                created_arr = np.zeros(len(indices), dtype=np.float64)
-            self._dev_idx_arr[dev_id] = idx_arr
-            self._dev_created_arr[dev_id] = created_arr
-
-            closed_pairs = sorted(
-                (float(getattr(historical_bugs[i], "closed_at", 0.0)), float(getattr(historical_bugs[i], "fix_time_hours", 24.0)))
-                for i in indices
-            )
-            self._dev_closed_ts_sorted[dev_id] = np.array([p[0] for p in closed_pairs], dtype=np.float64)
-            ft_vals = np.array([p[1] for p in closed_pairs], dtype=np.float64)
-            cumsum = np.zeros(len(ft_vals) + 1, dtype=np.float64)
-            cumsum[1:] = np.cumsum(ft_vals)
-            self._dev_closed_ft_cumsum[dev_id] = cumsum
-
-            first_comp_idx: dict[str, int] = {}
-            first_comp_ts: dict[str, float] = {}
-            for i in indices:
-                mod = historical_bugs[i].module
-                ts_i = float(getattr(historical_bugs[i], "created_at", 0.0))
-                if mod not in first_comp_idx or i < first_comp_idx[mod]:
-                    first_comp_idx[mod] = i
-                if mod not in first_comp_ts or ts_i < first_comp_ts[mod]:
-                    first_comp_ts[mod] = ts_i
-            self._dev_comp_first_idx[dev_id] = first_comp_idx
-            self._dev_first_comp_idx_sorted[dev_id] = np.array(sorted(first_comp_idx.values()), dtype=np.int32)
-            self._dev_comp_first_ts[dev_id] = first_comp_ts
-            self._dev_first_comp_ts_sorted[dev_id] = np.array(sorted(first_comp_ts.values()), dtype=np.float64)
-
         if self._dev_bug_indices:
-            self._active_developers = [d for d in developers if d.id in self._dev_bug_indices]
+            self._active_developers = sorted(
+                [d for d in developers if d.id in self._dev_bug_indices],
+                key=lambda d: d.id,
+            )
         else:
-            self._active_developers = list(developers)
+            self._active_developers = sorted(list(developers), key=lambda d: d.id)
+        self._active_dev_id_set = {d.id for d in self._active_developers}
 
         texts = [b.description for b in self._historical_bugs]
 
@@ -409,11 +402,11 @@ class BugAssigner:
                 self._historical_sparse = ctx_sparse_matrix
 
         else:
-            # Content-hashed cache key prevents stale pre-scrubbing cache collisions
-            id_hash = hashlib.sha256(
-                "\n".join(str(b.id) for b in self._historical_bugs).encode("utf-8")
+            # Content-and-ID hashed cache key prevents stale pre-C2 summary collisions
+            content_hash = hashlib.sha256(
+                "\n".join(f"{b.id}\t{b.description}" for b in self._historical_bugs).encode("utf-8")
             ).hexdigest()[:12]
-            cache_path = os.path.join("models", f"embeddings_cache_{len(texts)}_{id_hash}.pkl")
+            cache_path = os.path.join("models", f"embeddings_cache_v2_{len(texts)}_{content_hash}.pkl")
             if len(texts) >= 100 and os.path.exists(cache_path):
                 print(f"[Cache] Loading cached embeddings from {cache_path} ...")
                 with open(cache_path, "rb") as f:
@@ -435,103 +428,100 @@ class BugAssigner:
                         logger.warning("Could not write embedding cache %s: %s", cache_path, exc)
 
     # ------------------------------------------------------------------
-    # LTR Utilities
+    # Centralized C-1 Temporal Resolution & LTR Utilities
     # ------------------------------------------------------------------
-    
+
+    def _resolve_temporal_state(
+        self,
+        bug: Bug,
+        bug_idx: int | None,
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray] | None:
+        """Resolve centralized as-of-query temporal state strictly `< created_at(bug)`."""
+        if self._temporal_ctx is None or not self._has_timestamps:
+            return None
+        query_ts = float(getattr(bug, "created_at", 0.0))
+        if query_ts > 0.0:
+            return self._temporal_ctx.resolve_at(query_ts, exclude_idx=bug_idx)
+        if bug_idx is not None:
+            return self._temporal_ctx.resolve_at(0.0, exclude_idx=bug_idx)
+        return self._temporal_ctx.resolve_at(float("inf"), exclude_idx=None)
+
     def _get_temporal_stats(
         self,
         dev: Developer,
         bug: Bug,
         bug_idx: int | None,
+        resolved_state: tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray] | None = None,
     ) -> tuple[np.ndarray, float, float, float, bool]:
         """
-        Compute zero-leakage developer stats strictly from bugs prior to `bug`.
+        Compute strict completion-time developer stats exclusively from bugs
+        resolved and unambiguously assigned to `dev` strictly before `bug.created_at`.
         Returns (valid_indices_arr, experience, fix_time, domain_skill, comp_match).
         """
+        if self._temporal_ctx is not None and self._has_timestamps:
+            state = resolved_state if resolved_state is not None else self._resolve_temporal_state(bug, bug_idx)
+            obs_dev_ids, _eff_elig, ft_valid, ft_hours = state
+            query_ts = float(getattr(bug, "created_at", 0.0))
+            if query_ts <= 0.0 and bug_idx is None:
+                query_ts = float("inf")
+            valid_indices, exp, ft, ds, comp_match, _, _, _, _, _ = self._temporal_ctx.get_dev_stats(
+                dev.id,
+                bug.module,
+                getattr(bug, "product", ""),
+                query_ts,
+                obs_dev_ids,
+                ft_valid,
+                ft_hours,
+            )
+            return valid_indices, exp, ft, ds, comp_match
+
+        # Untimestamped synthetic smoke-test fallback
         idx_arr = self._dev_idx_arr.get(dev.id)
         if idx_arr is None or len(idx_arr) == 0:
-            if not self._has_timestamps:
-                return np.empty(0, dtype=np.int32), float(dev.experience), float(dev.fix_time), float(dev.domain_skill), False
-            return np.empty(0, dtype=np.int32), 0.0, self._default_fix_time, 50.0, False
-
-        if not self._has_timestamps:
-            if bug_idx is not None:
-                cut = int(np.searchsorted(idx_arr, bug_idx, side="left"))
-                valid_indices = idx_arr[:cut]
-            else:
-                valid_indices = idx_arr
-            comp_match = bug.module in self._dev_components.get(dev.id, set())
-            return valid_indices, float(dev.experience), float(dev.fix_time), float(dev.domain_skill), comp_match
-
-        query_ts = float(getattr(bug, "created_at", 0.0))
-        use_strict_ts = query_ts > 0.0
-        if use_strict_ts:
-            cut = int(np.searchsorted(self._dev_created_arr[dev.id], query_ts, side="left"))
-        elif bug_idx is not None:
+            return np.empty(0, dtype=np.int32), float(dev.experience), float(dev.fix_time), float(dev.domain_skill), False
+        if bug_idx is not None:
             cut = int(np.searchsorted(idx_arr, bug_idx, side="left"))
-            query_ts = 0.0
+            valid_indices = idx_arr[:cut]
         else:
-            cut = len(idx_arr)
-            query_ts = float("inf")
-
-        valid_indices = idx_arr[:cut]
-        exp = float(cut)
-
-        closed_ts = self._dev_closed_ts_sorted[dev.id]
-        c_closed = int(np.searchsorted(closed_ts, query_ts, side="left"))
-        if c_closed > 0:
-            ft = float(self._dev_closed_ft_cumsum[dev.id][c_closed] / c_closed)
-        else:
-            ft = self._default_fix_time
-
-        if use_strict_ts:
-            first_comp_ts_sorted = self._dev_first_comp_ts_sorted[dev.id]
-            n_comps = int(np.searchsorted(first_comp_ts_sorted, query_ts, side="left"))
-            comp_match = self._dev_comp_first_ts[dev.id].get(bug.module, float("inf")) < query_ts
-        else:
-            cutoff_pos = bug_idx if bug_idx is not None else len(self._historical_bugs)
-            first_comp_sorted = self._dev_first_comp_idx_sorted[dev.id]
-            n_comps = int(np.searchsorted(first_comp_sorted, cutoff_pos, side="left"))
-            comp_match = self._dev_comp_first_idx[dev.id].get(bug.module, 10**9) < cutoff_pos
-
-        ds = min(100.0, 50.0 + n_comps * 10.0)
-        return valid_indices, exp, ft, ds, comp_match
+            valid_indices = idx_arr
+        comp_match = bool(bug.module) and (bug.module in self._dev_components.get(dev.id, set()))
+        return valid_indices, float(dev.experience), float(dev.fix_time), float(dev.domain_skill), comp_match
 
     def _get_recency_features(
         self,
         dev_id: int,
         bug: Bug,
         bug_idx: int | None,
+        resolved_state: tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray] | None = None,
     ) -> tuple[float, float, float]:
         """
-        Compute strictly-prior (t(h) < t(B_new)) developer recency and
-        recent-window activity features matching AlkhaziLTRBaseline:
+        Compute strict completion-time developer recency and recent-window activity
+        features matching AlkhaziLTRBaseline:
         (recent_activity_30d, recent_activity_90d, recency_days).
         """
+        if self._temporal_ctx is not None and self._has_timestamps:
+            state = resolved_state if resolved_state is not None else self._resolve_temporal_state(bug, bug_idx)
+            obs_dev_ids, _eff_elig, ft_valid, ft_hours = state
+            query_ts = float(getattr(bug, "created_at", 0.0))
+            if query_ts <= 0.0 and bug_idx is None:
+                query_ts = float("inf")
+            _, _, _, _, _, _, _, c30, c90, recency_days = self._temporal_ctx.get_dev_stats(
+                dev_id,
+                bug.module,
+                getattr(bug, "product", ""),
+                query_ts,
+                obs_dev_ids,
+                ft_valid,
+                ft_hours,
+            )
+            return float(c30), float(c90), float(recency_days)
+
         idx_arr = self._dev_idx_arr.get(dev_id)
         if idx_arr is None or len(idx_arr) == 0:
             return 0.0, 0.0, 3650.0
-
-        query_ts = float(getattr(bug, "created_at", 0.0))
-        if self._has_timestamps and query_ts > 0.0:
-            cut = int(np.searchsorted(self._dev_created_arr[dev_id], query_ts, side="left"))
-        elif bug_idx is not None:
-            cut = int(np.searchsorted(idx_arr, bug_idx, side="left"))
-            if query_ts <= 0.0:
-                query_ts = float("inf")
-        else:
-            cut = len(idx_arr)
-            query_ts = float("inf")
-
+        cut = int(np.searchsorted(idx_arr, bug_idx, side="left")) if bug_idx is not None else len(idx_arr)
         if cut <= 0:
             return 0.0, 0.0, 3650.0
-
-        created_valid = self._dev_created_arr[dev_id][:cut]
-        if query_ts < float("inf"):
-            c30 = cut - int(np.searchsorted(created_valid, query_ts - 30.0 * 86400.0, side="left"))
-            c90 = cut - int(np.searchsorted(created_valid, query_ts - 90.0 * 86400.0, side="left"))
-            recency_days = max(0.0, (query_ts - float(created_valid[-1])) / 86400.0)
-            return float(c30), float(c90), float(recency_days)
         return float(cut), float(cut), 0.0
 
     def _build_candidate_features_from_retrieval(
@@ -542,14 +532,19 @@ class BugAssigner:
         similarities: np.ndarray,
         available: list[Developer],
         include_recency: bool = False,
+        resolved_state: tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray] | None = None,
     ) -> tuple[list[tuple[Developer, list[float]]], np.ndarray]:
         """Build 19-dim (or 22-dim with recency) LTR feature vectors from precomputed retrieval state."""
         raw_sims = cosine_similarity(new_dense, self._prototype_vectors)[0]
         prototype_scores = list((raw_sims + 1.0) / 2.0)
 
+        state = resolved_state if resolved_state is not None else self._resolve_temporal_state(bug, bug_idx)
+
         result = []
         for dev in available:
-            valid_indices, exp, ft, ds, comp_match = self._get_temporal_stats(dev, bug, bug_idx)
+            valid_indices, exp, ft, ds, comp_match = self._get_temporal_stats(
+                dev, bug, bug_idx, resolved_state=state
+            )
             if len(valid_indices) > 0:
                 sims_dev = similarities[valid_indices]
                 knn_aff = float(sims_dev.mean())
@@ -582,7 +577,7 @@ class BugAssigner:
                 *prototype_scores,
             ]
             if include_recency:
-                features.extend(self._get_recency_features(dev.id, bug, bug_idx))
+                features.extend(self._get_recency_features(dev.id, bug, bug_idx, resolved_state=state))
             result.append((dev, features))
 
         return result, raw_sims
@@ -612,14 +607,19 @@ class BugAssigner:
         sim_sparse = cosine_similarity(new_sparse, self._historical_sparse)[0]
         similarities = (sim_dense * w_dense) + (sim_sparse * w_sparse)
 
-        if self._has_timestamps and getattr(bug, "created_at", 0.0) > 0.0:
+        resolved_state = self._resolve_temporal_state(bug, bug_idx)
+        if resolved_state is not None:
+            obs_dev_ids, eff_elig, _, _ = resolved_state
             similarities = similarities.copy()
-            similarities[self._hist_created_arr >= bug.created_at] = -1.0
+            similarities[~eff_elig] = -1.0
             if bug_idx is not None:
                 similarities[bug_idx] = -1.0
         elif bug_idx is not None:
+            obs_dev_ids = None
             similarities = similarities.copy()
             similarities[bug_idx:] = -1.0  # Fallback when timestamps are unavailable
+        else:
+            obs_dev_ids = None
 
         top_k_indices = similarities.argsort()[-k:][::-1]
 
@@ -627,16 +627,21 @@ class BugAssigner:
         for idx in top_k_indices:
             if similarities[idx] < 0:
                 continue
-            b = self._historical_bugs[idx]
-            if b.id in self._resolutions:
-                candidate_ids.add(self._resolutions[b.id])
+            if obs_dev_ids is not None:
+                did = int(obs_dev_ids[idx])
+                if did > 0:
+                    candidate_ids.add(did)
+            else:
+                b = self._historical_bugs[idx]
+                if b.id in self._resolutions:
+                    candidate_ids.add(self._resolutions[b.id])
 
         available = [d for d in self._active_developers if d.id in candidate_ids]
         if not available:
             return None, new_dense
 
         result, _ = self._build_candidate_features_from_retrieval(
-            bug, bug_idx, new_dense, similarities, available
+            bug, bug_idx, new_dense, similarities, available, resolved_state=resolved_state
         )
         return result, new_dense
 
@@ -653,10 +658,10 @@ class BugAssigner:
         result, _ = self._get_candidate_features_with_embedding(bug, k=k, alpha=alpha)
         return result
         
-    def _assign_ltr(self, bug, bug_idx, new_dense, available, similarities):
+    def _assign_ltr(self, bug, bug_idx, new_dense, available, similarities, resolved_state=None):
         """Score candidates using the trained LTR model without redundant encoding."""
         candidate_data, raw_sims = self._build_candidate_features_from_retrieval(
-            bug, bug_idx, new_dense, similarities, available
+            bug, bug_idx, new_dense, similarities, available, resolved_state=resolved_state
         )
         if not candidate_data:
             return None, [], None, {}
@@ -777,30 +782,40 @@ class BugAssigner:
             new_dense = self._dense_model.encode([new_bug.description], show_progress_bar=False)
             new_sparse = self._sparse_model.transform([new_bug.description])
 
-        # Step 2 — Hybrid Similarity Search
+        # Step 2 — Hybrid Similarity Search (strict C-1 completion-time isolation)
         sim_dense = cosine_similarity(new_dense, self._historical_dense)[0]
         sim_sparse = cosine_similarity(new_sparse, self._historical_sparse)[0]
         similarities = (sim_dense * w_dense) + (sim_sparse * w_sparse)
 
-        if self._has_timestamps and getattr(new_bug, "created_at", 0.0) > 0.0:
+        resolved_state = self._resolve_temporal_state(new_bug, bug_idx)
+        if resolved_state is not None:
+            obs_dev_ids, eff_elig, _, _ = resolved_state
             similarities = similarities.copy()
-            similarities[self._hist_created_arr >= new_bug.created_at] = -1.0
+            similarities[~eff_elig] = -1.0
             if bug_idx is not None:
                 similarities[bug_idx] = -1.0
         elif bug_idx is not None:
+            obs_dev_ids = None
             similarities = similarities.copy()
             similarities[bug_idx:] = -1.0  # Fallback when timestamps are unavailable
+        else:
+            obs_dev_ids = None
 
         top_k_indices = similarities.argsort()[-k:][::-1]
 
-        # Step 3 — Candidate Extraction from the top-K similar bugs
+        # Step 3 — Candidate Extraction from the top-K strictly eligible similar bugs
         candidate_ids: set[int] = set()
         for idx in top_k_indices:
             if similarities[idx] < 0:
                 continue
-            bug = self._historical_bugs[idx]
-            if bug.id in self._resolutions:
-                candidate_ids.add(self._resolutions[bug.id])
+            if obs_dev_ids is not None:
+                did = int(obs_dev_ids[idx])
+                if did > 0:
+                    candidate_ids.add(did)
+            else:
+                bug = self._historical_bugs[idx]
+                if bug.id in self._resolutions:
+                    candidate_ids.add(self._resolutions[bug.id])
 
         available = [d for d in self._active_developers if d.id in candidate_ids]
         if not available:
@@ -810,13 +825,17 @@ class BugAssigner:
             return None, [], None, {}
 
         if use_ltr and self._ltr_model is not None:
-            return self._assign_ltr(new_bug, bug_idx, new_dense, available, similarities)
+            return self._assign_ltr(
+                new_bug, bug_idx, new_dense, available, similarities, resolved_state=resolved_state
+            )
 
-        # ---- WSM PATH (zero-leakage temporal stats) ----
+        # ---- WSM PATH (strict C-1 temporal stats) ----
         rows = []
         comp_matches = []
         for d in available:
-            valid_indices, exp, ft, ds, comp_match = self._get_temporal_stats(d, new_bug, bug_idx)
+            valid_indices, exp, ft, ds, comp_match = self._get_temporal_stats(
+                d, new_bug, bug_idx, resolved_state=resolved_state
+            )
             aff = float(similarities[valid_indices].mean()) if len(valid_indices) > 0 else 0.0
             rows.append([exp, ft, d.success_rate, d.workload, ds, aff])
             comp_matches.append(comp_match)

@@ -13,29 +13,49 @@ import numpy as np
 
 from src.loaders.csv_loader import load as csv_load
 from src.loaders.base import build_developers, build_developers_for_subset
+from src.evaluation.temporal_eligibility import (
+    TRACK_CONSERVATIVE_CSV_PROXY,
+    TRACK_STRICT_EVENT_HISTORY,
+    TemporalEligibilityContext,
+    load_temporal_sidecar,
+)
+
+REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 
 DATASETS = {
     "eclipse": {
         "name": "Eclipse IDE",
         "csv": "data/eclipse/final dataset for work ecllipse.csv",
+        "temporal_sidecar": None,
+        "track": TRACK_CONSERVATIVE_CSV_PROXY,
+        "opening_time_fields_reconstructed": False,
         "test_size": 200,
         "val_size": 200,
     },
     "firefox": {
         "name": "Mozilla Firefox",
         "csv": "data/mozilla_firefox/mozilla_firefox.csv",
+        "temporal_sidecar": "data/mozilla_firefox/temporal_events.json.gz",
+        "track": TRACK_STRICT_EVENT_HISTORY,
+        "opening_time_fields_reconstructed": True,
         "test_size": 200,
         "val_size": 200,
     },
     "core": {
         "name": "Mozilla Core",
         "csv": "data/mozilla_core/mozilla_core.csv",
+        "temporal_sidecar": "data/mozilla_core/temporal_events.json.gz",
+        "track": TRACK_STRICT_EVENT_HISTORY,
+        "opening_time_fields_reconstructed": True,
         "test_size": 200,
         "val_size": 200,
     },
     "thunderbird": {
         "name": "Thunderbird",
         "csv": "data/thunderbird/thunderbird.csv",
+        "temporal_sidecar": "data/thunderbird/temporal_events.json.gz",
+        "track": TRACK_STRICT_EVENT_HISTORY,
+        "opening_time_fields_reconstructed": True,
         "test_size": 200,
         "val_size": 200,
     },
@@ -47,20 +67,41 @@ def _hash_bug_ids(bugs: list) -> str:
     return h.hexdigest()[:12]
 
 
+def _hash_split_content(bugs: list, resolutions: dict, track: str) -> str:
+    """
+    Content-and-policy hash over (bug_id, description, module, severity, product,
+    created_at, label, track) so C-1/C-2 changes automatically invalidate any stale
+    pre-correction checkpoints.
+    """
+    h = hashlib.sha256()
+    h.update(f"c1_c2_v1|{track}|{len(bugs)}\n".encode("utf-8"))
+    for b in bugs:
+        lbl = resolutions.get(b.id, "")
+        line = f"{b.id}\t{b.description}\t{b.module}\t{b.severity}\t{getattr(b, 'product', '')}\t{int(round(b.created_at))}\t{lbl}\n"
+        h.update(line.encode("utf-8"))
+    return h.hexdigest()[:12]
+
+
 def load_canonical_split(
     key: str,
     test_size: int | None = None,
     val_size: int | None = None,
 ) -> dict:
     """
-    Load a cleaned repository dataset and return strictly chronological splits
-    with zero-leakage developer pools.
+    Load a cleaned repository dataset and return strictly chronological splits,
+    zero-leakage developer pools, and centralized C-1 TemporalEligibilityContext
+    objects cleanly separated into Track 1 (Mozilla strict event-history) vs.
+    Track 2 (Eclipse conservative CSV Changed proxy-only).
     """
     cfg = DATASETS[key]
     n_test = cfg["test_size"] if test_size is None else test_size
     n_val = cfg["val_size"] if val_size is None else val_size
+    track = cfg["track"]
 
-    bugs, dev_stats = csv_load(cfg["csv"])
+    csv_path = Path(cfg["csv"])
+    if not csv_path.exists():
+        csv_path = REPO_ROOT / cfg["csv"]
+    bugs, dev_stats = csv_load(csv_path)
     all_devs, resolutions = build_developers(dev_stats)
     id_to_name = {d.id: d.name for d in all_devs}
 
@@ -78,10 +119,33 @@ def load_canonical_split(
     train_devs = build_developers_for_subset(train_bugs, resolutions, id_to_name)
     train_sub_devs = build_developers_for_subset(train_sub_bugs, resolutions, id_to_name)
 
+    sidecar_meta: dict = {}
+    if track == TRACK_STRICT_EVENT_HISTORY:
+        sc_rel = cfg["temporal_sidecar"]
+        sc_path = Path(sc_rel)
+        if not sc_path.exists():
+            sc_path = REPO_ROOT / sc_rel
+        records, sidecar_meta = load_temporal_sidecar(sc_path)
+        tctx_all = TemporalEligibilityContext.from_records(
+            key, resolvable, resolutions, id_to_name, records
+        )
+        tctx_train = tctx_all.slice_for_bugs(train_bugs, resolutions, id_to_name)
+        tctx_train_sub = tctx_all.slice_for_bugs(train_sub_bugs, resolutions, id_to_name)
+    else:
+        tctx_all = TemporalEligibilityContext.from_conservative_closure_proxy(
+            key, resolvable, resolutions, id_to_name
+        )
+        tctx_train = tctx_all.slice_for_bugs(train_bugs, resolutions, id_to_name)
+        tctx_train_sub = tctx_all.slice_for_bugs(train_sub_bugs, resolutions, id_to_name)
+
     return {
         "key": key,
         "name": cfg["name"],
         "csv": cfg["csv"],
+        "track": track,
+        "opening_time_fields_reconstructed": bool(cfg["opening_time_fields_reconstructed"]),
+        "temporal_sidecar": cfg["temporal_sidecar"],
+        "temporal_sidecar_meta": sidecar_meta,
         "all_bugs": resolvable,
         "train_bugs": train_bugs,
         "test_bugs": test_bugs,
@@ -92,8 +156,12 @@ def load_canonical_split(
         "train_devs": train_devs,
         "train_sub_devs": train_sub_devs,
         "all_devs": all_devs,
-        "data_hash": _hash_bug_ids(train_bugs),
-        "val_data_hash": _hash_bug_ids(train_sub_bugs),
+        "temporal_context_all": tctx_all,
+        "temporal_context_train": tctx_train,
+        "temporal_context_train_sub": tctx_train_sub,
+        "data_hash": _hash_split_content(train_bugs, resolutions, track),
+        "val_data_hash": _hash_split_content(train_sub_bugs, resolutions, track),
+        "train_bug_ids_hash": _hash_bug_ids(train_bugs),
     }
 
 

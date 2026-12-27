@@ -69,7 +69,7 @@ def load(filepath: str | Path = DEFAULT_CSV_PATH) -> tuple[list[Bug], dict]:
                 continue
 
             severity  = map_severity(row.get("Severity", "normal"))
-            component = (row.get("Component") or "general").strip()
+            component = (row.get("Component") or "").strip()
             product   = (row.get("Product") or "").strip()
             created_ts, closed_ts, fix_time_hours = _parse_timestamps(
                 row.get("Opened", ""), row.get("Changed", "")
@@ -120,11 +120,11 @@ def _parse_timestamps(
     changed: str,
     fallback_hours: float = 24.0,
 ) -> tuple[float, float, float]:
-    """Return (created_timestamp, closed_timestamp, fix_time_hours)."""
+    """Return UTC (created_timestamp, closed_timestamp, fix_time_hours)."""
     fmt = "%Y-%m-%d %H:%M:%S"
     try:
-        t0 = datetime.datetime.strptime(opened.strip(), fmt)
-        t1 = datetime.datetime.strptime(changed.strip(), fmt)
+        t0 = datetime.datetime.strptime(opened.strip(), fmt).replace(tzinfo=datetime.timezone.utc)
+        t1 = datetime.datetime.strptime(changed.strip(), fmt).replace(tzinfo=datetime.timezone.utc)
         fix_time = max(0.1, (t1 - t0).total_seconds() / 3600.0)
         return (t0.timestamp(), t1.timestamp(), fix_time)
     except (ValueError, AttributeError):

@@ -1,8 +1,8 @@
 \begin{table*}[t]
 \centering
-\caption{Main performance comparison of WSM-Uniform, WSM-SPW, and Hybrid SPW + LTR across all four cleaned repositories (200-bug chronological test split, plus adjacent 200-bug validation split Top-1 / MRR).}
+\caption{Main single-split performance comparison of WSM-Uniform, WSM-SPW, Hybrid SPW + LTR, and Hybrid SPW + LTR + Recency on the 200-bug chronological test split and immediately preceding 200-bug validation split under strict C-1/C-2 isolation. Track~1 (Mozilla) enforces opening-time fields, opening-\texttt{Product} cohorts, and joint completion-time + assignment-history isolation; Track~2 (Eclipse IDE$^{\ddagger}$) enforces only the conservative CSV-\texttt{Changed} proxy.}
 \label{tab:multi_project_results}
-\renewcommand{\arraystretch}{1.15}
+\renewcommand{\arraystretch}{1.14}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}ll cccc cc@{}}
 \toprule
@@ -10,21 +10,29 @@
 \cmidrule(lr){3-6} \cmidrule(lr){7-8}
 \textbf{Repository} & \textbf{Model} & \textbf{Top-1 (\%)} & \textbf{Top-3 (\%)} & \textbf{Top-5 (\%)} & \textbf{MRR} & \textbf{Top-1 (\%)} & \textbf{MRR} \\
 \midrule
-\multirow{3}{*}{Eclipse IDE} & WSM-Uniform ($W_j=1/6$) & 4.00 & 28.50 & 40.00 & 0.1815 & 9.50 & 0.2160 \\
- & WSM-SPW (Dynamic Weights) & 5.00 & 26.50 & 40.00 & 0.1846 & 8.00 & 0.2053 \\
- & \textbf{Hybrid SPW + LTR (Proposed)} & \textbf{23.50} & \textbf{42.50} & \textbf{46.50} & \textbf{0.3339} & \textbf{22.00} & \textbf{0.3617} \\
+\multicolumn{8}{@{}l}{{\bfseries\itshape Track 1: Strictly Reconstructed Event-History Benchmarks (Opening-Time Fields + Completion-Time \& Assignment Isolation)}} \\
 \midrule
-\multirow{3}{*}{Mozilla Firefox} & WSM-Uniform ($W_j=1/6$) & 18.00 & 33.00 & 44.00 & 0.2933 & 18.00 & 0.2857 \\
- & WSM-SPW (Dynamic Weights) & 18.00 & 34.00 & 45.00 & 0.2971 & 19.00 & 0.2910 \\
- & \textbf{Hybrid SPW + LTR (Proposed)} & \textbf{31.50} & \textbf{51.50} & \textbf{58.00} & \textbf{0.4261} & \textbf{28.50} & \textbf{0.3767} \\
+\multirow{4}{*}{Mozilla Firefox} & WSM-Uniform ($W_j=1/6$) & 12.50 & 29.50 & 43.50 & 0.2438 & 11.00 & 0.1832 \\
+ & WSM-SPW (Dynamic Weights) & 13.00 & 30.00 & 44.50 & 0.2506 & 11.00 & 0.1837 \\
+ & \textbf{Hybrid SPW + LTR (Proposed)} & \textbf{24.50} & \textbf{50.00} & \textbf{56.50} & \textbf{0.3795} & \textbf{13.00} & \textbf{0.2328} \\
+ & Hybrid SPW + LTR + Recency (22-dim) & 35.00 & 54.00 & 58.00 & 0.4455 & 21.00 & 0.2850 \\
 \midrule
-\multirow{3}{*}{Mozilla Core} & WSM-Uniform ($W_j=1/6$) & 16.00 & 34.50 & 44.50 & 0.2754 & 13.00 & 0.2372 \\
- & WSM-SPW (Dynamic Weights) & 16.00 & 37.50 & 45.00 & 0.2831 & 13.50 & 0.2423 \\
- & \textbf{Hybrid SPW + LTR (Proposed)} & \textbf{27.50} & \textbf{43.00} & \textbf{48.50} & \textbf{0.3606} & \textbf{29.00} & \textbf{0.3603} \\
+\multirow{4}{*}{Mozilla Core} & WSM-Uniform ($W_j=1/6$) & 15.00 & 29.50 & 40.00 & 0.2500 & 12.50 & 0.2278 \\
+ & WSM-SPW (Dynamic Weights) & 16.50 & 30.00 & 40.50 & 0.2592 & 13.50 & 0.2363 \\
+ & \textbf{Hybrid SPW + LTR (Proposed)} & \textbf{22.00} & \textbf{38.50} & \textbf{44.00} & \textbf{0.3139} & \textbf{28.50} & \textbf{0.3405} \\
+ & Hybrid SPW + LTR + Recency (22-dim) & 30.50 & 44.00 & 47.50 & 0.3778 & 31.00 & 0.3718 \\
 \midrule
-\multirow{3}{*}{Thunderbird} & WSM-Uniform ($W_j=1/6$) & 22.00 & 48.50 & 55.50 & 0.3636 & 14.00 & 0.2637 \\
- & WSM-SPW (Dynamic Weights) & 24.50 & 49.00 & 55.50 & 0.3788 & 14.50 & 0.2686 \\
- & \textbf{Hybrid SPW + LTR (Proposed)} & \textbf{37.00} & \textbf{51.00} & \textbf{57.50} & \textbf{0.4607} & \textbf{28.50} & \textbf{0.3615} \\
+\multirow{4}{*}{Thunderbird} & WSM-Uniform ($W_j=1/6$) & 22.00 & 49.00 & 52.50 & 0.3584 & 12.00 & 0.2239 \\
+ & WSM-SPW (Dynamic Weights) & 24.00 & 49.50 & 52.00 & 0.3712 & 13.50 & 0.2348 \\
+ & \textbf{Hybrid SPW + LTR (Proposed)} & \textbf{35.50} & \textbf{51.50} & \textbf{55.50} & \textbf{0.4465} & \textbf{19.00} & \textbf{0.2795} \\
+ & Hybrid SPW + LTR + Recency (22-dim) & 34.00 & 55.50 & 58.50 & 0.4422 & 30.00 & 0.3600 \\
+\midrule
+\multicolumn{8}{@{}l}{{\bfseries\itshape Track 2: Conservative CSV-Changed Proxy-Only Benchmark (Static CSV; No Opening-Time Field History)}} \\
+\midrule
+\multirow{4}{*}{Eclipse IDE$^{\ddagger}$} & WSM-Uniform ($W_j=1/6$) & 4.00 & 27.50 & 35.50 & 0.1714 & 8.50 & 0.1876 \\
+ & WSM-SPW (Dynamic Weights) & 4.50 & 25.00 & 35.00 & 0.1703 & 6.50 & 0.1741 \\
+ & \textbf{Hybrid SPW + LTR (Proposed)} & \textbf{22.00} & \textbf{39.00} & \textbf{42.00} & \textbf{0.3119} & \textbf{15.00} & \textbf{0.2721} \\
+ & Hybrid SPW + LTR + Recency (22-dim) & 26.50 & 42.00 & 44.00 & 0.3435 & 20.00 & 0.3135 \\
 \bottomrule
 \end{tabular}%
 }

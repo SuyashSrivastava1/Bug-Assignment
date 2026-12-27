@@ -122,6 +122,13 @@ def benchmark_ltr_across_k(
         t_dense = time.perf_counter()
         sim_sparse = cosine_similarity(new_sparse, assigner._historical_sparse)[0]
         similarities = (sim_dense * assigner.alpha) + (sim_sparse * (1.0 - assigner.alpha))
+        resolved_state = assigner._resolve_temporal_state(bug, None)
+        if resolved_state is not None:
+            obs_dev_ids, eff_elig, _, _ = resolved_state
+            similarities = similarities.copy()
+            similarities[~eff_elig] = -1.0
+        else:
+            obs_dev_ids = None
         top_k_indices = similarities.argsort()[-k:][::-1]
         t2 = time.perf_counter()
 
@@ -129,9 +136,14 @@ def benchmark_ltr_across_k(
         for idx in top_k_indices:
             if similarities[idx] < 0:
                 continue
-            hb = assigner._historical_bugs[idx]
-            if hb.id in assigner._resolutions:
-                candidate_ids.add(assigner._resolutions[hb.id])
+            if obs_dev_ids is not None:
+                did = int(obs_dev_ids[idx])
+                if did > 0:
+                    candidate_ids.add(did)
+            else:
+                hb = assigner._historical_bugs[idx]
+                if hb.id in assigner._resolutions:
+                    candidate_ids.add(assigner._resolutions[hb.id])
 
         available = [d for d in assigner._active_developers if d.id in candidate_ids]
         if not available:
@@ -144,7 +156,9 @@ def benchmark_ltr_across_k(
 
         rows = []
         for dev in available:
-            valid_indices, exp, ft, ds, comp_match = assigner._get_temporal_stats(dev, bug, None)
+            valid_indices, exp, ft, ds, comp_match = assigner._get_temporal_stats(
+                dev, bug, None, resolved_state=resolved_state
+            )
             if len(valid_indices) > 0:
                 sims_dev = similarities[valid_indices]
                 knn_aff = float(sims_dev.mean())
@@ -228,15 +242,27 @@ def benchmark_ltr_recency_k20(
         sim_dense = cosine_similarity(new_dense, assigner._historical_dense)[0]
         sim_sparse = cosine_similarity(new_sparse, assigner._historical_sparse)[0]
         similarities = (sim_dense * assigner.alpha) + (sim_sparse * (1.0 - assigner.alpha))
-        top_k_indices = similarities.argsort()[-20:][::-1]
-        candidate_ids = {
-            assigner._resolutions[assigner._historical_bugs[idx].id]
-            for idx in top_k_indices
-            if similarities[idx] >= 0 and assigner._historical_bugs[idx].id in assigner._resolutions
-        }
+        resolved_state = assigner._resolve_temporal_state(bug, None)
+        if resolved_state is not None:
+            obs_dev_ids, eff_elig, _, _ = resolved_state
+            similarities = similarities.copy()
+            similarities[~eff_elig] = -1.0
+            top_k_indices = similarities.argsort()[-20:][::-1]
+            candidate_ids = {
+                int(obs_dev_ids[idx])
+                for idx in top_k_indices
+                if similarities[idx] >= 0 and int(obs_dev_ids[idx]) > 0
+            }
+        else:
+            top_k_indices = similarities.argsort()[-20:][::-1]
+            candidate_ids = {
+                assigner._resolutions[assigner._historical_bugs[idx].id]
+                for idx in top_k_indices
+                if similarities[idx] >= 0 and assigner._historical_bugs[idx].id in assigner._resolutions
+            }
         available = [d for d in assigner._active_developers if d.id in candidate_ids] or list(assigner._active_developers)
         cand_data, _ = assigner._build_candidate_features_from_retrieval(
-            bug, None, new_dense, similarities, available, include_recency=True
+            bug, None, new_dense, similarities, available, include_recency=True, resolved_state=resolved_state
         )
         X = np.array([f for _, f in cand_data], dtype=float)
         scores = recency_model.predict(X)
@@ -528,10 +554,11 @@ def main():
         data_hash = split["data_hash"]
 
         print(f"\n{'='*74}\n  Latency Benchmark: {split['name']}\n{'='*74}")
+        tctx_tr = split["temporal_context_train"]
         assigner = BugAssigner()
-        assigner.fit(train_bugs, split["train_devs"], resolutions)
+        assigner.fit(train_bugs, split["train_devs"], resolutions, temporal_context=tctx_tr)
 
-        ltr_path = Path("models") / f"canonical_ltr_{key}_{data_hash}.json"
+        ltr_path = Path("models") / "c1_c2_corrected" / f"canonical_ltr_{key}_{data_hash}.json"
         if not ltr_path.exists():
             builder = LTRDataBuilder(assigner)
             X, y, groups, _ = builder.build_training_data(train_bugs, resolutions, k=20)
@@ -552,15 +579,17 @@ def main():
             )
 
         alkhazi = AlkhaziLTRBaseline(k=20)
-        alkhazi.fit(train_bugs, resolutions)
-        alkhazi.train(model_path=Path("models") / f"alkhazi_ltr_{key}_{data_hash}.json")
+        alkhazi.fit(train_bugs, resolutions, temporal_context=tctx_tr, id_to_name=split["id_to_name"])
+        alkhazi.train(model_path=Path("models") / "c1_c2_corrected" / f"alkhazi_ltr_{key}_{data_hash}.json")
         other_lat = benchmark_wsm_and_alkhazi(assigner, alkhazi, test_bugs)
 
+        t_split = float(min(b.created_at for b in test_bugs))
+        tr_batch_bugs, tr_batch_res, _ = tctx_tr.filter_batch_training_at(train_bugs, t_split)
         tr_lat = benchmark_transformer(
-            Path("models") / f"transformer_clf_{key}",
+            Path("models") / "c1_c2_corrected" / f"transformer_clf_{key}",
             test_bugs,
-            train_bugs=train_bugs,
-            resolutions=resolutions,
+            train_bugs=tr_batch_bugs,
+            resolutions=tr_batch_res,
             data_hash=data_hash,
             max_length=48,
         )

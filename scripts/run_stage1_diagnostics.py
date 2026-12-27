@@ -85,8 +85,16 @@ def compute_recall_at_k(
     sims = (sims_dense * alpha) + (sims_sparse * (1.0 - alpha))
 
     dev_set = {d.id for d in assigner._active_developers}
+    tctx = getattr(assigner, "_temporal_ctx", None)
+    has_ts = getattr(assigner, "_has_timestamps", False)
     in_train_hits = sum(1 for b in query_bugs if resolutions[b.id] in dev_set)
     in_train_pct = round(in_train_hits / len(query_bugs) * 100, 2) if query_bugs else 0.0
+
+    # Pre-resolve strict C-1 state once per query bug
+    resolved_per_bug = [
+        tctx.resolve_at(float(bug.created_at)) if (tctx is not None and has_ts and getattr(bug, "created_at", 0.0) > 0.0) else None
+        for bug in query_bugs
+    ]
 
     out = {"in_train_upper_bound_pct": in_train_pct, "by_k": {}}
     for k in k_values:
@@ -94,15 +102,26 @@ def compute_recall_at_k(
         pool_sizes = []
         for i, bug in enumerate(query_bugs):
             actual = resolutions[bug.id]
-            s = sims[i]
+            s = sims[i].copy()
+            rstate = resolved_per_bug[i]
+            if rstate is not None:
+                obs_dev_ids, eff_elig, _, _ = rstate
+                s[~eff_elig] = -1.0
+            else:
+                obs_dev_ids = None
             top_k = s.argsort()[-k:][::-1]
             cands = set()
             for idx in top_k:
                 if s[idx] < 0:
                     continue
-                did = resolutions.get(assigner._historical_bugs[idx].id)
-                if did is not None and did in dev_set:
-                    cands.add(did)
+                if obs_dev_ids is not None:
+                    did = int(obs_dev_ids[idx])
+                    if did > 0 and did in dev_set:
+                        cands.add(did)
+                else:
+                    did = resolutions.get(assigner._historical_bugs[idx].id)
+                    if did is not None and did in dev_set:
+                        cands.add(did)
             pool_sizes.append(len(cands) if cands else len(dev_set))
             if actual in cands:
                 hits += 1
@@ -155,7 +174,12 @@ def main():
 
         # 1. Test-split Recall@K comparison: Dense-only, Sparse-only, Hybrid (alpha=0.50)
         assigner_full = BugAssigner(alpha=0.5)
-        assigner_full.fit(train_bugs, split["train_devs"], resolutions)
+        assigner_full.fit(
+            train_bugs,
+            split["train_devs"],
+            resolutions,
+            temporal_context=split["temporal_context_train"],
+        )
 
         recall_k = {
             "Dense-only (alpha=1.0)": compute_recall_at_k(assigner_full, test_bugs, resolutions, k_values, alpha=1.0),
@@ -170,7 +194,12 @@ def main():
 
         # 2. Alpha sweep strictly on Temporal Validation Split (train_sub -> val_bugs)
         assigner_val = BugAssigner(alpha=0.5)
-        assigner_val.fit(train_sub_bugs, split["train_sub_devs"], resolutions)
+        assigner_val.fit(
+            train_sub_bugs,
+            split["train_sub_devs"],
+            resolutions,
+            temporal_context=split["temporal_context_train_sub"],
+        )
 
         alpha_sweep = {}
         print("\n  Validation-Split Alpha Sweep (never touches test_bugs):")

@@ -113,14 +113,16 @@ def build_developers(dev_stats: dict) -> tuple[list[Developer], dict]:
     resolutions: dict = {}
     dev_id = 1
 
-    for stats in dev_stats.values():
+    for key in sorted(dev_stats.keys()):
+        stats = dev_stats[key]
         n: int = stats["bugs_fixed"]
         if n == 0:
             continue
 
         avg_fix_time: float = stats["total_fix_time"] / n
-        # Domain skill: 50 base + 10 per unique component worked on, capped at 100
-        domain_skill: float = min(100.0, 50.0 + len(stats["components"]) * 10.0)
+        # Domain skill: 50 base + 10 per unique non-empty component worked on, capped at 100
+        non_empty_comps = {c for c in stats["components"] if c}
+        domain_skill: float = min(100.0, 50.0 + len(non_empty_comps) * 10.0)
 
         dev = Developer(
             id=dev_id,
@@ -165,7 +167,8 @@ def build_developers_for_subset(
             }
         agg[did]["bugs_fixed"] += 1
         agg[did]["total_fix_time"] += getattr(bug, "fix_time_hours", 24.0)
-        agg[did]["components"].add(bug.module)
+        if bug.module:
+            agg[did]["components"].add(bug.module)
 
     developers: list[Developer] = []
     for did in sorted(agg.keys()):

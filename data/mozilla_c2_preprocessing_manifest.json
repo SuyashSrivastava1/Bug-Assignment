@@ -1,0 +1,151 @@
+{
+  "schema": "mozilla_c2_opening_time_and_c1_strict_preprocessing_manifest_v1",
+  "generated_at_utc": "2026-12-26T18:12:05.241248+00:00",
+  "raw_msr_source": "external_local_msr2013_v02_mozilla (path redacted)",
+  "raw_msr_file_hashes": {
+    "reports.json": {
+      "size_bytes": 42232157,
+      "sha256": "4de16a5a73597307eaa45cae8807008848f9a98880b74e41aa0c9cdb6ef7b158"
+    },
+    "assigned_to.json": {
+      "size_bytes": 35294414,
+      "sha256": "9564fae898263704ee53973a6ff76a801afef224243ccc0a60f637ee92127ac2"
+    },
+    "component.json": {
+      "size_bytes": 31838403,
+      "sha256": "8e6a45cb0aaa9d0577b61a4748b1f2fac6041ebe15647c6cf79a6b51aabb8b83"
+    },
+    "product.json": {
+      "size_bytes": 25284751,
+      "sha256": "c5b02cf7f20f90c4d18eef081fa0d8ceb45ba70371b27c68db734e1a4bd106be"
+    },
+    "severity.json": {
+      "size_bytes": 25404352,
+      "sha256": "6a62b259ba0cd208f3fa303221da787693fc27b45d36479d4a85854eb636dd4e"
+    },
+    "short_desc.json": {
+      "size_bytes": 54747173,
+      "sha256": "f1ab3ce0339ea020b903308dfe5eda3a35f4adb61a6a5a8d97cd333a84d933d1"
+    },
+    "resolution.json": {
+      "size_bytes": 40768511,
+      "sha256": "70e6aa5678e0973ef65e71ffc4e27e077c1cb4c1d9050c151fbbe236027b6ca0"
+    },
+    "bug_status.json": {
+      "size_bytes": 54999263,
+      "sha256": "0cd856ac8657399613479c62239d1815a8edefcd78ef0f6db9d0a62d5657f0c6"
+    }
+  },
+  "ambiguous_opening_product_bugs_excluded": 0,
+  "missing_opening_timestamp_bugs_excluded": 0,
+  "datasets": {
+    "Mozilla Firefox": {
+      "dataset_key": "firefox",
+      "opening_product": "Firefox",
+      "n_bugs": 12273,
+      "n_unique_devs": 1047,
+      "n_unique_opening_components": 64,
+      "opening_utc_range": [
+        "2002-08-08 09:29:02",
+        "2012-12-29 11:46:08"
+      ],
+      "selection_funnel": {
+        "01_all_opened_in_product": 138416,
+        "02_joint_finally_fixed_and_closed": 19277,
+        "03_final_human_assignee": 12653,
+        "04_valid_nonempty_opening_summary": 12653,
+        "05_strict_pre_fixed_valid_cohort": 12273,
+        "asgn_cat__1_strict_unambiguous_pre_fixed": 12257,
+        "asgn_cat__2_strict_pre_fixed_reverted_same_human": 16,
+        "asgn_cat__3_post_fixed_placeholder_to_human": 109,
+        "asgn_cat__4_post_fixed_human_to_other_human": 23,
+        "asgn_cat__4b_same_timestamp_assignment_fixed_ambiguous": 248,
+        "excl_final_assignee_placeholder": 6624,
+        "excl_not_finally_fixed": 119139
+      },
+      "post_opening_mutations_eliminated_in_retained_cohort": {
+        "component": 5371,
+        "product": 3359,
+        "severity": 1332,
+        "summary": 4258
+      },
+      "csv_path": "data/mozilla_firefox/mozilla_firefox.csv",
+      "csv_sha256": "ffbd6f519dd04f3ebcb8af4bdc05831675397b01143b28bda9bfc85bd528db3b",
+      "temporal_sidecar_path": "data/mozilla_firefox/temporal_events.json.gz",
+      "temporal_sidecar_sha256": "228cd6cfc40558d08ae96ea4e13bef629290537d09dd5a24409d4f43f2c1b09e"
+    },
+    "Mozilla Core": {
+      "dataset_key": "core",
+      "opening_product": "Core",
+      "n_bugs": 44046,
+      "n_unique_devs": 1808,
+      "n_unique_opening_components": 295,
+      "opening_utc_range": [
+        "1997-03-28 07:00:00",
+        "2012-12-30 10:45:52"
+      ],
+      "selection_funnel": {
+        "01_all_opened_in_product": 190611,
+        "02_joint_finally_fixed_and_closed": 79989,
+        "03_final_human_assignee": 45972,
+        "04_valid_nonempty_opening_summary": 45924,
+        "05_strict_pre_fixed_valid_cohort": 44046,
+        "asgn_cat__1_strict_unambiguous_pre_fixed": 44029,
+        "asgn_cat__2_strict_pre_fixed_reverted_same_human": 17,
+        "asgn_cat__3_post_fixed_placeholder_to_human": 834,
+        "asgn_cat__4_post_fixed_human_to_other_human": 142,
+        "asgn_cat__4b_same_timestamp_assignment_fixed_ambiguous": 902,
+        "excl_conflicting_res_status_tie": 1,
+        "excl_empty_opening_summary": 48,
+        "excl_final_assignee_placeholder": 34017,
+        "excl_final_fixed_but_unclosed_status": 2,
+        "excl_not_finally_fixed": 110619
+      },
+      "post_opening_mutations_eliminated_in_retained_cohort": {
+        "component": 9130,
+        "product": 152,
+        "severity": 4205,
+        "summary": 12205
+      },
+      "csv_path": "data/mozilla_core/mozilla_core.csv",
+      "csv_sha256": "31d3c300536f5965705ed0547c196b0c9338c6c5710b988435dcaad300792d6d",
+      "temporal_sidecar_path": "data/mozilla_core/temporal_events.json.gz",
+      "temporal_sidecar_sha256": "c62cac3ea9779687f85859969dbdb8cb93937aece3dd25556dcbb1fa6196d313"
+    },
+    "Thunderbird": {
+      "dataset_key": "thunderbird",
+      "opening_product": "Thunderbird",
+      "n_bugs": 2773,
+      "n_unique_devs": 346,
+      "n_unique_opening_components": 23,
+      "opening_utc_range": [
+        "2003-07-27 15:01:09",
+        "2012-12-19 01:53:43"
+      ],
+      "selection_funnel": {
+        "01_all_opened_in_product": 37614,
+        "02_joint_finally_fixed_and_closed": 5357,
+        "03_final_human_assignee": 2960,
+        "04_valid_nonempty_opening_summary": 2960,
+        "05_strict_pre_fixed_valid_cohort": 2773,
+        "asgn_cat__1_strict_unambiguous_pre_fixed": 2771,
+        "asgn_cat__2_strict_pre_fixed_reverted_same_human": 2,
+        "asgn_cat__3_post_fixed_placeholder_to_human": 42,
+        "asgn_cat__4_post_fixed_human_to_other_human": 3,
+        "asgn_cat__4b_same_timestamp_assignment_fixed_ambiguous": 142,
+        "excl_final_assignee_placeholder": 2397,
+        "excl_not_finally_fixed": 32257
+      },
+      "post_opening_mutations_eliminated_in_retained_cohort": {
+        "component": 429,
+        "product": 144,
+        "severity": 338,
+        "summary": 847
+      },
+      "csv_path": "data/thunderbird/thunderbird.csv",
+      "csv_sha256": "8963a8a46fb8f2bf6b00d5625548654094c8642d65e448c974673f40c7537d47",
+      "temporal_sidecar_path": "data/thunderbird/temporal_events.json.gz",
+      "temporal_sidecar_sha256": "79e424c8500a97c5c031f46acfcbc8f801113a464634d85ec46991ba39589575"
+    }
+  }
+}

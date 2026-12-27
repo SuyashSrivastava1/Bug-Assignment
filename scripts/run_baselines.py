@@ -63,7 +63,7 @@ def extract_candidates_and_recall(
     k: int = 20,
     alpha: float = 0.5,
 ):
-    """Extract Stage-1 top-K candidate pools and compute Candidate-Generation Recall@K."""
+    """Extract Stage-1 top-K candidate pools under strict C-1 temporal isolation."""
     test_texts = [b.description for b in test_bugs]
     test_dense = assigner._dense_model.encode(test_texts, show_progress_bar=False)
     test_sparse = assigner._sparse_model.transform(test_texts)
@@ -73,13 +73,20 @@ def extract_candidates_and_recall(
     hybrid_sims = (sims_dense * alpha) + (sims_sparse * (1.0 - alpha))
 
     dev_id_set = {d.id for d in devs}
+    tctx = getattr(assigner, "_temporal_ctx", None)
+    has_ts = getattr(assigner, "_has_timestamps", False)
     cand_pools = []
     retrieved_resolvers_list = []
     recall_hits = 0
 
     for i, bug in enumerate(test_bugs):
         actual = resolutions[bug.id]
-        s = hybrid_sims[i]
+        s = hybrid_sims[i].copy()
+        if tctx is not None and has_ts and getattr(bug, "created_at", 0.0) > 0.0:
+            obs_dev_ids, eff_elig, _, _ = tctx.resolve_at(float(bug.created_at))
+            s[~eff_elig] = -1.0
+        else:
+            obs_dev_ids = None
         top_k_idx = s.argsort()[-k:][::-1]
 
         resolvers_with_sim = []
@@ -87,18 +94,24 @@ def extract_candidates_and_recall(
         for idx in top_k_idx:
             if s[idx] < 0:
                 continue
-            hb = assigner._historical_bugs[idx]
-            if hb.id in resolutions:
-                did = resolutions[hb.id]
-                resolvers_with_sim.append((did, float(s[idx])))
-                if did in dev_id_set:
-                    cands_set.add(did)
+            if obs_dev_ids is not None:
+                did = int(obs_dev_ids[idx])
+                if did <= 0:
+                    continue
+            else:
+                hb = assigner._historical_bugs[idx]
+                did = resolutions.get(hb.id)
+                if did is None:
+                    continue
+            resolvers_with_sim.append((did, float(s[idx])))
+            if did in dev_id_set:
+                cands_set.add(did)
 
-        avail_ids = sorted(cands_set) if cands_set else [d.id for d in devs]
+        avail_ids = sorted(cands_set) if cands_set else sorted(d.id for d in devs)
         cand_pools.append(avail_ids)
         retrieved_resolvers_list.append(resolvers_with_sim)
 
-        if actual in avail_ids:
+        if actual in cands_set:
             recall_hits += 1
 
     recall_pct = round(recall_hits / len(test_bugs) * 100, 2) if test_bugs else 0.0
@@ -106,11 +119,43 @@ def extract_candidates_and_recall(
 
 
 # ---------------------------------------------------------------------------
-# Strong Retrieval Variants (TF-IDF, BM25, SBERT)
+# Strong Retrieval Variants (TF-IDF, BM25, SBERT) — Strict C-1 Isolated
 # ---------------------------------------------------------------------------
 
-def _score_bug_aggregation(sims_matrix: np.ndarray, dev_indices: dict[int, list[int]], mode: str) -> list[list[int]]:
-    """Aggregate per-bug similarity scores into developer rankings ('max' or 'top5_sum')."""
+def _score_bug_aggregation(
+    sims_matrix: np.ndarray,
+    dev_indices: dict[int, list[int]],
+    mode: str,
+    *,
+    eval_bugs: list | None = None,
+    temporal_context=None,
+) -> list[list[int]]:
+    """Aggregate per-bug similarity scores into developer rankings ('max' or 'top5_sum') under C-1."""
+    if temporal_context is not None and eval_bugs is not None:
+        all_dev_ids = sorted(temporal_context.dev_idx_arr.keys())
+        rankings = []
+        for i, tb in enumerate(eval_bugs):
+            qts = float(getattr(tb, "created_at", 0.0))
+            obs_dev_ids, eff_elig, _, _ = temporal_context.resolve_at(qts)
+            s = sims_matrix[i]
+            scored: list[tuple[float, int]] = []
+            for did in all_dev_ids:
+                idx_arr = temporal_context.dev_idx_arr[did]
+                v_idx = idx_arr[obs_dev_ids[idx_arr] == did]
+                if len(v_idx) == 0:
+                    continue
+                vals = s[v_idx]
+                if mode == "max":
+                    sc = float(vals.max())
+                elif mode == "top5_sum":
+                    sc = float(vals.sum()) if len(vals) <= 5 else float(np.partition(vals, -5)[-5:].sum())
+                else:
+                    raise ValueError(f"Unknown mode: {mode}")
+                scored.append((sc, did))
+            scored.sort(key=lambda x: (-x[0], x[1]))
+            rankings.append([did for _, did in scored])
+        return rankings
+
     dev_ids = list(dev_indices.keys())
     idx_arrays = [np.array(dev_indices[did], dtype=np.int32) for did in dev_ids]
     rankings = []
@@ -134,6 +179,25 @@ def _score_bug_aggregation(sims_matrix: np.ndarray, dev_indices: dict[int, list[
     return rankings
 
 
+def _dev_indices_at_tsplit(
+    train_bugs: list,
+    dev_indices_fallback: dict[int, list[int]],
+    eval_bugs: list,
+    temporal_context=None,
+) -> dict[int, list[int]]:
+    """Build developer -> eligible train bug index map strictly at T_split = min(eval_bugs.created_at)."""
+    if temporal_context is None or not eval_bugs:
+        return dev_indices_fallback
+    t_split = float(min(getattr(b, "created_at", 0.0) for b in eval_bugs))
+    obs_dev_ids, eff_elig, _, _ = temporal_context.resolve_at(t_split)
+    dev_map: dict[int, list[int]] = {}
+    for idx in np.where(eff_elig)[0]:
+        did = int(obs_dev_ids[idx])
+        if did > 0:
+            dev_map.setdefault(did, []).append(int(idx))
+    return dev_map if dev_map else dev_indices_fallback
+
+
 def _build_dev_profile_docs(train_bugs: list, dev_indices: dict[int, list[int]]) -> tuple[list[int], list[str]]:
     dev_ids = sorted(dev_indices.keys())
     docs = [" ".join(train_bugs[idx].description for idx in dev_indices[did]) for did in dev_ids]
@@ -150,23 +214,29 @@ def evaluate_tfidf_variants(
     sims_sparse_test: np.ndarray,
     assigner_sub: BugAssigner | None = None,
     return_raw: bool = False,
+    temporal_context=None,
+    temporal_context_sub=None,
 ) -> tuple:
-    """Evaluate TF-IDF Max, Top-5 Sum, and Concatenated Profile; select strongest on val."""
+    """Evaluate TF-IDF Max, Top-5 Sum, and Concatenated Profile under strict C-1; select strongest on val."""
     t0 = time.perf_counter()
     variants_test = {}
     variants_val_mrr = {}
     rankings_by_label: dict[str, list[list[int]]] = {}
 
-    # (a1) Max & (a2) Top-5 Sum on test
+    if temporal_context_sub is None and assigner_sub is not None:
+        temporal_context_sub = getattr(assigner_sub, "_temporal_ctx", None)
+
     for mode, label in [("max", "Max"), ("top5_sum", "Top-5 Sum")]:
-        r_test = _score_bug_aggregation(sims_sparse_test, dev_indices_full, mode)
+        r_test = _score_bug_aggregation(
+            sims_sparse_test, dev_indices_full, mode, eval_bugs=test_bugs, temporal_context=temporal_context
+        )
         rankings_by_label[label] = r_test
         m_test = compute_ranking_metrics(r_test, test_bugs, resolutions)
         m_test.pop("rr_list", None)
         variants_test[label] = m_test
 
-    # (b) Concatenated Developer Profile on test
-    dev_ids, profile_docs = _build_dev_profile_docs(train_bugs, dev_indices_full)
+    dev_idx_test_elig = _dev_indices_at_tsplit(train_bugs, dev_indices_full, test_bugs, temporal_context)
+    dev_ids, profile_docs = _build_dev_profile_docs(train_bugs, dev_idx_test_elig)
     prof_vec = TfidfVectorizer(stop_words="english", max_df=0.8, min_df=1, ngram_range=(1, 2), sublinear_tf=True)
     X_prof = prof_vec.fit_transform(profile_docs)
     X_q = prof_vec.transform([b.description for b in test_bugs])
@@ -178,16 +248,18 @@ def evaluate_tfidf_variants(
     variants_test["Concatenated Profile"] = m_prof
     elapsed_ms = round((time.perf_counter() - t0) / max(len(test_bugs), 1) * 1000, 1)
 
-    # Validation selection (no test peeking)
     if assigner_sub is not None and val_bugs:
         q_val_sparse = assigner_sub._sparse_model.transform([b.description for b in val_bugs])
         sims_val_sparse = cosine_similarity(q_val_sparse, assigner_sub._historical_sparse)
         for mode, label in [("max", "Max"), ("top5_sum", "Top-5 Sum")]:
-            rv = _score_bug_aggregation(sims_val_sparse, dev_indices_sub, mode)
+            rv = _score_bug_aggregation(
+                sims_val_sparse, dev_indices_sub, mode, eval_bugs=val_bugs, temporal_context=temporal_context_sub
+            )
             variants_val_mrr[label] = compute_ranking_metrics(rv, val_bugs, resolutions)["mrr"]
 
         sub_bugs = assigner_sub._historical_bugs
-        s_ids, s_docs = _build_dev_profile_docs(sub_bugs, dev_indices_sub)
+        dev_idx_val_elig = _dev_indices_at_tsplit(sub_bugs, dev_indices_sub, val_bugs, temporal_context_sub)
+        s_ids, s_docs = _build_dev_profile_docs(sub_bugs, dev_idx_val_elig)
         pv_sub = TfidfVectorizer(stop_words="english", max_df=0.8, min_df=1, ngram_range=(1, 2), sublinear_tf=True)
         Xp_sub = pv_sub.fit_transform(s_docs)
         Xq_sub = pv_sub.transform([b.description for b in val_bugs])
@@ -244,8 +316,10 @@ def evaluate_bm25_variants(
     dev_indices_sub: dict[int, list[int]],
     train_sub_bugs: list,
     return_raw: bool = False,
+    temporal_context=None,
+    temporal_context_sub=None,
 ) -> tuple:
-    """Evaluate BM25 Max, Top-5 Sum, and Concatenated Profile; select strongest on val."""
+    """Evaluate BM25 Max, Top-5 Sum, and Concatenated Profile under strict C-1; select strongest on val."""
     t0 = time.perf_counter()
     train_texts = [b.description for b in train_bugs]
     test_texts = [b.description for b in test_bugs]
@@ -254,13 +328,16 @@ def evaluate_bm25_variants(
     variants_test = {}
     rankings_by_label: dict[str, list[list[int]]] = {}
     for mode, label in [("max", "Max"), ("top5_sum", "Top-5 Sum")]:
-        r_test = _score_bug_aggregation(bm25_test, dev_indices_full, mode)
+        r_test = _score_bug_aggregation(
+            bm25_test, dev_indices_full, mode, eval_bugs=test_bugs, temporal_context=temporal_context
+        )
         rankings_by_label[label] = r_test
         m_test = compute_ranking_metrics(r_test, test_bugs, resolutions)
         m_test.pop("rr_list", None)
         variants_test[label] = m_test
 
-    dev_ids, prof_docs = _build_dev_profile_docs(train_bugs, dev_indices_full)
+    dev_idx_test_elig = _dev_indices_at_tsplit(train_bugs, dev_indices_full, test_bugs, temporal_context)
+    dev_ids, prof_docs = _build_dev_profile_docs(train_bugs, dev_idx_test_elig)
     bm25_prof = _compute_bm25_scores(prof_docs, test_texts)
     r_prof = [[dev_ids[j] for j in np.argsort(bm25_prof[i])[::-1]] for i in range(len(test_bugs))]
     rankings_by_label["Concatenated Profile"] = r_prof
@@ -275,10 +352,13 @@ def evaluate_bm25_variants(
         bm25_val = _compute_bm25_scores(sub_texts, val_texts)
         val_mrr = {}
         for mode, label in [("max", "Max"), ("top5_sum", "Top-5 Sum")]:
-            rv = _score_bug_aggregation(bm25_val, dev_indices_sub, mode)
+            rv = _score_bug_aggregation(
+                bm25_val, dev_indices_sub, mode, eval_bugs=val_bugs, temporal_context=temporal_context_sub
+            )
             val_mrr[label] = compute_ranking_metrics(rv, val_bugs, resolutions)["mrr"]
 
-        s_ids, s_docs = _build_dev_profile_docs(train_sub_bugs, dev_indices_sub)
+        dev_idx_val_elig = _dev_indices_at_tsplit(train_sub_bugs, dev_indices_sub, val_bugs, temporal_context_sub)
+        s_ids, s_docs = _build_dev_profile_docs(train_sub_bugs, dev_idx_val_elig)
         bm25_val_prof = _compute_bm25_scores(s_docs, val_texts)
         rv_prof = [[s_ids[j] for j in np.argsort(bm25_val_prof[i])[::-1]] for i in range(len(val_bugs))]
         val_mrr["Concatenated Profile"] = compute_ranking_metrics(rv_prof, val_bugs, resolutions)["mrr"]
@@ -306,27 +386,36 @@ def evaluate_sbert_variants(
     dev_indices_sub: dict[int, list[int]],
     assigner_sub: BugAssigner | None = None,
     return_raw: bool = False,
+    temporal_context=None,
+    temporal_context_sub=None,
 ) -> tuple:
-    """Evaluate SBERT Max, Top-5 Sum, Centroid Profile, and Concatenated Profile."""
+    """Evaluate SBERT Max, Top-5 Sum, Centroid Profile, and Concatenated Profile under strict C-1."""
     t0 = time.perf_counter()
     variants_test = {}
     rankings_by_label: dict[str, list[list[int]]] = {}
 
+    if temporal_context is None:
+        temporal_context = getattr(assigner_full, "_temporal_ctx", None)
+    if temporal_context_sub is None and assigner_sub is not None:
+        temporal_context_sub = getattr(assigner_sub, "_temporal_ctx", None)
+
     for mode, label in [("max", "Max"), ("top5_sum", "Top-5 Sum")]:
-        r_test = _score_bug_aggregation(sims_dense_test, dev_indices_full, mode)
+        r_test = _score_bug_aggregation(
+            sims_dense_test, dev_indices_full, mode, eval_bugs=test_bugs, temporal_context=temporal_context
+        )
         rankings_by_label[label] = r_test
         m_test = compute_ranking_metrics(r_test, test_bugs, resolutions)
         m_test.pop("rr_list", None)
         variants_test[label] = m_test
 
-    # (b1) L2-Normalized Centroid Profile
-    dev_ids = sorted(dev_indices_full.keys())
+    dev_idx_test_elig = _dev_indices_at_tsplit(train_bugs, dev_indices_full, test_bugs, temporal_context)
+    dev_ids = sorted(dev_idx_test_elig.keys())
     hist_dense = assigner_full._historical_dense
     norms = np.linalg.norm(hist_dense, axis=1, keepdims=True)
     hist_normed = hist_dense / np.maximum(norms, 1e-9)
     centroids = []
     for did in dev_ids:
-        c = hist_normed[dev_indices_full[did]].mean(axis=0)
+        c = hist_normed[dev_idx_test_elig[did]].mean(axis=0)
         c_norm = np.linalg.norm(c)
         centroids.append(c / max(c_norm, 1e-9))
     centroids_mat = np.vstack(centroids)
@@ -337,9 +426,8 @@ def evaluate_sbert_variants(
     m_cent.pop("rr_list", None)
     variants_test["Centroid Profile"] = m_cent
 
-    # (b2) Concatenated-Text Developer Profile (recent training bugs)
     concat_docs = [
-        " ".join(train_bugs[idx].description for idx in dev_indices_full[did][-20:])
+        " ".join(train_bugs[idx].description for idx in dev_idx_test_elig[did][-20:])
         for did in dev_ids
     ]
     prof_emb = assigner_full._dense_model.encode(concat_docs, show_progress_bar=False)
@@ -356,22 +444,25 @@ def evaluate_sbert_variants(
         sims_val_dense = cosine_similarity(val_dense, assigner_sub._historical_dense)
         val_mrr = {}
         for mode, label in [("max", "Max"), ("top5_sum", "Top-5 Sum")]:
-            rv = _score_bug_aggregation(sims_val_dense, dev_indices_sub, mode)
+            rv = _score_bug_aggregation(
+                sims_val_dense, dev_indices_sub, mode, eval_bugs=val_bugs, temporal_context=temporal_context_sub
+            )
             val_mrr[label] = compute_ranking_metrics(rv, val_bugs, resolutions)["mrr"]
 
-        s_ids = sorted(dev_indices_sub.keys())
+        sub_bugs = assigner_sub._historical_bugs
+        dev_idx_val_elig = _dev_indices_at_tsplit(sub_bugs, dev_indices_sub, val_bugs, temporal_context_sub)
+        s_ids = sorted(dev_idx_val_elig.keys())
         hd_sub = assigner_sub._historical_dense
         hn_sub = hd_sub / np.maximum(np.linalg.norm(hd_sub, axis=1, keepdims=True), 1e-9)
         cent_sub = np.vstack([
-            (hn_sub[dev_indices_sub[did]].mean(axis=0)) / max(np.linalg.norm(hn_sub[dev_indices_sub[did]].mean(axis=0)), 1e-9)
+            (hn_sub[dev_idx_val_elig[did]].mean(axis=0)) / max(np.linalg.norm(hn_sub[dev_idx_val_elig[did]].mean(axis=0)), 1e-9)
             for did in s_ids
         ])
         sc_sub = cosine_similarity(val_dense, cent_sub)
         rv_cent = [[s_ids[j] for j in np.argsort(sc_sub[i])[::-1]] for i in range(len(val_bugs))]
         val_mrr["Centroid Profile"] = compute_ranking_metrics(rv_cent, val_bugs, resolutions)["mrr"]
 
-        sub_bugs = assigner_sub._historical_bugs
-        s_concat = [" ".join(sub_bugs[idx].description for idx in dev_indices_sub[did][-20:]) for did in s_ids]
+        s_concat = [" ".join(sub_bugs[idx].description for idx in dev_idx_val_elig[did][-20:]) for did in s_ids]
         pe_sub = assigner_sub._dense_model.encode(s_concat, show_progress_bar=False)
         scon_sub = cosine_similarity(val_dense, pe_sub)
         rv_concat = [[s_ids[j] for j in np.argsort(scon_sub[i])[::-1]] for i in range(len(val_bugs))]
@@ -392,13 +483,29 @@ def evaluate_sbert_variants(
 # Other Baselines & Proposed Methods
 # ---------------------------------------------------------------------------
 
-def evaluate_popularity(train_bugs, test_bugs, resolutions) -> dict:
+def evaluate_popularity(train_bugs, test_bugs, resolutions, temporal_context=None) -> dict:
+    if temporal_context is not None and test_bugs:
+        rankings = []
+        for tb in test_bugs:
+            obs_dev_ids, eff_elig, _, _ = temporal_context.resolve_at(float(getattr(tb, "created_at", 0.0)))
+            elig_devs = obs_dev_ids[eff_elig]
+            elig_devs = elig_devs[elig_devs > 0]
+            if len(elig_devs) > 0:
+                uniq_d, cnts_d = np.unique(elig_devs, return_counts=True)
+                ord_p = np.lexsort((uniq_d, -cnts_d))
+                rankings.append([int(uniq_d[j]) for j in ord_p])
+            else:
+                rankings.append([])
+        m = compute_ranking_metrics(rankings, test_bugs, resolutions)
+        m.pop("rr_list", None)
+        return m
+
     dev_counts: dict[int, int] = {}
     for bug in train_bugs:
         did = resolutions.get(bug.id)
         if did is not None:
             dev_counts[did] = dev_counts.get(did, 0) + 1
-    sorted_pop = sorted(dev_counts.keys(), key=lambda did: dev_counts[did], reverse=True)
+    sorted_pop = sorted(dev_counts.keys(), key=lambda did: (-dev_counts[did], did))
     rankings = [sorted_pop for _ in test_bugs]
     m = compute_ranking_metrics(rankings, test_bugs, resolutions)
     m.pop("rr_list", None)
@@ -425,12 +532,19 @@ def evaluate_knn_voting(cand_pools, retrieved_resolvers_list, test_bugs, resolut
     return m
 
 
-def evaluate_svm(train_bugs, test_bugs, resolutions, cand_pools) -> dict:
+def evaluate_svm(train_bugs, test_bugs, resolutions, cand_pools, temporal_context=None) -> dict:
     t0 = time.perf_counter()
+    if temporal_context is not None and test_bugs:
+        t_split = float(min(getattr(b, "created_at", 0.0) for b in test_bugs))
+        fit_bugs, fit_res, _ = temporal_context.filter_batch_training_at(train_bugs, t_split)
+    else:
+        fit_bugs = train_bugs
+        fit_res = resolutions
+
     vec = TfidfVectorizer(stop_words="english", max_df=0.8, max_features=20000)
-    X_train = vec.fit_transform([b.description for b in train_bugs])
+    X_train = vec.fit_transform([b.description for b in fit_bugs])
     le = LabelEncoder()
-    y_train = le.fit_transform([str(resolutions[b.id]) for b in train_bugs])
+    y_train = le.fit_transform([str(fit_res[b.id]) for b in fit_bugs])
 
     clf = LinearSVC(C=1.0, max_iter=2000, dual=True, random_state=42)
     clf.fit(X_train, y_train)
@@ -440,6 +554,8 @@ def evaluate_svm(train_bugs, test_bugs, resolutions, cand_pools) -> dict:
 
     X_test = vec.transform([b.description for b in test_bugs])
     decision_matrix = clf.decision_function(X_test)
+    if decision_matrix.ndim == 1:
+        decision_matrix = np.column_stack([-decision_matrix, decision_matrix])
 
     rankings_cand = []
     for i in range(len(test_bugs)):
@@ -513,14 +629,24 @@ def main():
         in_train_pct = round(in_train_hits / len(test_bugs) * 100, 2)
 
         assigner = BugAssigner()
-        assigner.fit(train_bugs, train_devs, resolutions)
+        assigner.fit(
+            train_bugs,
+            train_devs,
+            resolutions,
+            temporal_context=split["temporal_context_train"],
+        )
 
         # Validation assigner for retrieval variant selection (no test peeking)
         assigner_sub = BugAssigner()
-        assigner_sub.fit(train_sub_bugs, train_sub_devs, resolutions)
+        assigner_sub.fit(
+            train_sub_bugs,
+            train_sub_devs,
+            resolutions,
+            temporal_context=split["temporal_context_train_sub"],
+        )
 
-        # Train or load canonical LTR model keyed by data_hash
-        ltr_path = Path("models") / f"canonical_ltr_{key}_{data_hash}.json"
+        # Train or load canonical LTR model keyed by content-and-policy data_hash
+        ltr_path = Path("models") / "c1_c2_corrected" / f"canonical_ltr_{key}_{data_hash}.json"
         if not ltr_path.exists():
             builder = LTRDataBuilder(assigner)
             X, y, groups, _ = builder.build_training_data(train_bugs, resolutions, k=20)
@@ -564,13 +690,19 @@ def main():
             },
         }
 
+        tctx_tr = split["temporal_context_train"]
+        tctx_sub = split["temporal_context_train_sub"]
+
         print("  [1/9] Most-Frequent-Developer (Popularity)...")
-        results["Most-Frequent-Developer"] = evaluate_popularity(train_bugs, test_bugs, resolutions)
+        results["Most-Frequent-Developer"] = evaluate_popularity(
+            train_bugs, test_bugs, resolutions, temporal_context=tctx_tr
+        )
 
         print("  [2/9] TF-IDF + Cosine (strong retrieval variants)...")
         tfidf_best, tfidf_label, tfidf_all = evaluate_tfidf_variants(
             train_bugs, val_bugs, test_bugs, resolutions,
             dev_indices_full, dev_indices_sub, sims_sparse, assigner_sub,
+            temporal_context=tctx_tr, temporal_context_sub=tctx_sub,
         )
         results[f"TF-IDF + Cosine ({tfidf_label})"] = tfidf_best
         results["TF-IDF Variants"] = tfidf_all
@@ -579,6 +711,7 @@ def main():
         bm25_best, bm25_label, bm25_all = evaluate_bm25_variants(
             train_bugs, val_bugs, test_bugs, resolutions,
             dev_indices_full, dev_indices_sub, train_sub_bugs,
+            temporal_context=tctx_tr, temporal_context_sub=tctx_sub,
         )
         results[f"BM25 ({bm25_label})"] = bm25_best
         results["BM25 Variants"] = bm25_all
@@ -587,6 +720,7 @@ def main():
         sbert_best, sbert_label, sbert_all = evaluate_sbert_variants(
             assigner, test_dense, sims_dense, train_bugs, val_bugs, test_bugs, resolutions,
             dev_indices_full, dev_indices_sub, assigner_sub,
+            temporal_context=tctx_tr, temporal_context_sub=tctx_sub,
         )
         results[f"SBERT + Cosine ({sbert_label})"] = sbert_best
         results["SBERT Variants"] = sbert_all
@@ -595,14 +729,14 @@ def main():
         results["kNN Majority Voting"] = evaluate_knn_voting(cand_pools, retrieved_resolvers, test_bugs, resolutions)
 
         print("  [6/9] SVM Classifier (LinearSVC)...")
-        svm_res = evaluate_svm(train_bugs, test_bugs, resolutions, cand_pools)
+        svm_res = evaluate_svm(train_bugs, test_bugs, resolutions, cand_pools, temporal_context=tctx_tr)
         results["SVM (Candidate Space)"] = svm_res["candidate_space"]
         results["SVM (Full Pool)"] = svm_res["full_pool"]
 
         print("  [7/9] Alkhazi et al. (2020) Prior LTR...")
         alkhazi = AlkhaziLTRBaseline(k=20)
-        alkhazi.fit(train_bugs, resolutions)
-        alkhazi_path = Path("models") / f"alkhazi_ltr_{key}_{data_hash}.json"
+        alkhazi.fit(train_bugs, resolutions, temporal_context=tctx_tr, id_to_name=split["id_to_name"])
+        alkhazi_path = Path("models") / "c1_c2_corrected" / f"alkhazi_ltr_{key}_{data_hash}.json"
         alkhazi.train(model_path=alkhazi_path)
         r_alk_tfidf = alkhazi.rank_test_bugs(test_bugs, cand_pools=None)
         m_alk_tfidf = compute_ranking_metrics(r_alk_tfidf, test_bugs, resolutions)
@@ -616,11 +750,13 @@ def main():
 
         if not args.skip_transformer:
             print(f"  [8/9] Fine-Tuned DistilRoBERTa (Dipongkor & Moran, 2023; epochs={args.transformer_epochs})...")
+            t_split = float(min(b.created_at for b in test_bugs))
+            tr_batch_bugs, tr_batch_res, _ = tctx_tr.filter_batch_training_at(train_bugs, t_split)
             clf = TransformerBugClassifier(model_name="distilroberta-base", max_length=64)
             clf.fit(
-                train_bugs,
-                resolutions,
-                save_dir=Path("models") / f"transformer_clf_{key}",
+                tr_batch_bugs,
+                tr_batch_res,
+                save_dir=Path("models") / "c1_c2_corrected" / f"transformer_clf_{key}",
                 data_hash=data_hash,
                 epochs=args.transformer_epochs,
                 batch_size=32,

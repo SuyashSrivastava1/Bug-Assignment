@@ -5,6 +5,12 @@ Programmatically generates ALL publication-quality PDF figures (in `figures/`)
 and ALL LaTeX tables (in `tables/`) strictly from `results/canonical_results.json`.
 Zero CSV reads, zero model loads, zero hardcoded metric literals.
 
+Explicitly separates:
+  - Track 1 (Strictly Reconstructed Event-History Benchmarks, C-1 + C-2):
+      Mozilla Firefox, Mozilla Core, Thunderbird
+  - Track 2 (Conservative CSV-Changed Proxy-Only Benchmark, Static CSV):
+      Eclipse IDE
+
 Run from project root:
     python scripts/generate_latex_artifacts.py
 """
@@ -41,12 +47,29 @@ plt.rcParams.update({
     "axes.spines.right": False,
 })
 
-DS_ORDER = ["Eclipse IDE", "Mozilla Firefox", "Mozilla Core", "Thunderbird"]
+TRACK1_ORDER = ["Mozilla Firefox", "Mozilla Core", "Thunderbird"]
+TRACK2_ORDER = ["Eclipse IDE"]
+DS_ORDER = TRACK1_ORDER + TRACK2_ORDER
+
 DS_SHORT = {
-    "Eclipse IDE": "Eclipse",
     "Mozilla Firefox": "Firefox",
     "Mozilla Core": "Core",
     "Thunderbird": "Thunderbird",
+    "Eclipse IDE": "Eclipse\n(Proxy)",
+}
+
+DS_DISPLAY_TEX = {
+    "Mozilla Firefox": "Mozilla Firefox",
+    "Mozilla Core": "Mozilla Core",
+    "Thunderbird": "Thunderbird",
+    "Eclipse IDE": r"Eclipse IDE$^{\ddagger}$",
+}
+
+DS_SHORT_TITLE = {
+    "Mozilla Firefox": "Mozilla Firefox (Track 1: Strict)",
+    "Mozilla Core": "Mozilla Core (Track 1: Strict)",
+    "Thunderbird": "Thunderbird (Track 1: Strict)",
+    "Eclipse IDE": "Eclipse IDE (Track 2: CSV Proxy)",
 }
 
 PROTO_LATEX_MAP = {
@@ -81,16 +104,12 @@ FEATURE_LATEX_MAP = {
 }
 
 
+def _nz(x: float) -> float:
+    return 0.0 if abs(float(x)) < 1e-12 else float(x)
+
+
 def fmt_p(p: float) -> str:
     return r"$<0.0001$" if p < 0.0001 else f"{p:.4f}"
-
-
-def sig_marker(p: float) -> str:
-    if p < 0.01:
-        return r"$^{\dagger}$"
-    if p < 0.05:
-        return r"$^{*}$"
-    return ""
 
 
 # ---------------------------------------------------------------------------
@@ -106,31 +125,38 @@ def generate_figures(data: dict, fig_dir: Path) -> None:
     uni_vals = [datasets[d]["single_split_test"]["WSM-Uniform"]["top1"] for d in DS_ORDER]
     spw_vals = [datasets[d]["single_split_test"]["WSM-SPW"]["top1"] for d in DS_ORDER]
     ltr_vals = [datasets[d]["single_split_test"]["Hybrid SPW + LTR (Proposed)"]["top1"] for d in DS_ORDER]
+    rec_vals = [datasets[d]["single_split_test"]["Hybrid SPW + LTR + Recency"]["top1"] for d in DS_ORDER]
 
     x = np.arange(len(labels))
-    w = 0.26
-    fig, ax = plt.subplots(figsize=(7.2, 3.8))
-    b1 = ax.bar(x - w, uni_vals, w, label="WSM-Uniform ($W_j=1/6$)", color="#9e9e9e", edgecolor="black", linewidth=0.5)
-    b2 = ax.bar(x, spw_vals, w, label="WSM-SPW", color="#e66101", edgecolor="black", linewidth=0.5)
-    b3 = ax.bar(x + w, ltr_vals, w, label="Hybrid SPW + LTR (Proposed)", color="#1f78b4", edgecolor="black", linewidth=0.5)
+    w = 0.20
+    fig, ax = plt.subplots(figsize=(7.6, 4.2))
+    b1 = ax.bar(x - 1.5 * w, uni_vals, w, label="WSM-Uniform ($W_j=1/6$)", color="#9e9e9e", edgecolor="black", linewidth=0.5)
+    b2 = ax.bar(x - 0.5 * w, spw_vals, w, label="WSM-SPW", color="#e66101", edgecolor="black", linewidth=0.5)
+    b3 = ax.bar(x + 0.5 * w, ltr_vals, w, label="Hybrid SPW + LTR (Proposed)", color="#1f78b4", edgecolor="black", linewidth=0.5)
+    b4 = ax.bar(x + 1.5 * w, rec_vals, w, label="Hybrid SPW + LTR + Recency", color="#33a02c", edgecolor="black", linewidth=0.5)
 
-    for bars in (b1, b2, b3):
+    for bars in (b1, b2, b3, b4):
         for bar in bars:
             h = bar.get_height()
-            ax.text(bar.get_x() + bar.get_width() / 2.0, h + 0.6, f"{h:.2f}%", ha="center", va="bottom", fontsize=7.5)
+            ax.text(bar.get_x() + bar.get_width() / 2.0, h + 0.6, f"{h:.1f}%", ha="center", va="bottom", fontsize=6.7)
+
+    top_bar = max(max(ltr_vals), max(rec_vals))
+    ax.axvline(2.5, color="#555555", linestyle="--", linewidth=0.9, alpha=0.7)
+    ax.text(1.0, top_bar + 4.8, "Track 1: Strict Event-History (C-1 + C-2)", ha="center", fontsize=8.0, fontweight="bold", color="#1b2a4a")
+    ax.text(3.0, top_bar + 4.8, "Track 2: Proxy", ha="center", fontsize=8.0, fontweight="bold", color="#7a2a2a")
 
     ax.set_ylabel("Top-1 Accuracy (%)")
-    ax.set_title("Single-Split Chronological Top-1 Accuracy Across Repositories")
+    ax.set_title("Single-Split Chronological Top-1 Accuracy (C-1/C-2 Corrected)", pad=44)
     ax.set_xticks(x)
     ax.set_xticklabels(labels)
-    ax.set_ylim(0, max(ltr_vals) + 7.5)
-    ax.legend(frameon=True, facecolor="white", framealpha=0.9)
+    ax.set_ylim(0, top_bar + 8.5)
+    ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1.01), ncol=2, frameon=True, facecolor="white", framealpha=0.95, fontsize=7.6)
     fig.tight_layout()
     fig.savefig(fig_dir / "perf_grouped_bar.pdf", bbox_inches="tight")
     plt.close(fig)
 
     # 2. figures/dataset_characteristics.pdf
-    fig, axes = plt.subplots(1, 3, figsize=(12.2, 3.7))
+    fig, axes = plt.subplots(1, 3, figsize=(12.4, 3.8))
     bugs = [datasets[d]["dataset_characteristics"]["clean_total_bugs"] for d in DS_ORDER]
     devs = [datasets[d]["dataset_characteristics"]["unique_developers"] for d in DS_ORDER]
     comps = [datasets[d]["dataset_characteristics"]["unique_components"] for d in DS_ORDER]
@@ -142,18 +168,19 @@ def generate_figures(data: dict, fig_dir: Path) -> None:
     # Panel (a)
     ax = axes[0]
     w2 = 0.36
-    ba = ax.bar(x - w2/2, bugs, w2, label="Clean FIXED Bugs", color="#1f78b4", edgecolor="black", linewidth=0.5)
+    ba = ax.bar(x - w2/2, bugs, w2, label="Eligible FIXED Bugs", color="#1f78b4", edgecolor="black", linewidth=0.5)
     bb = ax.bar(x + w2/2, devs, w2, label="Human Developers", color="#33a02c", edgecolor="black", linewidth=0.5)
+    ax.axvline(2.5, color="#666666", linestyle=":", linewidth=0.9)
     ax.set_yscale("log")
     ax.set_ylim(100, 140000)
     ax.set_xticks(x)
     ax.set_xticklabels(labels)
     ax.set_ylabel("Count (Log Scale)")
-    ax.set_title("(a) Repository Scale (Post-Scrubbing)")
+    ax.set_title("(a) Repository Scale (Corrected Cohorts)")
     for bar in list(ba) + list(bb):
         h = bar.get_height()
-        ax.text(bar.get_x() + bar.get_width()/2, h * 1.12, f"{int(h):,}", ha="center", va="bottom", fontsize=7.0)
-    ax.legend(loc="upper left", frameon=True, facecolor="white")
+        ax.text(bar.get_x() + bar.get_width()/2, h * 1.12, f"{int(h):,}", ha="center", va="bottom", fontsize=6.9)
+    ax.legend(loc="upper right", frameon=True, facecolor="white", fontsize=7.3)
 
     # Panel (b)
     ax = axes[1]
@@ -161,16 +188,17 @@ def generate_figures(data: dict, fig_dir: Path) -> None:
     b_s = ax.bar(x - w3, sing, w3, label="Singleton Devs (%)", color="#fdbf6f", edgecolor="black", linewidth=0.5)
     b_t10 = ax.bar(x, top10, w3, label="Top-10 Share (%)", color="#ff7f00", edgecolor="black", linewidth=0.5)
     b_t1 = ax.bar(x + w3, top1, w3, label="Top-1 Share (%)", color="#e31a1c", edgecolor="black", linewidth=0.5)
+    ax.axvline(2.5, color="#666666", linestyle=":", linewidth=0.9)
     ax.set_xticks(x)
     ax.set_xticklabels(labels)
     ax.set_ylabel("Percentage (%)")
-    ax.set_ylim(0, 82)
+    ax.set_ylim(0, 84)
     ax.set_title("(b) Long-Tail Sparsity & Concentration")
     for bars in (b_s, b_t10, b_t1):
         for bar in bars:
             h = bar.get_height()
-            ax.text(bar.get_x() + bar.get_width()/2, h + 1.0, f"{h:.1f}", ha="center", va="bottom", fontsize=6.8)
-    ax.legend(loc="upper right", frameon=True, facecolor="white", fontsize=7.3)
+            ax.text(bar.get_x() + bar.get_width()/2, h + 1.0, f"{h:.1f}", ha="center", va="bottom", fontsize=6.7)
+    ax.legend(loc="upper left", frameon=True, facecolor="white", fontsize=7.2)
 
     # Panel (c)
     ax = axes[2]
@@ -178,29 +206,30 @@ def generate_figures(data: dict, fig_dir: Path) -> None:
     ax2.spines["top"].set_visible(False)
     bc = ax.bar(x - 0.18, comps, 0.35, label="Components", color="#6a3d9a", edgecolor="black", linewidth=0.5)
     bi = ax2.bar(x + 0.18, in_tr, 0.35, label="In-Train Upper Bound (%)", color="#a6cee3", edgecolor="black", linewidth=0.5)
+    ax.axvline(2.5, color="#666666", linestyle=":", linewidth=0.9)
     ax.set_xticks(x)
     ax.set_xticklabels(labels)
     ax.set_ylabel("Unique Components")
     ax2.set_ylabel("In-Train Upper Bound (%)")
-    ax.set_ylim(0, 215)
-    ax2.set_ylim(0, 105)
+    ax.set_ylim(0, max(comps) * 1.44)
+    ax2.set_ylim(0, 136)
     ax.set_title("(c) Components & Train Coverage")
     for bar in bc:
         h = bar.get_height()
-        ax.text(bar.get_x() + bar.get_width()/2, h + 3, f"{int(h)}", ha="center", va="bottom", fontsize=7.2)
+        ax.text(bar.get_x() + bar.get_width()/2, h + max(comps) * 0.02, f"{int(h)}", ha="center", va="bottom", fontsize=7.0)
     for bar in bi:
         h = bar.get_height()
-        ax2.text(bar.get_x() + bar.get_width()/2, h + 1.5, f"{h:.1f}%", ha="center", va="bottom", fontsize=7.0)
+        ax2.text(bar.get_x() + bar.get_width()/2, h + 2.0, f"{h:.1f}%", ha="center", va="bottom", fontsize=6.9)
     h1, l1 = ax.get_legend_handles_labels()
     h2, l2 = ax2.get_legend_handles_labels()
-    ax.legend(h1 + h2, l1 + l2, loc="upper left", frameon=True, facecolor="white", fontsize=7.3)
+    ax.legend(h1 + h2, l1 + l2, loc="upper right", frameon=True, facecolor="white", framealpha=0.95, fontsize=7.1)
 
     fig.tight_layout()
     fig.savefig(fig_dir / "dataset_characteristics.pdf", bbox_inches="tight")
     plt.close(fig)
 
     # 3. figures/dev_long_tail.pdf
-    fig, axes = plt.subplots(2, 2, figsize=(10.2, 6.4))
+    fig, axes = plt.subplots(2, 2, figsize=(10.4, 6.5))
     for ax, ds_name in zip(axes.flatten(), DS_ORDER):
         dc = datasets[ds_name]["dataset_characteristics"]
         counts = dc["dev_fix_counts_sorted"]
@@ -208,7 +237,7 @@ def generate_figures(data: dict, fig_dir: Path) -> None:
         ax.plot(ranks, counts, color="#1f78b4", linewidth=1.8)
         ax.fill_between(ranks, counts, alpha=0.2, color="#1f78b4")
         ax.set_yscale("log")
-        ax.set_title(f"{ds_name} (N={dc['clean_total_bugs']:,}, Devs={dc['unique_developers']:,})")
+        ax.set_title(f"{DS_SHORT_TITLE[ds_name]}\n(N={dc['clean_total_bugs']:,}, Devs={dc['unique_developers']:,})", fontsize=9.5)
         ax.set_xlabel("Developer Rank")
         ax.set_ylabel("Resolved FIXED Bugs (Log)")
         info = (
@@ -222,8 +251,8 @@ def generate_figures(data: dict, fig_dir: Path) -> None:
     fig.savefig(fig_dir / "dev_long_tail.pdf", bbox_inches="tight")
     plt.close(fig)
 
-    # 4. figures/stage1_recall_curve.pdf
-    fig, axes = plt.subplots(2, 2, figsize=(10.2, 6.4))
+    # 4. figures/stage1_recall_curve.pdf (fixed y-axis up to 104% so In-Train UB never clips!)
+    fig, axes = plt.subplots(2, 2, figsize=(10.4, 6.5))
     ks = [5, 10, 15, 20, 25, 30]
     styles = [
         ("Dense-only (alpha=1.0)", "Dense-only (SBERT)", "#33a02c", "--", "s"),
@@ -236,14 +265,14 @@ def generate_figures(data: dict, fig_dir: Path) -> None:
         for rkey, rlabel, col, ls, mk in styles:
             ys = [s1[rkey]["by_k"][str(k)]["recall_pct"] for k in ks]
             ax.plot(ks, ys, label=rlabel, color=col, linestyle=ls, marker=mk, markersize=5, linewidth=1.8)
-        ax.axhline(in_tr_ub, color="#e31a1c", linestyle=":", linewidth=1.3, label=f"In-Train Upper Bound ({in_tr_ub:.1f}%)")
+        ax.axhline(in_tr_ub, color="#e31a1c", linestyle=":", linewidth=1.4, label=f"In-Train Upper Bound ({in_tr_ub:.1f}%)")
         ax.axvline(20, color="#666666", linestyle=":", linewidth=1.0, alpha=0.7)
-        ax.set_title(ds_name)
+        ax.set_title(DS_SHORT_TITLE[ds_name], fontsize=9.6)
         ax.set_xlabel("Candidate Pool Size ($K$)")
         ax.set_ylabel("Stage-1 Recall@K (%)")
         ax.set_xticks(ks)
-        ax.set_ylim(20, 92)
-        ax.legend(loc="lower right", frameon=True, facecolor="white", fontsize=7.6)
+        ax.set_ylim(15, 104)
+        ax.legend(loc="lower right", frameon=True, facecolor="white", fontsize=7.4)
     fig.tight_layout()
     fig.savefig(fig_dir / "stage1_recall_curve.pdf", bbox_inches="tight")
     plt.close(fig)
@@ -272,8 +301,17 @@ def generate_figures(data: dict, fig_dir: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# LaTeX Tables
+# LaTeX Tables (Two-Track Segregated: Track 1 Mozilla Strict vs Track 2 Eclipse Proxy)
 # ---------------------------------------------------------------------------
+
+def _emit_track_banner(lines: list[str], ncols: int, track_num: int) -> None:
+    if track_num == 1:
+        txt = r"{\bfseries\itshape Track 1: Strictly Reconstructed Event-History Benchmarks (Opening-Time Fields + Completion-Time \& Assignment Isolation)}"
+    else:
+        txt = r"{\bfseries\itshape Track 2: Conservative CSV-Changed Proxy-Only Benchmark (Static CSV; No Opening-Time Field History)}"
+    lines.append(rf"\multicolumn{{{ncols}}}{{@{{}}l}}{{{txt}}} \\")
+    lines.append(r"\midrule")
+
 
 def write_tab_main_results(data: dict, tab_dir: Path) -> None:
     ds_map = data["datasets"]
@@ -281,13 +319,14 @@ def write_tab_main_results(data: dict, tab_dir: Path) -> None:
         ("WSM-Uniform ($W_j=1/6$)", "WSM-Uniform", False),
         ("WSM-SPW (Dynamic Weights)", "WSM-SPW", False),
         (r"\textbf{Hybrid SPW + LTR (Proposed)}", "Hybrid SPW + LTR (Proposed)", True),
+        ("Hybrid SPW + LTR + Recency (22-dim)", "Hybrid SPW + LTR + Recency", False),
     ]
     lines = [
         r"\begin{table*}[t]",
         r"\centering",
-        r"\caption{Main performance comparison of WSM-Uniform, WSM-SPW, and Hybrid SPW + LTR across all four cleaned repositories (200-bug chronological test split, plus adjacent 200-bug validation split Top-1 / MRR).}",
+        r"\caption{Main single-split performance comparison of WSM-Uniform, WSM-SPW, Hybrid SPW + LTR, and Hybrid SPW + LTR + Recency on the 200-bug chronological test split and immediately preceding 200-bug validation split under strict C-1/C-2 isolation. Track~1 (Mozilla) enforces opening-time fields, opening-\texttt{Product} cohorts, and joint completion-time + assignment-history isolation; Track~2 (Eclipse IDE$^{\ddagger}$) enforces only the conservative CSV-\texttt{Changed} proxy.}",
         r"\label{tab:multi_project_results}",
-        r"\renewcommand{\arraystretch}{1.15}",
+        r"\renewcommand{\arraystretch}{1.14}",
         r"\resizebox{\textwidth}{!}{%",
         r"\begin{tabular}{@{}ll cccc cc@{}}",
         r"\toprule",
@@ -296,25 +335,27 @@ def write_tab_main_results(data: dict, tab_dir: Path) -> None:
         r"\textbf{Repository} & \textbf{Model} & \textbf{Top-1 (\%)} & \textbf{Top-3 (\%)} & \textbf{Top-5 (\%)} & \textbf{MRR} & \textbf{Top-1 (\%)} & \textbf{MRR} \\",
         r"\midrule",
     ]
-    for ds_name in DS_ORDER:
-        ts = ds_map[ds_name]["single_split_test"]
-        vs = ds_map[ds_name]["adjacent_validation_split"]
-        for idx, (label, key, is_bold) in enumerate(rows):
-            t = ts[key]
-            v = vs[key]
-            ds_col = rf"\multirow{{3}}{{*}}{{{ds_name}}}" if idx == 0 else ""
-            if is_bold:
-                lines.append(
-                    f"{ds_col} & {label} & \\textbf{{{t['top1']:.2f}}} & \\textbf{{{t['top3']:.2f}}} & "
-                    f"\\textbf{{{t['top5']:.2f}}} & \\textbf{{{t['mrr']:.4f}}} & "
-                    f"\\textbf{{{v['top1']:.2f}}} & \\textbf{{{v['mrr']:.4f}}} \\\\"
-                )
-            else:
-                lines.append(
-                    f"{ds_col} & {label} & {t['top1']:.2f} & {t['top3']:.2f} & "
-                    f"{t['top5']:.2f} & {t['mrr']:.4f} & {v['top1']:.2f} & {v['mrr']:.4f} \\\\"
-                )
-        lines.append(r"\midrule")
+    for track_idx, group in enumerate((TRACK1_ORDER, TRACK2_ORDER), start=1):
+        _emit_track_banner(lines, 8, track_idx)
+        for ds_name in group:
+            ts = ds_map[ds_name]["single_split_test"]
+            vs = ds_map[ds_name]["adjacent_validation_split"]
+            for idx, (label, key, is_bold) in enumerate(rows):
+                t = ts[key]
+                v = vs[key]
+                ds_col = rf"\multirow{{4}}{{*}}{{{DS_DISPLAY_TEX[ds_name]}}}" if idx == 0 else ""
+                if is_bold:
+                    lines.append(
+                        f"{ds_col} & {label} & \\textbf{{{t['top1']:.2f}}} & \\textbf{{{t['top3']:.2f}}} & "
+                        f"\\textbf{{{t['top5']:.2f}}} & \\textbf{{{t['mrr']:.4f}}} & "
+                        f"\\textbf{{{v['top1']:.2f}}} & \\textbf{{{v['mrr']:.4f}}} \\\\"
+                    )
+                else:
+                    lines.append(
+                        f"{ds_col} & {label} & {t['top1']:.2f} & {t['top3']:.2f} & "
+                        f"{t['top5']:.2f} & {t['mrr']:.4f} & {v['top1']:.2f} & {v['mrr']:.4f} \\\\"
+                    )
+            lines.append(r"\midrule")
     lines[-1] = r"\bottomrule"
     lines.extend([r"\end{tabular}%", r"}", r"\end{table*}"])
     (tab_dir / "tab_main_results.tex").write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -343,7 +384,7 @@ def write_tab_baselines(data: dict, tab_dir: Path) -> None:
     lines = [
         r"\begin{table*}[t]",
         r"\centering",
-        r"\caption{Comprehensive baseline comparison on identical 200-bug chronological test splits across all four repositories. Holm--Bonferroni-adjusted two-tailed paired bootstrap MRR significance markers ($^{*}p_{\mathrm{holm}}<0.05$, $^{\dagger}p_{\mathrm{holm}}<0.01$; full 95\% CIs and exact McNemar's test in Table~\ref{tab:single_split_sig}) compare Hybrid SPW + LTR vs.\ each baseline: $\uparrow$ denotes Hybrid SPW + LTR significantly outperforms the baseline; $\downarrow$ denotes the baseline significantly outperforms Hybrid SPW + LTR. Bottom rows report Stage-2 Conditional Ranking metrics ($d^* \in C_i$).}",
+        r"\caption{Comprehensive baseline comparison on identical 200-bug chronological test splits under strict C-1/C-2 isolation (Track~1: Mozilla Firefox, Mozilla Core, Thunderbird; Track~2: Eclipse IDE$^{\ddagger}$ conservative CSV-\texttt{Changed} proxy only). Holm--Bonferroni-adjusted two-tailed paired bootstrap MRR significance markers ($^{*}p_{\mathrm{holm}}<0.05$, $^{\dagger}p_{\mathrm{holm}}<0.01$; full 95\% CIs and exact McNemar's test in Table~\ref{tab:single_split_sig}) compare Hybrid SPW + LTR vs.\ each baseline: $\uparrow$ denotes Hybrid SPW + LTR significantly outperforms the baseline; $\downarrow$ denotes the baseline significantly outperforms Hybrid SPW + LTR. Bottom rows report Stage-2 Conditional Ranking metrics ($d^* \in C_i$).}",
         r"\label{tab:baselines}",
         r"\renewcommand{\arraystretch}{1.12}",
         r"\resizebox{\textwidth}{!}{%",
@@ -351,15 +392,18 @@ def write_tab_baselines(data: dict, tab_dir: Path) -> None:
         r"\toprule",
     ]
 
-    for panel_idx, (ds1, ds2) in enumerate([("Eclipse IDE", "Mozilla Firefox"), ("Mozilla Core", "Thunderbird")]):
+    panels = [
+        ("Mozilla Firefox", "Mozilla Core", r"Mozilla Firefox (Track 1: Strict)", r"Mozilla Core (Track 1: Strict)"),
+        ("Thunderbird", "Eclipse IDE", r"Thunderbird (Track 1: Strict)", r"Eclipse IDE$^{\ddagger}$ (Track 2: CSV Proxy)"),
+    ]
+    for panel_idx, (ds1, ds2, h1, h2) in enumerate(panels):
         if panel_idx > 0:
             lines.append(r"\midrule")
-        lines.append(f"& \\multicolumn{{4}}{{c}}{{\\textbf{{{ds1}}}}} & \\multicolumn{{4}}{{c}}{{\\textbf{{{ds2}}}}} \\\\")
+        lines.append(f"& \\multicolumn{{4}}{{c}}{{\\textbf{{{h1}}}}} & \\multicolumn{{4}}{{c}}{{\\textbf{{{h2}}}}} \\\\")
         lines.append(r"\cmidrule(lr){2-5} \cmidrule(lr){6-9}")
         lines.append(r"\textbf{Method} & \textbf{Top-1} & \textbf{Top-3} & \textbf{Top-5} & \textbf{MRR} & \textbf{Top-1} & \textbf{Top-3} & \textbf{Top-5} & \textbf{MRR} \\")
         lines.append(r"\midrule")
 
-        # Upper bounds
         ub1 = ds_map[ds1]["dataset_characteristics"]["single_split"]["in_train_upper_bound_pct"]
         ub2 = ds_map[ds2]["dataset_characteristics"]["single_split"]["in_train_upper_bound_pct"]
         r1 = ds_map[ds1]["single_split_test"]["Stage-1 Recall@20 (Upper Bound)"]["recall_pct"]
@@ -385,8 +429,6 @@ def write_tab_baselines(data: dict, tab_dir: Path) -> None:
                         mark = rf"$^{{\dagger{arr_b}}}$"
                     elif pv_b < 0.05:
                         mark = rf"$^{{*{arr_b}}}$"
-                    else:
-                        mark = ""
                 if is_prop:
                     cells.append(f"\\textbf{{{m['top1']:.2f}}} & \\textbf{{{m['top3']:.2f}}} & \\textbf{{{m['top5']:.2f}}} & \\textbf{{{m['mrr']:.4f}}}")
                 else:
@@ -405,12 +447,7 @@ def write_tab_baselines(data: dict, tab_dir: Path) -> None:
                 f" & {c2['cond_top1']:.2f} & {c2['cond_top3']:.2f} & {c2['cond_top5']:.2f} & {c2['cond_mrr']:.4f} \\\\"
             )
 
-    lines.extend([
-        r"\bottomrule",
-        r"\end{tabular}%",
-        r"}",
-        r"\end{table*}",
-    ])
+    lines.extend([r"\bottomrule", r"\end{tabular}%", r"}", r"\end{table*}"])
     (tab_dir / "tab_baselines.tex").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
@@ -430,34 +467,34 @@ def write_tab_ablation(data: dict, tab_dir: Path) -> None:
     lines = [
         r"\begin{table*}[t]",
         r"\centering",
-        r"\caption{5-fold expanding-window temporal CV ablation study across all four repositories (9 variants, all retrained from scratch). $\Delta\mathrm{MRR}$ and two-tailed $p_{\mathrm{strat}}\,/\,p_{\mathrm{holm}}$ compare Full LTR minus each ablated variant via fold-stratified paired bootstrap ($n=10{,}000$) with Holm--Bonferroni correction across the 8 comparisons per repository.}",
+        r"\caption{5-fold expanding-window temporal CV ablation study under strict C-1/C-2 isolation (9 variants, all retrained from scratch; Track~1 Mozilla strict vs.\ Track~2 Eclipse IDE$^{\ddagger}$ CSV proxy). $\Delta\mathrm{MRR}$ and two-tailed $p_{\mathrm{strat}}\,/\,p_{\mathrm{holm}}$ compare Full LTR minus each ablated variant via fold-stratified paired bootstrap ($n=10{,}000$) with Holm--Bonferroni correction across the 8 comparisons per repository.}",
         r"\label{tab:ablation}",
-        r"\renewcommand{\arraystretch}{1.12}",
+        r"\renewcommand{\arraystretch}{1.11}",
         r"\resizebox{\textwidth}{!}{%",
         r"\begin{tabular}{@{}ll ccc c@{}}",
         r"\toprule",
         r"\textbf{Repository} & \textbf{Variant} & \textbf{Top-1 (Mean $\pm$ Std)} & \textbf{MRR (Mean $\pm$ Std)} & $\mathbf{\Delta\mathrm{MRR}}$ \textbf{[95\% CI]} & $\mathbf{p_{\mathrm{strat}}\,/\,p_{\mathrm{holm}}}$ \\",
         r"\midrule",
     ]
-    for ds_name in DS_ORDER:
-        abl = ds_map[ds_name]["ablation_study"]["temporal_cv_5fold"]
-        summ = abl["summary"]
-        sig = abl["fold_stratified_significance_vs_full"]
-        for idx, (label, vkey, is_full) in enumerate(variants):
-            s = summ[vkey]
-            ds_col = rf"\multirow{{9}}{{*}}{{{ds_name}}}" if idx == 0 else ""
-            t1_str = f"{s['top1_mean']:.2f}$\\pm${s['top1_std']:.2f}\\%"
-            mrr_str = f"{s['mrr_mean']:.4f}$\\pm${s['mrr_std']:.4f}"
-            if is_full:
-                lines.append(f"{ds_col} & {label} & \\textbf{{{t1_str}}} & \\textbf{{{mrr_str}}} & --- & --- \\\\")
-            else:
-                dm = sig[vkey]["delta_mrr"]
-                def _nz(x: float) -> float:
-                    return 0.0 if abs(x) < 1e-12 else x
-                d_str = f"{_nz(dm['observed_diff']):+.4f} [{_nz(dm['ci_95_low']):+.4f}, {_nz(dm['ci_95_high']):+.4f}]"
-                p_str = f"{fmt_p(dm['p_value_two_tailed'])} / {fmt_p(dm['p_value_holm_two_tailed'])}"
-                lines.append(f"{ds_col} & {label} & {t1_str} & {mrr_str} & {d_str} & {p_str} \\\\")
-        lines.append(r"\midrule")
+    for track_idx, group in enumerate((TRACK1_ORDER, TRACK2_ORDER), start=1):
+        _emit_track_banner(lines, 6, track_idx)
+        for ds_name in group:
+            abl = ds_map[ds_name]["ablation_study"]["temporal_cv_5fold"]
+            summ = abl["summary"]
+            sig = abl["fold_stratified_significance_vs_full"]
+            for idx, (label, vkey, is_full) in enumerate(variants):
+                s = summ[vkey]
+                ds_col = rf"\multirow{{9}}{{*}}{{{DS_DISPLAY_TEX[ds_name]}}}" if idx == 0 else ""
+                t1_str = f"{s['top1_mean']:.2f}$\\pm${s['top1_std']:.2f}\\%"
+                mrr_str = f"{s['mrr_mean']:.4f}$\\pm${s['mrr_std']:.4f}"
+                if is_full:
+                    lines.append(f"{ds_col} & {label} & \\textbf{{{t1_str}}} & \\textbf{{{mrr_str}}} & --- & --- \\\\")
+                else:
+                    dm = sig[vkey]["delta_mrr"]
+                    d_str = f"{_nz(dm['observed_diff']):+.4f} [{_nz(dm['ci_95_low']):+.4f}, {_nz(dm['ci_95_high']):+.4f}]"
+                    p_str = f"{fmt_p(dm['p_value_two_tailed'])} / {fmt_p(dm['p_value_holm_two_tailed'])}"
+                    lines.append(f"{ds_col} & {label} & {t1_str} & {mrr_str} & {d_str} & {p_str} \\\\")
+            lines.append(r"\midrule")
     lines[-1] = r"\bottomrule"
     lines.extend([r"\end{tabular}%", r"}", r"\end{table*}"])
     (tab_dir / "tab_ablation.tex").write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -468,9 +505,9 @@ def write_tab_shap(data: dict, tab_dir: Path) -> None:
     lines = [
         r"\begin{table*}[t]",
         r"\centering",
-        r"\caption{Contextualized TreeSHAP interaction analysis across all four repositories: (Panel~A) top-5 SPW-to-candidate interaction strengths $\Phi_{j,k}$, and (Panel~B) scale comparison against main effects, candidate--candidate interactions, and a query-group-shuffled $R_1$--$R_6$ null baseline. Category main effects (Cat.~A--D) report the sum of per-feature mean $|\phi_i|$ across features in each category.}",
+        r"\caption{Contextualized TreeSHAP interaction analysis under strict C-1/C-2 isolation (Track~1 Mozilla strict vs.\ Track~2 Eclipse IDE$^{\ddagger}$ CSV proxy): (Panel~A) top-5 SPW-to-candidate interaction strengths $\Phi_{j,k}$, and (Panel~B) scale comparison against main effects, candidate--candidate interactions, and a query-group-shuffled $R_1$--$R_6$ null baseline.}",
         r"\label{tab:shap_interactions}",
-        r"\renewcommand{\arraystretch}{1.14}",
+        r"\renewcommand{\arraystretch}{1.13}",
         r"\resizebox{\textwidth}{!}{%",
         r"\begin{tabular}{@{}lllc cccc@{}}",
         r"\toprule",
@@ -488,7 +525,7 @@ def write_tab_shap(data: dict, tab_dir: Path) -> None:
         cats = ts["feature_main_effects"]["category_totals"]
         cat_str = f"{cats['Cat_D_spw_protos']:.4f} / {cats['Cat_B_interactions']:.4f}"
         for idx, item in enumerate(top5):
-            ds_col = rf"\multirow{{5}}{{*}}{{{ds_name}}}" if idx == 0 else ""
+            ds_col = rf"\multirow{{5}}{{*}}{{{DS_DISPLAY_TEX[ds_name]}}}" if idx == 0 else ""
             p_tex = PROTO_LATEX_MAP[item["proto"]]
             c_tex = FEATURE_LATEX_MAP[item["candidate_attr"]]
             val_str = f"\\textbf{{{item['interaction']:.5f}}}" if idx == 0 else f"{item['interaction']:.5f}"
@@ -510,7 +547,7 @@ def write_tab_shap(data: dict, tab_dir: Path) -> None:
         n_mrr = ts["null_shuffled_spw_baseline"]["test_set_metrics"]["mrr"]
         cats = ts["feature_main_effects"]["category_totals"]
         lines.append(
-            f"{ds_name} & {r_t5:.5f} & {n_t5:.5f} & {rat_t5:.2f}$\\times$ & {n_mrr:.4f} & "
+            f"{DS_DISPLAY_TEX[ds_name]} & {r_t5:.5f} & {n_t5:.5f} & {rat_t5:.2f}$\\times$ & {n_mrr:.4f} & "
             f"{cats['Cat_A_dev_attrs']:.4f} & {cats['Cat_B_interactions']:.4f} & "
             f"{cats['Cat_C_severity']:.4f} / {cats['Cat_D_spw_protos']:.4f} \\\\"
         )
@@ -523,7 +560,7 @@ def write_tab_sensitivity(data: dict, tab_dir: Path) -> None:
     lines = [
         r"\begin{table*}[tb]",
         r"\centering",
-        r"\caption{Temporal validation-split hyperparameter sensitivity analysis across all four repositories (zero test-set tuning): (Panel~A) Stage-1 retrieval pool size $K$ showing Recall@$K$, LTR Top-1, and LTR MRR; (Panel~B) hybrid weight $\alpha$ sweep. Default configuration ($K=20$, $\alpha=0.50$) is bolded.}",
+        r"\caption{Temporal validation-split hyperparameter sensitivity analysis under strict C-1/C-2 isolation (zero test-set tuning; Track~1 Mozilla strict vs.\ Track~2 Eclipse IDE$^{\ddagger}$ CSV proxy): (Panel~A) Stage-1 retrieval pool size $K$ showing Recall@$K$, LTR Top-1, and LTR MRR; (Panel~B) hybrid weight $\alpha$ sweep. Default configuration ($K=20$, $\alpha=0.50$) is bolded.}",
         r"\label{tab:hyperparam_k}",
         r"\renewcommand{\arraystretch}{1.14}",
         r"\resizebox{\textwidth}{!}{%",
@@ -531,7 +568,7 @@ def write_tab_sensitivity(data: dict, tab_dir: Path) -> None:
         r"\toprule",
         r"\multicolumn{13}{@{}l}{\textbf{Panel A: Temporal Validation-Split Stage-1 Candidate Pool Size $K$ Sweep}} \\",
         r"\midrule",
-        r"& \multicolumn{3}{c}{\textbf{Eclipse IDE}} & \multicolumn{3}{c}{\textbf{Mozilla Firefox}} & \multicolumn{3}{c}{\textbf{Mozilla Core}} & \multicolumn{3}{c}{\textbf{Thunderbird}} \\",
+        r"& \multicolumn{3}{c}{\textbf{Mozilla Firefox (T1)}} & \multicolumn{3}{c}{\textbf{Mozilla Core (T1)}} & \multicolumn{3}{c}{\textbf{Thunderbird (T1)}} & \multicolumn{3}{c}{\textbf{Eclipse IDE$^{\ddagger}$ (T2 Proxy)}} \\",
         r"\cmidrule(lr){2-4} \cmidrule(lr){5-7} \cmidrule(lr){8-10} \cmidrule(lr){11-13}",
         r"$\mathbf{K}$ & \textbf{R@$K$} & \textbf{Top-1} & \textbf{MRR} & \textbf{R@$K$} & \textbf{Top-1} & \textbf{MRR} & \textbf{R@$K$} & \textbf{Top-1} & \textbf{MRR} & \textbf{R@$K$} & \textbf{Top-1} & \textbf{MRR} \\",
         r"\midrule",
@@ -580,9 +617,9 @@ def write_tab_temporal_cv(data: dict, tab_dir: Path) -> None:
     lines = [
         r"\begin{table*}[t]",
         r"\centering",
-        r"\caption{5-fold expanding-window temporal cross-validation results across all four repositories: raw per-fold Top-1 (\%) / MRR, Mean $\pm$ Std, and two-tailed fold-stratified paired bootstrap ($n=10{,}000$) Holm--Bonferroni-adjusted MRR $p_{\mathrm{holm}}$ vs.\ Hybrid SPW + LTR ($\uparrow$: Hybrid SPW + LTR significantly outperforms the baseline; $\downarrow$: the baseline significantly outperforms Hybrid SPW + LTR; for +Recency, raw fold-stratified $p_{\mathrm{strat}}$ vs.\ recency-free Hybrid SPW + LTR is shown).}",
+        r"\caption{5-fold expanding-window temporal cross-validation results under strict C-1/C-2 isolation (Track~1 Mozilla strict vs.\ Track~2 Eclipse IDE$^{\ddagger}$ conservative CSV proxy): raw per-fold Top-1 (\%) / MRR, Mean $\pm$ Std, and two-tailed fold-stratified paired bootstrap ($n=10{,}000$) Holm--Bonferroni-adjusted MRR $p_{\mathrm{holm}}$ vs.\ Hybrid SPW + LTR ($\uparrow$: Hybrid SPW + LTR significantly outperforms the baseline; $\downarrow$: the baseline significantly outperforms Hybrid SPW + LTR; for +Recency, raw fold-stratified $p_{\mathrm{strat}}$ vs.\ recency-free Hybrid SPW + LTR is shown).}",
         r"\label{tab:temporal_cv}",
-        r"\renewcommand{\arraystretch}{1.12}",
+        r"\renewcommand{\arraystretch}{1.08}",
         r"\resizebox{\textwidth}{!}{%",
         r"\begin{tabular}{@{}ll ccccc cc@{}}",
         r"\toprule",
@@ -597,43 +634,48 @@ def write_tab_temporal_cv(data: dict, tab_dir: Path) -> None:
         ("Popularity", "Most-Frequent-Developer", False),
         ("kNN Voting", "kNN Majority Voting", False),
         ("SVM (Cand.)", "SVM (Candidate Space)", False),
+        ("SVM (Full Pool)", "SVM (Full Pool)", False),
         ("Alkhazi (2020) [TF-IDF Pool]", "Alkhazi et al. (2020) [TF-IDF Pool]", False),
+        ("Alkhazi (2020) [Hybrid Pool]", "Alkhazi et al. (2020) [Hybrid Pool]", False),
     ]
-    for ds_name in DS_ORDER:
-        cv = ds_map[ds_name]["temporal_cv_5fold"]
-        pf = cv["per_fold"]
-        summ = cv["summary"]
-        sig = cv["fold_stratified_cv_significance"]["comparisons"]
-        pooled_n = cv["fold_stratified_cv_significance"]["total_N"]
-        n_models = len(cv_models) + (1 if "DistilRoBERTa (Cand Space)" in summ else 0)
-        models_here = list(cv_models)
-        if "DistilRoBERTa (Cand Space)" in summ:
-            models_here.append(("DistilRoBERTa (Cand. Space)", "DistilRoBERTa (Cand Space)", False))
+    for track_idx, group in enumerate((TRACK1_ORDER, TRACK2_ORDER), start=1):
+        _emit_track_banner(lines, 9, track_idx)
+        for ds_name in group:
+            cv = ds_map[ds_name]["temporal_cv_5fold"]
+            pf = cv["per_fold"]
+            summ = cv["summary"]
+            sig = cv["fold_stratified_cv_significance"]["comparisons"]
+            pooled_n = cv["fold_stratified_cv_significance"]["total_N"]
+            models_here = list(cv_models)
+            if "DistilRoBERTa (Cand Space)" in summ:
+                models_here.append(("DistilRoBERTa (Full Pool)", "DistilRoBERTa (Full Pool)", False))
+                models_here.append(("DistilRoBERTa (Cand. Space)", "DistilRoBERTa (Cand Space)", False))
+            n_models = len(models_here)
 
-        for idx, (label, mkey, is_prop) in enumerate(models_here):
-            n_fmt = f"{pooled_n:,}".replace(",", "{,}")
-            ds_col = rf"\multirow{{{n_models}}}{{*}}{{\shortstack[l]{{{ds_name}\\($N={n_fmt}$)}}}}" if idx == 0 else ""
-            fcells = [f"{pf[mkey][fi]['top1']:.2f} / {pf[mkey][fi]['mrr']:.4f}" for fi in range(5)]
-            s = summ[mkey]
-            ms = f"{s['top1_mean']:.2f}$\\pm${s['top1_std']:.2f} / {s['mrr_mean']:.4f}$\\pm${s['mrr_std']:.4f}"
-            if is_prop:
-                p_str = "---"
-            else:
-                dm = sig[mkey]["delta_mrr"]
-                pv_c = dm.get("p_value_holm_two_tailed", dm["p_value_two_tailed"])
-                dv_c = dm["observed_diff"]
-                arr_c = r"\uparrow" if dv_c > 0 else r"\downarrow"
-                if pv_c < 0.0001:
-                    p_str = rf"$<0.0001\;{arr_c}$"
-                elif pv_c < 0.05:
-                    p_str = rf"${pv_c:.4f}\;{arr_c}$"
+            for idx, (label, mkey, is_prop) in enumerate(models_here):
+                n_fmt = f"{pooled_n:,}".replace(",", "{,}")
+                ds_col = rf"\multirow{{{n_models}}}{{*}}{{\shortstack[l]{{{DS_DISPLAY_TEX[ds_name]}\\($N={n_fmt}$)}}}}" if idx == 0 else ""
+                fcells = [f"{pf[mkey][fi]['top1']:.2f} / {pf[mkey][fi]['mrr']:.4f}" for fi in range(5)]
+                s = summ[mkey]
+                ms = f"{s['top1_mean']:.2f}$\\pm${s['top1_std']:.2f} / {s['mrr_mean']:.4f}$\\pm${s['mrr_std']:.4f}"
+                if is_prop:
+                    p_str = "---"
                 else:
-                    p_str = f"{pv_c:.4f}"
-            if is_prop:
-                lines.append(f"{ds_col} & \\textbf{{{label}}} & " + " & ".join(f"\\textbf{{{c}}}" for c in fcells) + f" & \\textbf{{{ms}}} & {p_str} \\\\")
-            else:
-                lines.append(f"{ds_col} & {label} & " + " & ".join(fcells) + f" & {ms} & {p_str} \\\\")
-        lines.append(r"\midrule")
+                    dm = sig[mkey]["delta_mrr"]
+                    pv_c = dm.get("p_value_holm_two_tailed", dm["p_value_two_tailed"])
+                    dv_c = dm["observed_diff"]
+                    arr_c = r"\uparrow" if dv_c > 0 else r"\downarrow"
+                    if pv_c < 0.0001:
+                        p_str = rf"$<0.0001\;{arr_c}$"
+                    elif pv_c < 0.05:
+                        p_str = rf"${pv_c:.4f}\;{arr_c}$"
+                    else:
+                        p_str = f"{pv_c:.4f}"
+                if is_prop:
+                    lines.append(f"{ds_col} & \\textbf{{{label}}} & " + " & ".join(f"\\textbf{{{c}}}" for c in fcells) + f" & \\textbf{{{ms}}} & {p_str} \\\\")
+                else:
+                    lines.append(f"{ds_col} & {label} & " + " & ".join(fcells) + f" & {ms} & {p_str} \\\\")
+            lines.append(r"\midrule")
 
     lines[-1] = r"\bottomrule"
     lines.extend([r"\end{tabular}%", r"}", r"\end{table*}"])
@@ -645,9 +687,9 @@ def write_tab_temporal_cv_top35(data: dict, tab_dir: Path) -> None:
     lines = [
         r"\begin{table*}[t]",
         r"\centering",
-        r"\caption{5-fold expanding-window temporal cross-validation Top-3 (\%) and Top-5 (\%) results across all four repositories (companion to Table~\ref{tab:temporal_cv}): raw per-fold Top-3 (\%) / Top-5 (\%) and Mean $\pm$ Std across identical folds and models.}",
+        r"\caption{5-fold expanding-window temporal cross-validation Top-3 (\%) and Top-5 (\%) results under strict C-1/C-2 isolation (companion to Table~\ref{tab:temporal_cv}; Track~1 Mozilla strict vs.\ Track~2 Eclipse IDE$^{\ddagger}$ CSV proxy).}",
         r"\label{tab:temporal_cv_top35}",
-        r"\renewcommand{\arraystretch}{1.12}",
+        r"\renewcommand{\arraystretch}{1.08}",
         r"\resizebox{\textwidth}{!}{%",
         r"\setlength{\tabcolsep}{4.5pt}",
         r"\begin{tabular}{@{}ll ccccc c@{}}",
@@ -663,29 +705,34 @@ def write_tab_temporal_cv_top35(data: dict, tab_dir: Path) -> None:
         ("Popularity", "Most-Frequent-Developer", False),
         ("kNN Voting", "kNN Majority Voting", False),
         ("SVM (Cand.)", "SVM (Candidate Space)", False),
+        ("SVM (Full Pool)", "SVM (Full Pool)", False),
         ("Alkhazi (2020) [TF-IDF Pool]", "Alkhazi et al. (2020) [TF-IDF Pool]", False),
+        ("Alkhazi (2020) [Hybrid Pool]", "Alkhazi et al. (2020) [Hybrid Pool]", False),
     ]
-    for ds_name in DS_ORDER:
-        cv = ds_map[ds_name]["temporal_cv_5fold"]
-        pf = cv["per_fold"]
-        summ = cv["summary"]
-        pooled_n = cv["fold_stratified_cv_significance"]["total_N"]
-        models_here = list(cv_models)
-        if "DistilRoBERTa (Cand Space)" in summ:
-            models_here.append(("DistilRoBERTa (Cand. Space)", "DistilRoBERTa (Cand Space)", False))
-        n_models = len(models_here)
+    for track_idx, group in enumerate((TRACK1_ORDER, TRACK2_ORDER), start=1):
+        _emit_track_banner(lines, 8, track_idx)
+        for ds_name in group:
+            cv = ds_map[ds_name]["temporal_cv_5fold"]
+            pf = cv["per_fold"]
+            summ = cv["summary"]
+            pooled_n = cv["fold_stratified_cv_significance"]["total_N"]
+            models_here = list(cv_models)
+            if "DistilRoBERTa (Cand Space)" in summ:
+                models_here.append(("DistilRoBERTa (Full Pool)", "DistilRoBERTa (Full Pool)", False))
+                models_here.append(("DistilRoBERTa (Cand. Space)", "DistilRoBERTa (Cand Space)", False))
+            n_models = len(models_here)
 
-        for idx, (label, mkey, is_prop) in enumerate(models_here):
-            n_fmt = f"{pooled_n:,}".replace(",", "{,}")
-            ds_col = rf"\multirow{{{n_models}}}{{*}}{{\shortstack[l]{{{ds_name}\\($N={n_fmt}$)}}}}" if idx == 0 else ""
-            fcells = [f"{pf[mkey][fi]['top3']:.2f} / {pf[mkey][fi]['top5']:.2f}" for fi in range(5)]
-            s = summ[mkey]
-            ms = f"{s['top3_mean']:.2f}$\\pm${s['top3_std']:.2f}\\,/\\,{s['top5_mean']:.2f}$\\pm${s['top5_std']:.2f}"
-            if is_prop:
-                lines.append(f"{ds_col} & \\textbf{{{label}}} & " + " & ".join(f"\\textbf{{{c}}}" for c in fcells) + f" & \\textbf{{{ms}}} \\\\")
-            else:
-                lines.append(f"{ds_col} & {label} & " + " & ".join(fcells) + f" & {ms} \\\\")
-        lines.append(r"\midrule")
+            for idx, (label, mkey, is_prop) in enumerate(models_here):
+                n_fmt = f"{pooled_n:,}".replace(",", "{,}")
+                ds_col = rf"\multirow{{{n_models}}}{{*}}{{\shortstack[l]{{{DS_DISPLAY_TEX[ds_name]}\\($N={n_fmt}$)}}}}" if idx == 0 else ""
+                fcells = [f"{pf[mkey][fi]['top3']:.2f} / {pf[mkey][fi]['top5']:.2f}" for fi in range(5)]
+                s = summ[mkey]
+                ms = f"{s['top3_mean']:.2f}$\\pm${s['top3_std']:.2f}\\,/\\,{s['top5_mean']:.2f}$\\pm${s['top5_std']:.2f}"
+                if is_prop:
+                    lines.append(f"{ds_col} & \\textbf{{{label}}} & " + " & ".join(f"\\textbf{{{c}}}" for c in fcells) + f" & \\textbf{{{ms}}} \\\\")
+                else:
+                    lines.append(f"{ds_col} & {label} & " + " & ".join(fcells) + f" & {ms} \\\\")
+            lines.append(r"\midrule")
 
     lines[-1] = r"\bottomrule"
     lines.extend([r"\end{tabular}%", r"}", r"\end{table*}"])
@@ -698,7 +745,7 @@ def write_tab_latency(data: dict, tab_dir: Path) -> None:
         ("SBERT Bug Encoding", "sbert_encode"),
         ("TF-IDF Vectorization", "tfidf_transform"),
         ("Dense Index Search", "dense_search"),
-        ("Sparse Index Search + Top-$K$", "sparse_search"),
+        ("Sparse Index Search + C-1 Mask + Top-$K$", "sparse_search"),
         ("SPW Prototype Scoring", "spw_prototype_scoring"),
         ("Candidate \\& Feature Construction", "candidate_feature_construction"),
         ("XGBRanker Prediction", "xgb_predict"),
@@ -706,7 +753,7 @@ def write_tab_latency(data: dict, tab_dir: Path) -> None:
     lines = [
         r"\begin{table*}[tb]",
         r"\centering",
-        r"\caption{Hardware-verified single-query CPU inference latency (\texttt{batch\_size=1}, Intel Core Ultra 5 125U, CPU-only), reported as Mean / p95 (ms): (Panel~A) 7-stage breakdown and baseline model comparison at $K=20$; (Panel~B) end-to-end Hybrid SPW + LTR latency across $K \in \{5, 10, 15, 20, 25, 30\}$.}",
+        r"\caption{Hardware-verified single-query CPU inference latency (\texttt{batch\_size=1}, Intel Core Ultra 5 125U, CPU-only) under strict C-1 isolation, reported as Mean / p95 (ms): (Panel~A) 7-stage breakdown and baseline model comparison at $K=20$; (Panel~B) end-to-end Hybrid SPW + LTR latency across $K \in \{5, 10, 15, 20, 25, 30\}$.}",
         r"\label{tab:latency_breakdown}",
         r"\renewcommand{\arraystretch}{1.12}",
         r"\resizebox{\textwidth}{!}{%",
@@ -714,7 +761,7 @@ def write_tab_latency(data: dict, tab_dir: Path) -> None:
         r"\toprule",
         r"\multicolumn{5}{@{}l}{\textbf{Panel A: Per-Stage Breakdown \& Baseline Comparison at $K=20$ (Mean / p95 ms)}} \\",
         r"\midrule",
-        r"\textbf{Pipeline Stage / Model} & \textbf{Eclipse IDE} & \textbf{Mozilla Firefox} & \textbf{Mozilla Core} & \textbf{Thunderbird} \\",
+        r"\textbf{Pipeline Stage / Model} & \textbf{Mozilla Firefox (T1)} & \textbf{Mozilla Core (T1)} & \textbf{Thunderbird (T1)} & \textbf{Eclipse IDE$^{\ddagger}$ (T2 Proxy)} \\",
         r"\midrule",
     ]
     for label, skey in stages:
@@ -728,7 +775,7 @@ def write_tab_latency(data: dict, tab_dir: Path) -> None:
         f"{ds_map[ds]['latency_benchmark']['ltr_by_k']['20']['similarity_search']['p95_ms']:.2f}"
         for ds in DS_ORDER
     ]
-    lines.append(r"Similarity Search Subtotal (Dense + Sparse) & " + " & ".join(sim_cells) + r" \\")
+    lines.append(r"Similarity Search Subtotal (Dense + Sparse + C-1 Mask) & " + " & ".join(sim_cells) + r" \\")
     lines.append(r"\midrule")
     tot_cells = [
         f"\\textbf{{{ds_map[ds]['latency_benchmark']['ltr_by_k']['20']['total_e2e']['mean_ms']:.2f} / "
@@ -774,7 +821,7 @@ def write_tab_latency(data: dict, tab_dir: Path) -> None:
                 k_cells.append(f"\\textbf{{{e2e['mean_ms']:.2f} / {e2e['p95_ms']:.2f}}}")
             else:
                 k_cells.append(f"{e2e['mean_ms']:.2f} / {e2e['p95_ms']:.2f}")
-        k_label = r"\textbf{K = 20 (Default)}" if k == 20 else f"$K = {k}$"
+        k_label = r"$\mathbf{K = 20}$ \textbf{(Default)}" if k == 20 else f"$K = {k}$"
         lines.append(f"{k_label} & " + " & ".join(k_cells) + r" \\")
 
     lines.extend([r"\bottomrule", r"\end{tabular}%", r"}", r"\end{table*}"])
@@ -786,9 +833,9 @@ def write_tab_cv_significance(data: dict, tab_dir: Path) -> None:
     lines = [
         r"\begin{table*}[t]",
         r"\centering",
-        r"\caption{5-fold expanding-window temporal CV paired significance tests (fold-stratified paired bootstrap, $n=10{,}000$ resamples): (Panel~A) Hybrid SPW + LTR (Proposed) minus competitive baselines with Holm--Bonferroni-adjusted two-tailed $p_{\mathrm{holm}}$; (Panel~B) head-to-head Hybrid SPW + LTR + Recency (22-dim) minus recency-free Hybrid SPW + LTR and Alkhazi et al.\ (2020) with raw two-tailed $p_{\mathrm{strat}}$.}",
+        r"\caption{5-fold expanding-window temporal CV paired significance tests under strict C-1/C-2 isolation (fold-stratified paired bootstrap, $n=10{,}000$ resamples; Track~1 Mozilla strict vs.\ Track~2 Eclipse IDE$^{\ddagger}$ CSV proxy): (Panel~A) Hybrid SPW + LTR (Proposed) minus competitive baselines with Holm--Bonferroni-adjusted two-tailed $p_{\mathrm{holm}}$; (Panel~B) head-to-head Hybrid SPW + LTR + Recency (22-dim) minus recency-free Hybrid SPW + LTR and Alkhazi et al.\ (2020) with raw two-tailed $p_{\mathrm{strat}}$.}",
         r"\label{tab:cv_significance}",
-        r"\renewcommand{\arraystretch}{1.10}",
+        r"\renewcommand{\arraystretch}{1.04}",
         r"\resizebox{\textwidth}{!}{%",
         r"\begin{tabular}{@{}ll cc cc@{}}",
         r"\toprule",
@@ -803,7 +850,9 @@ def write_tab_cv_significance(data: dict, tab_dir: Path) -> None:
         ("Popularity", "Most-Frequent-Developer"),
         ("kNN Voting", "kNN Majority Voting"),
         ("SVM (Cand.)", "SVM (Candidate Space)"),
+        ("SVM (Full Pool)", "SVM (Full Pool)"),
         ("Alkhazi (2020) [TF-IDF Pool]", "Alkhazi et al. (2020) [TF-IDF Pool]"),
+        ("Alkhazi (2020) [Hybrid Pool]", "Alkhazi et al. (2020) [Hybrid Pool]"),
     ]
     for ds_name in DS_ORDER:
         cv = ds_map[ds_name]["temporal_cv_5fold"]
@@ -813,15 +862,16 @@ def write_tab_cv_significance(data: dict, tab_dir: Path) -> None:
         n_fmt = f"{pooled_n:,}".replace(",", "{,}")
         models_here = list(panel_a_models)
         if "DistilRoBERTa (Cand Space)" in comps:
+            models_here.append(("DistilRoBERTa (Full Pool)", "DistilRoBERTa (Full Pool)"))
             models_here.append(("DistilRoBERTa (Cand. Space)", "DistilRoBERTa (Cand Space)"))
         n_rows = len(models_here)
         for idx, (label, mkey) in enumerate(models_here):
-            ds_col = rf"\multirow{{{n_rows}}}{{*}}{{\shortstack[l]{{{ds_name}\\($N={n_fmt}$)}}}}" if idx == 0 else ""
+            ds_col = rf"\multirow{{{n_rows}}}{{*}}{{\shortstack[l]{{{DS_DISPLAY_TEX[ds_name]}\\($N={n_fmt}$)}}}}" if idx == 0 else ""
             dt = comps[mkey]["delta_top1_pp"]
             dm = comps[mkey]["delta_mrr"]
-            dt_str = f"{dt['observed_diff']:+.2f} [{dt['ci_95_low']:+.2f}, {dt['ci_95_high']:+.2f}]"
+            dt_str = f"{_nz(dt['observed_diff']):+.2f} [{_nz(dt['ci_95_low']):+.2f}, {_nz(dt['ci_95_high']):+.2f}]"
             pt_str = f"{fmt_p(dt['p_value_two_tailed'])} / {fmt_p(dt['p_value_holm_two_tailed'])}"
-            dm_str = f"{dm['observed_diff']:+.4f} [{dm['ci_95_low']:+.4f}, {dm['ci_95_high']:+.4f}]"
+            dm_str = f"{_nz(dm['observed_diff']):+.4f} [{_nz(dm['ci_95_low']):+.4f}, {_nz(dm['ci_95_high']):+.4f}]"
             pm_str = f"{fmt_p(dm['p_value_two_tailed'])} / {fmt_p(dm['p_value_holm_two_tailed'])}"
             lines.append(f"{ds_col} & {label} & {dt_str} & {pt_str} & {dm_str} & {pm_str} \\\\")
         lines.append(r"\midrule")
@@ -843,12 +893,12 @@ def write_tab_cv_significance(data: dict, tab_dir: Path) -> None:
         n_fmt = f"{pooled_n:,}".replace(",", "{,}")
         rec = cv["recency_head_to_head_significance"]["fold_stratified"]
         for idx, (label, mkey) in enumerate(panel_b_models):
-            ds_col = rf"\multirow{{3}}{{*}}{{\shortstack[l]{{{ds_name}\\($N={n_fmt}$)}}}}" if idx == 0 else ""
+            ds_col = rf"\multirow{{3}}{{*}}{{\shortstack[l]{{{DS_DISPLAY_TEX[ds_name]}\\($N={n_fmt}$)}}}}" if idx == 0 else ""
             dt = rec[mkey]["delta_top1_pp"]
             dm = rec[mkey]["delta_mrr"]
-            dt_str = f"{dt['observed_diff']:+.2f} [{dt['ci_95_low']:+.2f}, {dt['ci_95_high']:+.2f}]"
+            dt_str = f"{_nz(dt['observed_diff']):+.2f} [{_nz(dt['ci_95_low']):+.2f}, {_nz(dt['ci_95_high']):+.2f}]"
             pt_str = fmt_p(dt["p_value_two_tailed"])
-            dm_str = f"{dm['observed_diff']:+.4f} [{dm['ci_95_low']:+.4f}, {dm['ci_95_high']:+.4f}]"
+            dm_str = f"{_nz(dm['observed_diff']):+.4f} [{_nz(dm['ci_95_low']):+.4f}, {_nz(dm['ci_95_high']):+.4f}]"
             pm_str = fmt_p(dm["p_value_two_tailed"])
             lines.append(f"{ds_col} & {label} & {dt_str} & {pt_str} & {dm_str} & {pm_str} \\\\")
         lines.append(r"\midrule")
@@ -863,7 +913,7 @@ def write_tab_conditional_stage2(data: dict, tab_dir: Path) -> None:
     lines = [
         r"\begin{table*}[tb]",
         r"\centering",
-        r"\caption{Stage-2 Conditional Ranking Fidelity restricted strictly to queries whose true resolver is captured in the Stage-1 candidate pool ($d^* \in C_i$, $K=20$) across both the 200-bug held-out test split and pooled 5-fold expanding-window temporal CV.}",
+        r"\caption{Stage-2 Conditional Ranking Fidelity restricted strictly to queries whose true resolver is captured in the Stage-1 candidate pool ($d^* \in C_i$, $K=20$) under strict C-1/C-2 isolation (Track~1 Mozilla strict vs.\ Track~2 Eclipse IDE$^{\ddagger}$ CSV proxy).}",
         r"\label{tab:conditional_stage2}",
         r"\renewcommand{\arraystretch}{1.14}",
         r"\resizebox{\textwidth}{!}{%",
@@ -878,30 +928,32 @@ def write_tab_conditional_stage2(data: dict, tab_dir: Path) -> None:
         (r"\textbf{Hybrid SPW + LTR}", "Hybrid SPW + LTR (Proposed)", True),
         ("Hybrid SPW + LTR + Recency", "Hybrid SPW + LTR + Recency", False),
     ]
-    for ds_name in DS_ORDER:
-        ss_cond = ds_map[ds_name]["single_split_conditional_stage2"]
-        cv_cond = ds_map[ds_name]["temporal_cv_5fold"]["conditional_stage2"]
-        for idx, (label, mkey, is_bold) in enumerate(models):
-            ds_col = rf"\multirow{{2}}{{*}}{{{ds_name}}}" if idx == 0 else ""
-            s = ss_cond[mkey]
-            c = cv_cond[mkey]["pooled"]
-            s_cap = f"{s['n_captured']}/{s['n_total']} ({s['stage1_recall_pct']:.2f}\\%)"
-            c_cap = f"{c['n_captured']:,}/{c['n_total']:,} ({c['stage1_recall_pct']:.2f}\\%)".replace(",", "{,}")
-            if is_bold:
-                lines.append(
-                    f"{ds_col} & {label} & {s_cap} & \\textbf{{{s['cond_top1']:.2f}}} & \\textbf{{{s['cond_top3']:.2f}}} & "
-                    f"\\textbf{{{s['cond_top5']:.2f}}} & \\textbf{{{s['cond_mrr']:.4f}}} & \\textbf{{{s['cond_top1_miss_rate']:.2f}}} & "
-                    f"{c_cap} & \\textbf{{{c['cond_top1']:.2f}}} & \\textbf{{{c['cond_top3']:.2f}}} & "
-                    f"\\textbf{{{c['cond_top5']:.2f}}} & \\textbf{{{c['cond_mrr']:.4f}}} & \\textbf{{{c['cond_top1_miss_rate']:.2f}}} \\\\"
-                )
-            else:
-                lines.append(
-                    f"{ds_col} & {label} & {s_cap} & {s['cond_top1']:.2f} & {s['cond_top3']:.2f} & "
-                    f"{s['cond_top5']:.2f} & {s['cond_mrr']:.4f} & {s['cond_top1_miss_rate']:.2f} & "
-                    f"{c_cap} & {c['cond_top1']:.2f} & {c['cond_top3']:.2f} & "
-                    f"{c['cond_top5']:.2f} & {c['cond_mrr']:.4f} & {c['cond_top1_miss_rate']:.2f} \\\\"
-                )
-        lines.append(r"\midrule")
+    for track_idx, group in enumerate((TRACK1_ORDER, TRACK2_ORDER), start=1):
+        _emit_track_banner(lines, 14, track_idx)
+        for ds_name in group:
+            ss_cond = ds_map[ds_name]["single_split_conditional_stage2"]
+            cv_cond = ds_map[ds_name]["temporal_cv_5fold"]["conditional_stage2"]
+            for idx, (label, mkey, is_bold) in enumerate(models):
+                ds_col = rf"\multirow{{2}}{{*}}{{{DS_DISPLAY_TEX[ds_name]}}}" if idx == 0 else ""
+                s = ss_cond[mkey]
+                c = cv_cond[mkey]["pooled"]
+                s_cap = f"{s['n_captured']}/{s['n_total']} ({s['stage1_recall_pct']:.2f}\\%)"
+                c_cap = f"{c['n_captured']:,}/{c['n_total']:,} ({c['stage1_recall_pct']:.2f}\\%)".replace(",", "{,}")
+                if is_bold:
+                    lines.append(
+                        f"{ds_col} & {label} & {s_cap} & \\textbf{{{s['cond_top1']:.2f}}} & \\textbf{{{s['cond_top3']:.2f}}} & "
+                        f"\\textbf{{{s['cond_top5']:.2f}}} & \\textbf{{{s['cond_mrr']:.4f}}} & \\textbf{{{s['cond_top1_miss_rate']:.2f}}} & "
+                        f"{c_cap} & \\textbf{{{c['cond_top1']:.2f}}} & \\textbf{{{c['cond_top3']:.2f}}} & "
+                        f"\\textbf{{{c['cond_top5']:.2f}}} & \\textbf{{{c['cond_mrr']:.4f}}} & \\textbf{{{c['cond_top1_miss_rate']:.2f}}} \\\\"
+                    )
+                else:
+                    lines.append(
+                        f"{ds_col} & {label} & {s_cap} & {s['cond_top1']:.2f} & {s['cond_top3']:.2f} & "
+                        f"{s['cond_top5']:.2f} & {s['cond_mrr']:.4f} & {s['cond_top1_miss_rate']:.2f} & "
+                        f"{c_cap} & {c['cond_top1']:.2f} & {c['cond_top3']:.2f} & "
+                        f"{c['cond_top5']:.2f} & {c['cond_mrr']:.4f} & {c['cond_top1_miss_rate']:.2f} \\\\"
+                    )
+            lines.append(r"\midrule")
 
     lines[-1] = r"\bottomrule"
     lines.extend([r"\end{tabular}%", r"}", r"\end{table*}"])
@@ -913,7 +965,7 @@ def write_tab_single_split_significance(data: dict, tab_dir: Path) -> None:
     lines = [
         r"\begin{table*}[t]",
         r"\centering",
-        r"\caption{200-bug held-out chronological single-split paired significance tests across all four repositories: Hybrid SPW + LTR (Proposed) minus each comparator using paired bootstrap ($n=10{,}000$ resamples) with 95\% CIs, raw two-tailed $p_{\mathrm{boot}}$, Holm--Bonferroni-adjusted two-tailed $p_{\mathrm{holm}}$ across all 13 baseline comparisons per repository (raw $p_{\mathrm{boot}}$ for the +Recency extension), and exact two-tailed McNemar's Top-1 test $p_{\mathrm{McN}}$ with discordant counts ($n_{10}$: LTR only correct; $n_{01}$: comparator only correct).}",
+        r"\caption{200-bug held-out chronological single-split paired significance tests under strict C-1/C-2 isolation (Track~1 Mozilla strict vs.\ Track~2 Eclipse IDE$^{\ddagger}$ CSV proxy): Hybrid SPW + LTR (Proposed) minus each comparator using paired bootstrap ($n=10{,}000$ resamples) with 95\% CIs, raw two-tailed $p_{\mathrm{boot}}$, Holm--Bonferroni-adjusted two-tailed $p_{\mathrm{holm}}$ across all 13 baseline comparisons per repository (raw $p_{\mathrm{boot}}$ for +Recency), and exact two-tailed McNemar's Top-1 test $p_{\mathrm{McN}}$ ($n_{10}$: LTR only correct; $n_{01}$: comparator only correct).}",
         r"\label{tab:single_split_sig}",
         r"\renewcommand{\arraystretch}{0.94}",
         r"\resizebox{\textwidth}{!}{%",
@@ -942,16 +994,16 @@ def write_tab_single_split_significance(data: dict, tab_dir: Path) -> None:
         ss = ds_map[ds_name]["single_split_significance"]
         n_rows = len(comparators)
         for idx, (label, mkey) in enumerate(comparators):
-            ds_col = rf"\multirow{{{n_rows}}}{{*}}{{\shortstack[l]{{{ds_name}\\($N=200$)}}}}" if idx == 0 else ""
+            ds_col = rf"\multirow{{{n_rows}}}{{*}}{{\shortstack[l]{{{DS_DISPLAY_TEX[ds_name]}\\($N=200$)}}}}" if idx == 0 else ""
             entry = ss[mkey]
             dt = entry["paired_bootstrap"]["delta_top1_pp"]
             dm = entry["paired_bootstrap"]["delta_mrr"]
             mc = entry["mcnemar"]
-            dt_str = f"{dt['observed_diff']:+.2f} [{dt['ci_95_low']:+.2f}, {dt['ci_95_high']:+.2f}]"
+            dt_str = f"{_nz(dt['observed_diff']):+.2f} [{_nz(dt['ci_95_low']):+.2f}, {_nz(dt['ci_95_high']):+.2f}]"
             pt_holm = dt.get("p_value_holm_two_tailed")
             pt_str = f"{fmt_p(dt['p_value_two_tailed'])} / {fmt_p(pt_holm)}" if pt_holm is not None else f"{fmt_p(dt['p_value_two_tailed'])} / ---"
             mc_str = f"{fmt_p(mc['p_value_exact'])} ({mc['n10_proposed_only']}/{mc['n01_baseline_only']})"
-            dm_str = f"{dm['observed_diff']:+.4f} [{dm['ci_95_low']:+.4f}, {dm['ci_95_high']:+.4f}]"
+            dm_str = f"{_nz(dm['observed_diff']):+.4f} [{_nz(dm['ci_95_low']):+.4f}, {_nz(dm['ci_95_high']):+.4f}]"
             pm_holm = dm.get("p_value_holm_two_tailed")
             pm_str = f"{fmt_p(dm['p_value_two_tailed'])} / {fmt_p(pm_holm)}" if pm_holm is not None else f"{fmt_p(dm['p_value_two_tailed'])} / ---"
             lines.append(f"{ds_col} & {label} & {dt_str} & {pt_str} & {mc_str} & {dm_str} & {pm_str} \\\\")

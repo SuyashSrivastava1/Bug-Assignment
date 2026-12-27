@@ -6,9 +6,9 @@ LambdaMART (XGBRanker) with standard handcrafted bug/developer features
 (TF-IDF similarity, component/product match, developer activity/recency/experience)
 without Semantic Prototype Weighting (SPW) or dense neural embeddings.
 
-Enforces strict temporal isolation: all features for query bug B_i are
-computed exclusively from historical bugs with created_at < B_i.created_at
-(and closed_at < B_i.created_at for fix-time calculations).
+Enforces centralized C-1 strict completion-time temporal isolation via
+`TemporalEligibilityContext` across Stage-1 TF-IDF retrieval, candidate developer
+attribution, experience, component/product counts, 30d/90d recency, and mean fix time.
 """
 
 from __future__ import annotations
@@ -19,6 +19,7 @@ from pathlib import Path
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
+from src.evaluation.temporal_eligibility import TemporalEligibilityContext
 from src.models.ltr_trainer import LTRTrainer
 
 
@@ -60,20 +61,23 @@ class AlkhaziLTRBaseline:
         self._has_timestamps: bool = False
         self._train_created_arr: np.ndarray = np.empty(0, dtype=np.float64)
         self._default_fix_time: float = 24.0
+        self._temporal_ctx: TemporalEligibilityContext | None = None
+        self._current_resolved_state: tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray] | None = None
 
-        # Per-developer sorted temporal indices
+        # Untimestamped fallback structures
         self._dev_ids: list[int] = []
         self._dev_idx_arr: dict[int, np.ndarray] = {}
-        self._dev_created_arr: dict[int, np.ndarray] = {}
-        self._dev_closed_ts_sorted: dict[int, np.ndarray] = {}
-        self._dev_closed_ft_cumsum: dict[int, np.ndarray] = {}
         self._dev_comp_idx_arr: dict[int, dict[str, np.ndarray]] = {}
         self._dev_prod_idx_arr: dict[int, dict[str, np.ndarray]] = {}
-        self._dev_comp_ts_arr: dict[int, dict[str, np.ndarray]] = {}
-        self._dev_prod_ts_arr: dict[int, dict[str, np.ndarray]] = {}
 
-    def fit(self, train_bugs: list, resolutions: dict) -> None:
-        """Fit TF-IDF and build zero-leakage temporal developer indices strictly on train_bugs."""
+    def fit(
+        self,
+        train_bugs: list,
+        resolutions: dict,
+        temporal_context: TemporalEligibilityContext | None = None,
+        id_to_name: dict[int, str] | None = None,
+    ) -> None:
+        """Fit TF-IDF and attach centralized strict temporal eligibility context on train_bugs."""
         self._train_bugs = train_bugs
         self._resolutions = resolutions
         self._bug_id_to_idx = {b.id: idx for idx, b in enumerate(train_bugs)}
@@ -84,12 +88,23 @@ class AlkhaziLTRBaseline:
             dtype=np.float64,
         )
 
-        valid_fts = [
-            getattr(b, "fix_time_hours", 24.0)
-            for b in train_bugs
-            if getattr(b, "fix_time_hours", 0.0) > 0.0
-        ]
-        self._default_fix_time = float(np.median(valid_fts)) if valid_fts else 24.0
+        if temporal_context is not None:
+            if temporal_context.n_bugs != len(train_bugs):
+                raise ValueError(
+                    f"TemporalEligibilityContext length ({temporal_context.n_bugs}) "
+                    f"does not match train_bugs ({len(train_bugs)})."
+                )
+            self._temporal_ctx = temporal_context
+            self._has_timestamps = True
+            self._default_fix_time = temporal_context.default_fix_time_hours
+        elif self._has_timestamps:
+            self._temporal_ctx = TemporalEligibilityContext.from_conservative_closure_proxy(
+                "inline", train_bugs, resolutions, id_to_name
+            )
+            self._default_fix_time = self._temporal_ctx.default_fix_time_hours
+        else:
+            self._temporal_ctx = None
+            self._default_fix_time = 24.0
 
         dev_indices: dict[int, list[int]] = {}
         for idx, b in enumerate(train_bugs):
@@ -99,49 +114,35 @@ class AlkhaziLTRBaseline:
 
         self._dev_ids = sorted(dev_indices.keys())
         self._dev_idx_arr = {}
-        self._dev_created_arr = {}
-        self._dev_closed_ts_sorted = {}
-        self._dev_closed_ft_cumsum = {}
         self._dev_comp_idx_arr = {}
         self._dev_prod_idx_arr = {}
-        self._dev_comp_ts_arr = {}
-        self._dev_prod_ts_arr = {}
 
         for did, idxs in dev_indices.items():
-            if self._has_timestamps:
-                ordered_pairs = sorted(
-                    (float(getattr(train_bugs[i], "created_at", 0.0)), i)
-                    for i in idxs
-                )
-                self._dev_created_arr[did] = np.array([p[0] for p in ordered_pairs], dtype=np.float64)
-                self._dev_idx_arr[did] = np.array([p[1] for p in ordered_pairs], dtype=np.int32)
-            else:
-                self._dev_idx_arr[did] = np.array(idxs, dtype=np.int32)
-                self._dev_created_arr[did] = np.zeros(len(idxs), dtype=np.float64)
-            closed_pairs = sorted(
-                (float(getattr(train_bugs[i], "closed_at", 0.0)), float(getattr(train_bugs[i], "fix_time_hours", 24.0)))
-                for i in idxs
-            )
-            self._dev_closed_ts_sorted[did] = np.array([p[0] for p in closed_pairs], dtype=np.float64)
-            fts = np.array([p[1] for p in closed_pairs], dtype=np.float64)
-            csum = np.zeros(len(fts) + 1, dtype=np.float64)
-            csum[1:] = np.cumsum(fts)
-            self._dev_closed_ft_cumsum[did] = csum
-
+            self._dev_idx_arr[did] = np.array(idxs, dtype=np.int32)
             comp_map: dict[str, list[int]] = {}
             prod_map: dict[str, list[int]] = {}
-            comp_ts_map: dict[str, list[float]] = {}
-            prod_ts_map: dict[str, list[float]] = {}
             for i in idxs:
-                ts_i = float(getattr(train_bugs[i], "created_at", 0.0))
-                comp_map.setdefault(train_bugs[i].module, []).append(i)
-                prod_map.setdefault(getattr(train_bugs[i], "product", ""), []).append(i)
-                comp_ts_map.setdefault(train_bugs[i].module, []).append(ts_i)
-                prod_ts_map.setdefault(getattr(train_bugs[i], "product", ""), []).append(ts_i)
+                if train_bugs[i].module:
+                    comp_map.setdefault(train_bugs[i].module, []).append(i)
+                p = getattr(train_bugs[i], "product", "")
+                if p:
+                    prod_map.setdefault(p, []).append(i)
             self._dev_comp_idx_arr[did] = {c: np.array(sorted(v), dtype=np.int32) for c, v in comp_map.items()}
             self._dev_prod_idx_arr[did] = {p: np.array(sorted(v), dtype=np.int32) for p, v in prod_map.items()}
-            self._dev_comp_ts_arr[did] = {c: np.array(sorted(v), dtype=np.float64) for c, v in comp_ts_map.items()}
-            self._dev_prod_ts_arr[did] = {p: np.array(sorted(v), dtype=np.float64) for p, v in prod_ts_map.items()}
+
+    def _resolve_state(
+        self,
+        bug,
+        bug_idx: int | None,
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray] | None:
+        if self._temporal_ctx is None or not self._has_timestamps:
+            return None
+        query_ts = float(getattr(bug, "created_at", 0.0))
+        if query_ts > 0.0:
+            return self._temporal_ctx.resolve_at(query_ts, exclude_idx=bug_idx)
+        if bug_idx is not None:
+            return self._temporal_ctx.resolve_at(0.0, exclude_idx=bug_idx)
+        return self._temporal_ctx.resolve_at(float("inf"), exclude_idx=None)
 
     def _extract_features_for_bug(
         self,
@@ -151,108 +152,120 @@ class AlkhaziLTRBaseline:
         top_k_indices: np.ndarray,
         cand_ids: list[int],
     ) -> np.ndarray:
-        """Extract 15-dim handcrafted feature matrix for `cand_ids`."""
+        """Extract 15-dim handcrafted feature matrix for `cand_ids` under strict C-1 isolation."""
+        state = self._current_resolved_state
+        if state is None and self._temporal_ctx is not None and self._has_timestamps:
+            state = self._resolve_state(bug, bug_idx)
+
+        obs_dev_ids = state[0] if state is not None else None
+        ft_valid = state[2] if state is not None else None
+        ft_hours = state[3] if state is not None else None
+
         topk_freq: dict[int, int] = {}
         topk_sim_sum: dict[int, float] = {}
         for idx in top_k_indices:
             s_val = float(sims[idx])
             if s_val < 0:
                 continue
-            did = self._resolutions.get(self._train_bugs[idx].id)
-            if did is not None:
-                topk_freq[did] = topk_freq.get(did, 0) + 1
-                topk_sim_sum[did] = topk_sim_sum.get(did, 0.0) + s_val
+            if obs_dev_ids is not None:
+                did = int(obs_dev_ids[idx])
+                if did <= 0:
+                    continue
+            else:
+                did = self._resolutions.get(self._train_bugs[idx].id)
+                if did is None:
+                    continue
+            topk_freq[did] = topk_freq.get(did, 0) + 1
+            topk_sim_sum[did] = topk_sim_sum.get(did, 0.0) + s_val
 
         query_ts = float(getattr(bug, "created_at", 0.0))
-        use_strict_ts = self._has_timestamps and query_ts > 0.0
-        if not use_strict_ts and bug_idx is None:
+        if state is not None and query_ts <= 0.0 and bug_idx is None:
             query_ts = float("inf")
 
         rows = []
+        if state is not None and self._temporal_ctx is not None:
+            q_comp = getattr(bug, "module", "")
+            q_prod = getattr(bug, "product", "")
+            for did in cand_ids:
+                valid, exp, mean_ft, _, comp_m, comp_cnt, prod_cnt, c30, c90, recency_days = (
+                    self._temporal_ctx.get_dev_stats(
+                        did, q_comp, q_prod, query_ts, obs_dev_ids, ft_valid, ft_hours
+                    )
+                )
+                if len(valid) > 0:
+                    dev_sims = sims[valid]
+                    sim_max = float(dev_sims.max())
+                    sim_mean = float(dev_sims.mean())
+                    if len(dev_sims) <= 5:
+                        sim_top5_mean = sim_mean
+                    else:
+                        sim_top5_mean = float(np.partition(dev_sims, -5)[-5:].mean())
+                else:
+                    sim_max = 0.0
+                    sim_mean = 0.0
+                    sim_top5_mean = 0.0
+
+                comp_match = 1.0 if comp_m else 0.0
+                comp_ratio = (comp_cnt / exp) if exp > 0.0 else 0.0
+                prod_match = 1.0 if prod_cnt > 0.0 else 0.0
+
+                rows.append([
+                    sim_max,
+                    sim_mean,
+                    sim_top5_mean,
+                    float(topk_freq.get(did, 0)),
+                    float(topk_sim_sum.get(did, 0.0)),
+                    comp_match,
+                    comp_cnt,
+                    comp_ratio,
+                    prod_match,
+                    prod_cnt,
+                    exp,
+                    float(c30),
+                    float(c90),
+                    float(recency_days),
+                    float(mean_ft),
+                ])
+            return np.array(rows, dtype=float)
+
+        # Untimestamped synthetic fallback
+        cutoff_pos = bug_idx if bug_idx is not None else len(self._train_bugs)
         for did in cand_ids:
             idx_arr = self._dev_idx_arr.get(did)
             if idx_arr is None or len(idx_arr) == 0:
                 rows.append([0.0] * 14 + [self._default_fix_time])
                 continue
-
-            if use_strict_ts:
-                cut = int(np.searchsorted(self._dev_created_arr[did], query_ts, side="left"))
-                cutoff_pos = None
-            elif bug_idx is not None:
-                cut = int(np.searchsorted(idx_arr, bug_idx, side="left"))
-                cutoff_pos = bug_idx
-            else:
-                cut = len(idx_arr)
-                cutoff_pos = len(self._train_bugs)
-
+            cut = int(np.searchsorted(idx_arr, cutoff_pos, side="left")) if bug_idx is not None else len(idx_arr)
             valid = idx_arr[:cut]
             exp = float(cut)
-
             if cut > 0:
                 dev_sims = sims[valid]
                 sim_max = float(dev_sims.max())
                 sim_mean = float(dev_sims.mean())
-                if len(dev_sims) <= 5:
-                    sim_top5_mean = sim_mean
-                else:
-                    sim_top5_mean = float(np.partition(dev_sims, -5)[-5:].mean())
-
-                created_valid = self._dev_created_arr[did][:cut]
-                if query_ts < float("inf"):
-                    c30 = cut - int(np.searchsorted(created_valid, query_ts - 30.0 * 86400.0, side="left"))
-                    c90 = cut - int(np.searchsorted(created_valid, query_ts - 90.0 * 86400.0, side="left"))
-                    recency_days = max(0.0, (query_ts - float(created_valid[-1])) / 86400.0)
-                else:
-                    c30 = exp
-                    c90 = exp
-                    recency_days = 0.0
+                sim_top5_mean = sim_mean if len(dev_sims) <= 5 else float(np.partition(dev_sims, -5)[-5:].mean())
+                c30 = exp
+                c90 = exp
+                recency_days = 0.0
             else:
-                sim_max = 0.0
-                sim_mean = 0.0
-                sim_top5_mean = 0.0
-                c30 = 0.0
-                c90 = 0.0
+                sim_max = sim_mean = sim_top5_mean = 0.0
+                c30 = c90 = 0.0
                 recency_days = 3650.0
-
-            if use_strict_ts:
-                comp_ts_arr = self._dev_comp_ts_arr[did].get(bug.module)
-                comp_cnt = float(np.searchsorted(comp_ts_arr, query_ts, side="left")) if comp_ts_arr is not None else 0.0
-                prod_ts_arr = self._dev_prod_ts_arr[did].get(getattr(bug, "product", ""))
-                prod_cnt = float(np.searchsorted(prod_ts_arr, query_ts, side="left")) if prod_ts_arr is not None else 0.0
-            else:
-                comp_arr = self._dev_comp_idx_arr[did].get(bug.module)
-                comp_cnt = float(np.searchsorted(comp_arr, cutoff_pos, side="left")) if comp_arr is not None else 0.0
-                prod_arr = self._dev_prod_idx_arr[did].get(getattr(bug, "product", ""))
-                prod_cnt = float(np.searchsorted(prod_arr, cutoff_pos, side="left")) if prod_arr is not None else 0.0
-            comp_match = 1.0 if comp_cnt > 0 else 0.0
-            comp_ratio = comp_cnt / max(exp, 1.0)
-            prod_match = 1.0 if prod_cnt > 0 else 0.0
-
-            c_closed = int(np.searchsorted(self._dev_closed_ts_sorted[did], query_ts, side="left"))
-            mean_ft = float(self._dev_closed_ft_cumsum[did][c_closed] / c_closed) if c_closed > 0 else self._default_fix_time
-
+            comp_arr = self._dev_comp_idx_arr[did].get(bug.module)
+            comp_cnt = float(np.searchsorted(comp_arr, cutoff_pos, side="left")) if comp_arr is not None else 0.0
+            prod_arr = self._dev_prod_idx_arr[did].get(getattr(bug, "product", ""))
+            prod_cnt = float(np.searchsorted(prod_arr, cutoff_pos, side="left")) if prod_arr is not None else 0.0
             rows.append([
-                sim_max,
-                sim_mean,
-                sim_top5_mean,
-                float(topk_freq.get(did, 0)),
-                float(topk_sim_sum.get(did, 0.0)),
-                comp_match,
-                comp_cnt,
-                comp_ratio,
-                prod_match,
-                prod_cnt,
-                exp,
-                float(c30),
-                float(c90),
-                recency_days,
-                mean_ft,
+                sim_max, sim_mean, sim_top5_mean,
+                float(topk_freq.get(did, 0)), float(topk_sim_sum.get(did, 0.0)),
+                1.0 if comp_cnt > 0 else 0.0, comp_cnt, comp_cnt / max(exp, 1.0),
+                1.0 if prod_cnt > 0 else 0.0, prod_cnt,
+                exp, c30, c90, recency_days, self._default_fix_time,
             ])
 
         return np.array(rows, dtype=float)
 
     def train(self, model_path: str | Path | None = None) -> None:
-        """Build training data via TF-IDF Stage-1 retrieval and train LambdaMART (XGBRanker)."""
+        """Build training data via strict C-1 TF-IDF Stage-1 retrieval and train LambdaMART (XGBRanker)."""
         if model_path is not None and Path(model_path).exists():
             self.model = xgb.XGBRanker(**LTRTrainer.DEFAULT_PARAMS)
             self.model.load_model(str(model_path))
@@ -262,7 +275,6 @@ class AlkhaziLTRBaseline:
         all_y = []
         groups = []
 
-        # Batch cosine similarity in chunks to keep memory bounded on Core
         n_train = len(self._train_bugs)
         batch_size = 512
         for start in range(0, n_train, batch_size):
@@ -273,12 +285,19 @@ class AlkhaziLTRBaseline:
                 actual = self._resolutions.get(bug.id)
                 if actual is None:
                     continue
-                sims = sims_batch[offset]
-                if self._has_timestamps and getattr(bug, "created_at", 0.0) > 0.0:
-                    sims[self._train_created_arr >= bug.created_at] = -1.0
+                if self._temporal_ctx is not None and self._has_timestamps and not self._temporal_ctx.is_target_valid(bug_idx):
+                    continue
+
+                sims = sims_batch[offset].copy()
+                resolved_state = self._resolve_state(bug, bug_idx)
+                if resolved_state is not None:
+                    obs_dev_ids, eff_elig, _, _ = resolved_state
+                    sims[~eff_elig] = -1.0
                     sims[bug_idx] = -1.0
                 else:
+                    obs_dev_ids = None
                     sims[bug_idx:] = -1.0
+
                 if len(sims) <= self.k:
                     top_k_idx = np.argsort(sims)[::-1]
                 else:
@@ -290,21 +309,32 @@ class AlkhaziLTRBaseline:
                 for idx in top_k_idx:
                     if sims[idx] < 0:
                         continue
-                    did = self._resolutions.get(self._train_bugs[idx].id)
-                    if did is not None and did not in seen:
+                    if obs_dev_ids is not None:
+                        did = int(obs_dev_ids[idx])
+                        if did <= 0:
+                            continue
+                    else:
+                        did = self._resolutions.get(self._train_bugs[idx].id)
+                        if did is None:
+                            continue
+                    if did not in seen:
                         seen.add(did)
                         cand_ids.append(did)
 
                 if actual not in seen or not cand_ids:
                     continue
 
-                X_bug = self._extract_features_for_bug(bug, bug_idx, sims, top_k_idx, cand_ids)
+                self._current_resolved_state = resolved_state
+                try:
+                    X_bug = self._extract_features_for_bug(bug, bug_idx, sims, top_k_idx, cand_ids)
+                finally:
+                    self._current_resolved_state = None
                 y_bug = [1.0 if did == actual else 0.0 for did in cand_ids]
                 all_X.append(X_bug)
                 all_y.extend(y_bug)
                 groups.append(len(cand_ids))
 
-        X = np.vstack(all_X)
+        X = np.vstack(all_X) if all_X else np.empty((0, len(ALKHAZI_FEATURE_NAMES)), dtype=float)
         y = np.array(all_y, dtype=float)
         self.model = xgb.XGBRanker(**LTRTrainer.DEFAULT_PARAMS)
         self.model.fit(X, y, group=groups, verbose=False)
@@ -323,10 +353,14 @@ class AlkhaziLTRBaseline:
 
         rankings: list[list[int]] = []
         for i, bug in enumerate(test_bugs):
-            sims = sims_all[i]
-            if self._has_timestamps and getattr(bug, "created_at", 0.0) > 0.0:
-                sims = sims.copy()
-                sims[self._train_created_arr >= bug.created_at] = -1.0
+            sims = sims_all[i].copy()
+            resolved_state = self._resolve_state(bug, None)
+            if resolved_state is not None:
+                obs_dev_ids, eff_elig, _, _ = resolved_state
+                sims[~eff_elig] = -1.0
+            else:
+                obs_dev_ids = None
+
             top_k_idx = sims.argsort()[-self.k:][::-1]
 
             if cand_pools is not None:
@@ -337,14 +371,25 @@ class AlkhaziLTRBaseline:
                 for idx in top_k_idx:
                     if sims[idx] < 0:
                         continue
-                    did = self._resolutions.get(self._train_bugs[idx].id)
-                    if did is not None and did not in seen:
+                    if obs_dev_ids is not None:
+                        did = int(obs_dev_ids[idx])
+                        if did <= 0:
+                            continue
+                    else:
+                        did = self._resolutions.get(self._train_bugs[idx].id)
+                        if did is None:
+                            continue
+                    if did not in seen:
                         seen.add(did)
                         cands.append(did)
                 if not cands:
                     cands = list(self._dev_ids)
 
-            X_bug = self._extract_features_for_bug(bug, None, sims, top_k_idx, cands)
+            self._current_resolved_state = resolved_state
+            try:
+                X_bug = self._extract_features_for_bug(bug, None, sims, top_k_idx, cands)
+            finally:
+                self._current_resolved_state = None
             scores = self.model.predict(X_bug)
             order = scores.argsort()[::-1]
             rankings.append([cands[j] for j in order])

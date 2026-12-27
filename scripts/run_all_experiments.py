@@ -188,10 +188,13 @@ def evaluate_assigner_exact(
 
     for i, bug in enumerate(eval_bugs):
         actual = resolutions[bug.id]
-        s = hybrid_sims[i]
-        if assigner._has_timestamps and getattr(bug, "created_at", 0.0) > 0.0:
-            s = s.copy()
-            s[assigner._hist_created_arr >= bug.created_at] = -1.0
+        s = hybrid_sims[i].copy()
+        resolved_state = assigner._resolve_temporal_state(bug, None)
+        if resolved_state is not None:
+            obs_dev_ids, eff_elig, _, _ = resolved_state
+            s[~eff_elig] = -1.0
+        else:
+            obs_dev_ids = None
         if len(s) <= k:
             top_k_idx = np.argsort(s)[::-1]
         else:
@@ -203,12 +206,18 @@ def evaluate_assigner_exact(
         for idx in top_k_idx:
             if s[idx] < 0:
                 continue
-            hb = hist_bugs[idx]
-            if hb.id in resolutions:
-                did = resolutions[hb.id]
-                resolvers_with_sim.append((did, float(s[idx])))
-                if did in dev_id_set:
-                    cands_set.add(did)
+            if obs_dev_ids is not None:
+                did = int(obs_dev_ids[idx])
+                if did <= 0:
+                    continue
+            else:
+                hb = hist_bugs[idx]
+                did = resolutions.get(hb.id)
+                if did is None:
+                    continue
+            resolvers_with_sim.append((did, float(s[idx])))
+            if did in dev_id_set:
+                cands_set.add(did)
 
         if actual in cands_set:
             recall_hits += 1
@@ -225,7 +234,8 @@ def evaluate_assigner_exact(
 
         if use_ltr and model is not None:
             cand_data, _ = assigner._build_candidate_features_from_retrieval(
-                bug, None, eval_dense[i:i+1], s, available, include_recency=include_recency
+                bug, None, eval_dense[i:i+1], s, available,
+                include_recency=include_recency, resolved_state=resolved_state,
             )
             X = np.array([f for _, f in cand_data], dtype=float)
             if feature_transform is not None:
@@ -238,7 +248,9 @@ def evaluate_assigner_exact(
             rows = []
             comp_matches = []
             for d in available:
-                valid_indices, exp, ft, ds, comp_match = assigner._get_temporal_stats(d, bug, None)
+                valid_indices, exp, ft, ds, comp_match = assigner._get_temporal_stats(
+                    d, bug, None, resolved_state=resolved_state
+                )
                 aff = float(s[valid_indices].mean()) if len(valid_indices) > 0 else 0.0
                 rows.append([exp, ft, d.success_rate, d.workload, ds, aff])
                 comp_matches.append(comp_match)
@@ -347,8 +359,19 @@ def run_split_suite(
     transformer_epochs: int,
     transformer_bs: int,
     skip_transformer: bool,
+    *,
+    temporal_context=None,
+    temporal_context_sub=None,
+    id_to_name: dict[int, str] | None = None,
+    models_root: Path = Path("models") / "c1_c2_corrected",
 ) -> tuple[dict, dict, np.ndarray, object, list[list[int]]]:
-    """Run all 13 models on a 200-bug chronological split and return metrics + raw per-bug lists."""
+    """Run all models on a 200-bug chronological split under strict centralized C-1 isolation."""
+    models_root.mkdir(parents=True, exist_ok=True)
+    if temporal_context is None:
+        temporal_context = getattr(assigner, "_temporal_ctx", None)
+    if temporal_context_sub is None and assigner_sub is not None:
+        temporal_context_sub = getattr(assigner_sub, "_temporal_ctx", None)
+
     eval_texts = [b.description for b in eval_bugs]
     eval_dense = assigner._dense_model.encode(eval_texts, batch_size=32, show_progress_bar=False)
     eval_sparse = assigner._sparse_model.transform(eval_texts)
@@ -372,18 +395,31 @@ def run_split_suite(
         k=20, alpha=0.5, use_ltr=False, uniform_wsm=True,
     )
 
-    # 2. Popularity
-    dev_counts: dict[int, int] = {}
+    # 2. Popularity (strictly as-of-query completion-time C-1!)
     dev_indices_full: dict[int, list[int]] = {}
     for idx, b in enumerate(train_bugs):
         d = resolutions.get(b.id)
         if d is not None:
-            dev_counts[d] = dev_counts.get(d, 0) + 1
             dev_indices_full.setdefault(d, []).append(idx)
-    sorted_pop = sorted(dev_counts.keys(), key=lambda did: dev_counts[did], reverse=True)
-    m_pop = _metrics_with_lists([sorted_pop for _ in eval_bugs], eval_bugs, resolutions)
 
-    # 3. Upgraded IR Baselines (TF-IDF, BM25, SBERT)
+    r_pop = []
+    for tb in eval_bugs:
+        if temporal_context is not None:
+            obs_d, eff_e, _, _ = temporal_context.resolve_at(float(tb.created_at))
+            elig_d = obs_d[eff_e]
+            elig_d = elig_d[elig_d > 0]
+            if len(elig_d) > 0:
+                ud, cd = np.unique(elig_d, return_counts=True)
+                ord_p = np.lexsort((ud, -cd))
+                r_pop.append([int(ud[j]) for j in ord_p])
+            else:
+                r_pop.append([])
+        else:
+            dc_fb = Counter(resolutions[b.id] for b in train_bugs if b.id in resolutions)
+            r_pop.append([did for did, _ in sorted(dc_fb.items(), key=lambda x: (-x[1], x[0]))])
+    m_pop = _metrics_with_lists(r_pop, eval_bugs, resolutions)
+
+    # 3. Upgraded IR Baselines (TF-IDF, BM25, SBERT) — strict C-1 isolated
     dev_indices_sub: dict[int, list[int]] = {}
     for idx, b in enumerate(train_sub_for_ir):
         d = resolutions.get(b.id)
@@ -396,20 +432,23 @@ def run_split_suite(
     tfidf_best, tfidf_lbl, tfidf_all, r_tfidf_best = evaluate_tfidf_variants(
         train_bugs, val_bugs_for_ir, eval_bugs, resolutions,
         dev_indices_full, dev_indices_sub, sims_sparse, assigner_sub, return_raw=True,
+        temporal_context=temporal_context, temporal_context_sub=temporal_context_sub,
     )
     bm25_best, bm25_lbl, bm25_all, r_bm25_best = evaluate_bm25_variants(
         train_bugs, val_bugs_for_ir, eval_bugs, resolutions,
         dev_indices_full, dev_indices_sub, train_sub_for_ir, return_raw=True,
+        temporal_context=temporal_context, temporal_context_sub=temporal_context_sub,
     )
     sbert_best, sbert_lbl, sbert_all, r_sbert_best = evaluate_sbert_variants(
         assigner, eval_dense, sims_dense, train_bugs, val_bugs_for_ir, eval_bugs, resolutions,
         dev_indices_full, dev_indices_sub, assigner_sub, return_raw=True,
+        temporal_context=temporal_context, temporal_context_sub=temporal_context_sub,
     )
     m_tfidf_raw = _metrics_with_lists(r_tfidf_best, eval_bugs, resolutions)
     m_bm25_raw = _metrics_with_lists(r_bm25_best, eval_bugs, resolutions)
     m_sbert_raw = _metrics_with_lists(r_sbert_best, eval_bugs, resolutions)
 
-    # 4. kNN Majority Voting (with raw lists for significance tests)
+    # 4. kNN Majority Voting (strictly over C-1 eligible retrieved neighbors)
     r_knn = []
     for i in range(len(eval_bugs)):
         avail_set = set(cand_pools[i])
@@ -425,20 +464,29 @@ def run_split_suite(
         r_knn.append(rk)
     m_knn = _metrics_with_lists(r_knn, eval_bugs, resolutions)
 
-    # 5. SVM (Candidate Space & Full Pool) with raw lists
+    # 5. Batch training subset strictly eligible at T_split = min(eval_bugs.created_at)
+    t_split = float(min(b.created_at for b in eval_bugs)) if eval_bugs else float("inf")
+    if temporal_context is not None:
+        batch_train_bugs, batch_train_res, _ = temporal_context.filter_batch_training_at(train_bugs, t_split)
+    else:
+        batch_train_bugs, batch_train_res = train_bugs, resolutions
+
+    # SVM (Candidate Space & Full Pool) trained strictly on batch_train_bugs at T_split
     from sklearn.feature_extraction.text import TfidfVectorizer
     from sklearn.preprocessing import LabelEncoder
     from sklearn.svm import LinearSVC
 
     vec_svm = TfidfVectorizer(stop_words="english", max_df=0.8, max_features=20000)
-    X_svm_tr = vec_svm.fit_transform([b.description for b in train_bugs])
+    X_svm_tr = vec_svm.fit_transform([b.description for b in batch_train_bugs])
     le_svm = LabelEncoder()
-    y_svm_tr = le_svm.fit_transform([str(resolutions[b.id]) for b in train_bugs])
+    y_svm_tr = le_svm.fit_transform([str(batch_train_res[b.id]) for b in batch_train_bugs])
     clf_svm = LinearSVC(C=1.0, max_iter=2000, dual=True, random_state=GLOBAL_SEED)
     clf_svm.fit(X_svm_tr, y_svm_tr)
     cmap = {int(c): idx for idx, c in enumerate(le_svm.classes_)}
     corder = np.array([int(c) for c in le_svm.classes_])
     dmat = clf_svm.decision_function(vec_svm.transform(eval_texts))
+    if dmat.ndim == 1:
+        dmat = np.column_stack([-dmat, dmat])
     r_svm_cand = [
         sorted(cand_pools[i], key=lambda cid: float(dmat[i][cmap[cid]]) if cid in cmap else -1e9, reverse=True)
         for i in range(len(eval_bugs))
@@ -447,12 +495,10 @@ def run_split_suite(
     m_svm_cand = _metrics_with_lists(r_svm_cand, eval_bugs, resolutions)
     m_svm_full = _metrics_with_lists(r_svm_full, eval_bugs, resolutions)
 
-    # 6. Alkhazi et al. (2020) Prior LTR
+    # 6. Alkhazi et al. (2020) Prior LTR (strict C-1 isolated, fresh corrected checkpoint)
     alkhazi = AlkhaziLTRBaseline(k=20)
-    alkhazi.fit(train_bugs, resolutions)
-    alk_path = Path("models") / f"alkhazi_ltr_{key}_{split_tag}_{data_hash}.json"
-    if split_tag == "test" and (Path("models") / f"alkhazi_ltr_{key}_{data_hash}.json").exists():
-        alk_path = Path("models") / f"alkhazi_ltr_{key}_{data_hash}.json"
+    alkhazi.fit(train_bugs, resolutions, temporal_context=temporal_context, id_to_name=id_to_name)
+    alk_path = models_root / f"alkhazi_ltr_{key}_{split_tag}_{data_hash}.json"
     alkhazi.train(model_path=alk_path)
     m_alk_tfidf = _metrics_with_lists(alkhazi.rank_test_bugs(eval_bugs, cand_pools=None), eval_bugs, resolutions)
     m_alk_hyb = _metrics_with_lists(alkhazi.rank_test_bugs(eval_bugs, cand_pools=cand_pools), eval_bugs, resolutions)
@@ -475,6 +521,12 @@ def run_split_suite(
 
     summary = {
         "Stage-1 Recall@20 (Upper Bound)": s1_rec,
+        "Batch Training Eligibility at T_split": {
+            "n_train_total": len(train_bugs),
+            "n_eligible_at_tsplit": len(batch_train_bugs),
+            "n_excluded_at_tsplit": len(train_bugs) - len(batch_train_bugs),
+            "n_unique_devs_at_tsplit": len(set(batch_train_res.values())),
+        },
         "Most-Frequent-Developer": _strip_eval_lists(m_pop),
         "TF-IDF + Cosine": {**tfidf_best, "all_variants": tfidf_all},
         "BM25": {**bm25_best, "all_variants": bm25_all},
@@ -486,12 +538,12 @@ def run_split_suite(
         "Alkhazi et al. (2020) [Hybrid Pool]": _strip_eval_lists(m_alk_hyb),
     }
 
-    # 7. Fine-Tuned Transformer (Dipongkor & Moran, 2023)
+    # 7. Fine-Tuned Transformer (Dipongkor & Moran, 2023) trained strictly on batch_train_bugs at T_split
     if not skip_transformer:
-        tr_dir = Path("models") / (f"transformer_clf_{key}" if split_tag == "test" else f"transformer_clf_{key}_{split_tag}")
+        tr_dir = models_root / (f"transformer_clf_{key}" if split_tag == "test" else f"transformer_clf_{key}_{split_tag}")
         clf_tr = fit_or_reuse_canonical_transformer(
-            train_bugs=train_bugs,
-            resolutions=resolutions,
+            train_bugs=batch_train_bugs,
+            resolutions=batch_train_res,
             save_dir=tr_dir,
             data_hash=data_hash,
             epochs=transformer_epochs,
@@ -533,8 +585,17 @@ def run_dataset_canonical(key: str, args) -> dict:
     train_sub_devs = split["train_sub_devs"]
     data_hash = split["data_hash"]
     val_data_hash = split["val_data_hash"]
+    tctx_all = split["temporal_context_all"]
+    tctx_train = split["temporal_context_train"]
+    tctx_train_sub = split["temporal_context_train_sub"]
+    models_root = Path("models") / "c1_c2_corrected"
+    models_root.mkdir(parents=True, exist_ok=True)
 
-    print(f"\n{'='*78}\n  CANONICAL SUITE: {split['name']} (hash={data_hash})\n{'='*78}", flush=True)
+    print(
+        f"\n{'='*78}\n  CANONICAL SUITE: {split['name']} "
+        f"(track={split['track']}, hash={data_hash})\n{'='*78}",
+        flush=True,
+    )
 
     # -----------------------------------------------------------------------
     # 1. Dataset Characteristics & Split Metadata
@@ -566,9 +627,12 @@ def run_dataset_canonical(key: str, args) -> dict:
         })
 
     dataset_chars = {
+        "temporal_isolation_track": split["track"],
+        "opening_time_fields_reconstructed": split["opening_time_fields_reconstructed"],
+        "temporal_context_train_summary": tctx_train.summary_dict(),
         "clean_total_bugs": total_bugs,
         "unique_developers": total_devs,
-        "unique_components": len({b.module for b in all_bugs}),
+        "unique_components": len({b.module for b in all_bugs if b.module}),
         "singleton_dev_count": singleton_devs,
         "singleton_dev_pct": round(singleton_devs / total_devs * 100, 2),
         "singleton_bug_pct": round(singleton_devs / total_bugs * 100, 2),
@@ -606,17 +670,17 @@ def run_dataset_canonical(key: str, args) -> dict:
     }
 
     # -----------------------------------------------------------------------
-    # 2. Fit Canonical Assigners & Train Canonical LTR Models
+    # 2. Fit Canonical Assigners & Train Canonical LTR Models (Fresh C-1/C-2)
     # -----------------------------------------------------------------------
-    print("  [1/7] Fitting canonical BugAssigner & LTR models...", flush=True)
+    print("  [1/7] Fitting canonical BugAssigner & LTR models (strict C-1/C-2)...", flush=True)
     assigner_full = BugAssigner(alpha=0.5)
-    assigner_full.fit(train_bugs, train_devs, resolutions)
+    assigner_full.fit(train_bugs, train_devs, resolutions, temporal_context=tctx_train)
 
     builder_full = LTRDataBuilder(assigner_full)
     X_tr_19, y_tr, groups_tr, feature_names, E_tr = builder_full.build_training_data(
         train_bugs, resolutions, k=20, return_embeddings=True
     )
-    ltr_path = Path("models") / f"canonical_ltr_{key}_{data_hash}.json"
+    ltr_path = models_root / f"canonical_ltr_{key}_{data_hash}.json"
     trainer_full = LTRTrainer()
     if ltr_path.exists():
         trainer_full.load_model(str(ltr_path))
@@ -625,7 +689,7 @@ def run_dataset_canonical(key: str, args) -> dict:
         trainer_full.save_model(str(ltr_path))
     assigner_full.load_ltr_model(str(ltr_path))
 
-    ltr_rec_path = Path("models") / f"canonical_ltr_recency_{key}_{data_hash}.json"
+    ltr_rec_path = models_root / f"canonical_ltr_recency_{key}_{data_hash}.json"
     trainer_rec = LTRTrainer()
     if ltr_rec_path.exists():
         trainer_rec.load_model(str(ltr_rec_path))
@@ -637,8 +701,8 @@ def run_dataset_canonical(key: str, args) -> dict:
         trainer_rec.save_model(str(ltr_rec_path))
 
     assigner_sub = BugAssigner(alpha=0.5)
-    assigner_sub.fit(train_sub_bugs, train_sub_devs, resolutions)
-    val_ltr_path = Path("models") / f"canonical_val_ltr_{key}_{val_data_hash}.json"
+    assigner_sub.fit(train_sub_bugs, train_sub_devs, resolutions, temporal_context=tctx_train_sub)
+    val_ltr_path = models_root / f"canonical_val_ltr_{key}_{val_data_hash}.json"
     trainer_val = LTRTrainer()
     if val_ltr_path.exists():
         trainer_val.load_model(str(val_ltr_path))
@@ -648,7 +712,7 @@ def run_dataset_canonical(key: str, args) -> dict:
         trainer_val.save_model(str(val_ltr_path))
     assigner_sub.load_ltr_model(str(val_ltr_path))
 
-    val_ltr_rec_path = Path("models") / f"canonical_val_ltr_recency_{key}_{val_data_hash}.json"
+    val_ltr_rec_path = models_root / f"canonical_val_ltr_recency_{key}_{val_data_hash}.json"
     trainer_val_rec = LTRTrainer()
     if val_ltr_rec_path.exists():
         trainer_val_rec.load_model(str(val_ltr_rec_path))
@@ -672,11 +736,15 @@ def run_dataset_canonical(key: str, args) -> dict:
         key, "test", train_bugs, test_bugs, train_devs, resolutions, data_hash,
         assigner_full, trainer_full.model, trainer_rec.model, val_bugs, train_sub_bugs, assigner_sub,
         tr_ep_test, tr_bs, args.skip_transformer,
+        temporal_context=tctx_train, temporal_context_sub=tctx_train_sub,
+        id_to_name=id_to_name, models_root=models_root,
     )
     val_summary, _, _, _, _ = run_split_suite(
         key, "val", train_sub_bugs, val_bugs, train_sub_devs, resolutions, val_data_hash,
         assigner_sub, trainer_val.model, trainer_val_rec.model, [], [], None,
         tr_ep_val, tr_bs, args.skip_transformer,
+        temporal_context=tctx_train_sub, temporal_context_sub=None,
+        id_to_name=id_to_name, models_root=models_root,
     )
 
     prop_raw = test_raw_lists["Hybrid SPW + LTR (Proposed)"]
@@ -752,10 +820,11 @@ def run_dataset_canonical(key: str, args) -> dict:
         f_train = all_bugs[:f_train_n]
         f_test = all_bugs[f_train_n:f_train_n + f_test_n]
         f_devs = build_developers_for_subset(f_train, resolutions, id_to_name)
+        f_tctx = tctx_all.slice_for_bugs(f_train, resolutions, id_to_name)
 
         print(f"    Fold {f_num}/5: train={len(f_train):,}, test={len(f_test)}", flush=True)
         f_assigner = BugAssigner(alpha=0.5)
-        f_assigner.fit(f_train, f_devs, resolutions)
+        f_assigner.fit(f_train, f_devs, resolutions, temporal_context=f_tctx)
 
         X_f, y_f, g_f, _, E_f = LTRDataBuilder(f_assigner).build_training_data(
             f_train, resolutions, k=20, return_embeddings=True
@@ -788,10 +857,19 @@ def run_dataset_canonical(key: str, args) -> dict:
             f_assigner, f_test, f_dense, f_sparse, resolutions, k=20, alpha=0.5, use_ltr=False, uniform_wsm=True,
         )
 
-        # Popularity
-        dc = Counter(resolutions[b.id] for b in f_train if b.id in resolutions)
-        spop = [did for did, _ in dc.most_common()]
-        m_f_pop = _metrics_with_lists([spop for _ in f_test], f_test, resolutions)
+        # Popularity (strictly as-of-query completion-time C-1!)
+        r_f_pop = []
+        for tb in f_test:
+            obs_d, eff_e, _, _ = f_tctx.resolve_at(float(tb.created_at))
+            ed = obs_d[eff_e]
+            ed = ed[ed > 0]
+            if len(ed) > 0:
+                ud, cd = np.unique(ed, return_counts=True)
+                ord_p = np.lexsort((ud, -cd))
+                r_f_pop.append([int(ud[j]) for j in ord_p])
+            else:
+                r_f_pop.append([])
+        m_f_pop = _metrics_with_lists(r_f_pop, f_test, resolutions)
 
         # kNN
         r_f_knn = []
@@ -809,19 +887,25 @@ def run_dataset_canonical(key: str, args) -> dict:
             r_f_knn.append(rk)
         m_f_knn = _metrics_with_lists(r_f_knn, f_test, resolutions)
 
-        # SVM
+        # Batch training subset strictly eligible at T_split_fold
+        t_split_f = float(min(b.created_at for b in f_test))
+        f_batch_bugs, f_batch_res, _ = f_tctx.filter_batch_training_at(f_train, t_split_f)
+
+        # SVM (strictly trained on f_batch_bugs at T_split_fold)
         from sklearn.feature_extraction.text import TfidfVectorizer
         from sklearn.preprocessing import LabelEncoder
         from sklearn.svm import LinearSVC
         v_svm = TfidfVectorizer(stop_words="english", max_df=0.8, max_features=20000)
-        Xs_tr = v_svm.fit_transform([b.description for b in f_train])
+        Xs_tr = v_svm.fit_transform([b.description for b in f_batch_bugs])
         le_f = LabelEncoder()
-        ys_tr = le_f.fit_transform([str(resolutions[b.id]) for b in f_train])
+        ys_tr = le_f.fit_transform([str(f_batch_res[b.id]) for b in f_batch_bugs])
         c_svm = LinearSVC(C=1.0, max_iter=2000, dual=True, random_state=GLOBAL_SEED)
         c_svm.fit(Xs_tr, ys_tr)
         cm_f = {int(c): idx for idx, c in enumerate(le_f.classes_)}
         co_f = np.array([int(c) for c in le_f.classes_])
         dm_f = c_svm.decision_function(v_svm.transform([b.description for b in f_test]))
+        if dm_f.ndim == 1:
+            dm_f = np.column_stack([-dm_f, dm_f])
         m_f_svm_c = _metrics_with_lists(
             [sorted(f_pools[i], key=lambda cid: float(dm_f[i][cm_f[cid]]) if cid in cm_f else -1e9, reverse=True) for i in range(len(f_test))],
             f_test, resolutions,
@@ -831,9 +915,9 @@ def run_dataset_canonical(key: str, args) -> dict:
             f_test, resolutions,
         )
 
-        # Alkhazi
+        # Alkhazi (strict C-1 isolated)
         alk_f = AlkhaziLTRBaseline(k=20)
-        alk_f.fit(f_train, resolutions)
+        alk_f.fit(f_train, resolutions, temporal_context=f_tctx, id_to_name=id_to_name)
         alk_f.train()
         m_f_alk_t = _metrics_with_lists(alk_f.rank_test_bugs(f_test, cand_pools=None), f_test, resolutions)
         m_f_alk_h = _metrics_with_lists(alk_f.rank_test_bugs(f_test, cand_pools=f_pools), f_test, resolutions)
@@ -853,7 +937,7 @@ def run_dataset_canonical(key: str, args) -> dict:
 
         if not args.skip_transformer and key == "thunderbird":
             clf_f = TransformerBugClassifier(model_name="distilroberta-base", max_length=48)
-            clf_f.fit(f_train, resolutions, epochs=3, batch_size=32, lr=5e-5, seed=GLOBAL_SEED)
+            clf_f.fit(f_batch_bugs, f_batch_res, epochs=3, batch_size=32, lr=5e-5, seed=GLOBAL_SEED)
             rf_full, rf_cand = clf_f.rank_test_bugs(f_test, cand_pools=f_pools)
             fold_map["DistilRoBERTa (Full Pool)"] = _metrics_with_lists(rf_full, f_test, resolutions)
             fold_map["DistilRoBERTa (Cand Space)"] = _metrics_with_lists(rf_cand, f_test, resolutions)
@@ -945,10 +1029,11 @@ def run_dataset_canonical(key: str, args) -> dict:
     cv_comp_keys = [m for m in cv_pooled if m != "Hybrid SPW + LTR (Proposed)"]
     cv_holm_keys = [
         "WSM-SPW", "WSM-Uniform", "Most-Frequent-Developer", "kNN Majority Voting",
-        "SVM (Candidate Space)", "Alkhazi et al. (2020) [TF-IDF Pool]",
+        "SVM (Candidate Space)", "SVM (Full Pool)",
+        "Alkhazi et al. (2020) [TF-IDF Pool]", "Alkhazi et al. (2020) [Hybrid Pool]",
     ]
     if "DistilRoBERTa (Cand Space)" in cv_pooled:
-        cv_holm_keys.append("DistilRoBERTa (Cand Space)")
+        cv_holm_keys.extend(["DistilRoBERTa (Full Pool)", "DistilRoBERTa (Cand Space)"])
 
     cv_sig_comps = {
         m: paired_bootstrap_top1_and_mrr(
@@ -1376,14 +1461,16 @@ def run_dataset_canonical(key: str, args) -> dict:
     ltr_k_lat = benchmark_ltr_across_k(assigner_full, test_bugs, K_VALUES)
     ltr_rec_lat = benchmark_ltr_recency_k20(assigner_full, trainer_rec.model, test_bugs)
     alk_lat_model = AlkhaziLTRBaseline(k=20)
-    alk_lat_model.fit(train_bugs, resolutions)
-    alk_lat_model.train(model_path=Path("models") / f"alkhazi_ltr_{key}_{data_hash}.json")
+    alk_lat_model.fit(train_bugs, resolutions, temporal_context=tctx_train, id_to_name=id_to_name)
+    alk_lat_model.train(model_path=models_root / f"alkhazi_ltr_{key}_test_{data_hash}.json")
     other_lat = benchmark_wsm_and_alkhazi(assigner_full, alk_lat_model, test_bugs)
+    t_split_test = float(min(b.created_at for b in test_bugs))
+    tr_batch_bugs_lat, tr_batch_res_lat, _ = tctx_train.filter_batch_training_at(train_bugs, t_split_test)
     tr_lat = benchmark_transformer(
-        Path("models") / f"transformer_clf_{key}",
+        models_root / f"transformer_clf_{key}",
         test_bugs,
-        train_bugs=train_bugs,
-        resolutions=resolutions,
+        train_bugs=tr_batch_bugs_lat,
+        resolutions=tr_batch_res_lat,
         data_hash=data_hash,
         max_length=48,
     )
@@ -1522,11 +1609,18 @@ def main():
     canonical = {
         "metadata": {
             "seed": GLOBAL_SEED,
-            "generated_at": datetime.datetime.now().isoformat(),
+            "generated_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
             "hardware": get_hardware_specs(),
             "windowing_scheme": "expanding_window",
             "workload_cutoff_omitted": True,
             "skip_transformer": bool(args.skip_transformer),
+            "c1_c2_scientific_correction": {
+                "c1_temporal_isolation": "centralized_strict_completion_time_and_assignment_history",
+                "c2_opening_time_fields": "opening_time_fields_and_opening_product_cohorts_for_mozilla",
+                "track_1_strict_event_history_datasets": ["Mozilla Firefox", "Mozilla Core", "Thunderbird"],
+                "track_2_conservative_csv_proxy_datasets": ["Eclipse IDE"],
+                "checkpoints_namespace": "models/c1_c2_corrected",
+            },
         },
         "prototype_orthogonality": proto_ortho,
         "datasets": {},
@@ -1534,7 +1628,7 @@ def main():
 
     for key in args.datasets:
         ds_name = DATASETS[key]["name"]
-        ckpt_path = Path("results") / f"canonical_checkpoint_{key}.json"
+        ckpt_path = Path("results") / f"canonical_c1_c2_checkpoint_{key}.json"
         if args.use_checkpoints and ckpt_path.exists():
             print(f"\n[Checkpoint] Reusing {ckpt_path} for {ds_name}", flush=True)
             with open(ckpt_path, "r", encoding="utf-8") as cf:
