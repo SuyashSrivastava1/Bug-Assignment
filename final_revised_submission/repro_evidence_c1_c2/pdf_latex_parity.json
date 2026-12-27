@@ -1,0 +1,174 @@
+{
+  "figures_pdf": [
+    {
+      "file": "figures/dataset_characteristics.pdf",
+      "reproduced_file": "final_revised_submission/repro_evidence_c1_c2/reproduced_figures/dataset_characteristics.pdf",
+      "tracked_sha256": "35350f855d80deb206bf694e2cd281f5424905a9481e679f71e4cfd1fe9b2c51",
+      "reproduced_sha256": "2be3930d58b27bdafdf955c13cb1ef9d37446321af70c367a034d6fe2da99cb8",
+      "sha256_exact_match": false,
+      "binary_exact_match": false,
+      "tracked_bytes": 20081,
+      "reproduced_bytes": 20081,
+      "byte_size_match": true,
+      "binary_exact_match_after_stripping_creation_date": true,
+      "tracked_page_count": 1,
+      "reproduced_page_count": 1,
+      "page_count_match": true,
+      "tracked_extracted_text_sha256": "422b6cc186fbc6aa01cc277de4c289789f949195973191d2d22ff9ac85d49d1e",
+      "reproduced_extracted_text_sha256": "422b6cc186fbc6aa01cc277de4c289789f949195973191d2d22ff9ac85d49d1e",
+      "extracted_text_exact_match": true,
+      "tracked_vector_geometry": {
+        "rects": 39,
+        "lines": 117,
+        "curves": 3,
+        "total": 159
+      },
+      "reproduced_vector_geometry": {
+        "rects": 39,
+        "lines": 117,
+        "curves": 3,
+        "total": 159
+      },
+      "vector_geometry_exact_match": true,
+      "differing_pdf_metadata_keys": [
+        "CreationDate"
+      ]
+    },
+    {
+      "file": "figures/dev_long_tail.pdf",
+      "reproduced_file": "final_revised_submission/repro_evidence_c1_c2/reproduced_figures/dev_long_tail.pdf",
+      "tracked_sha256": "da8ca3d0e2e4e8d078c6f7ac189cae8c824a4feaad9f5527f1efebea1447b400",
+      "reproduced_sha256": "fde0a7ca1c79dd626b6425ba8b36449cbfe9f0b9561df5d2e0712f3cbfe724be",
+      "sha256_exact_match": false,
+      "binary_exact_match": false,
+      "tracked_bytes": 62686,
+      "reproduced_bytes": 62686,
+      "byte_size_match": true,
+      "binary_exact_match_after_stripping_creation_date": true,
+      "tracked_page_count": 1,
+      "reproduced_page_count": 1,
+      "page_count_match": true,
+      "tracked_extracted_text_sha256": "dc24e03f847ca7673e56fbd88b115dcddeb7806b869b60d06090e527e443cd3e",
+      "reproduced_extracted_text_sha256": "dc24e03f847ca7673e56fbd88b115dcddeb7806b869b60d06090e527e443cd3e",
+      "extracted_text_exact_match": true,
+      "tracked_vector_geometry": {
+        "rects": 5,
+        "lines": 197,
+        "curves": 12,
+        "total": 214
+      },
+      "reproduced_vector_geometry": {
+        "rects": 5,
+        "lines": 197,
+        "curves": 12,
+        "total": 214
+      },
+      "vector_geometry_exact_match": true,
+      "differing_pdf_metadata_keys": [
+        "CreationDate"
+      ]
+    },
+    {
+      "file": "figures/perf_grouped_bar.pdf",
+      "reproduced_file": "final_revised_submission/repro_evidence_c1_c2/reproduced_figures/perf_grouped_bar.pdf",
+      "tracked_sha256": "39bb502eb1d4dc0e9b1b168451179894be4a211940f49821b5fc656d627c08c2",
+      "reproduced_sha256": "31bb9dc99f3b0cb0cd31d6402946a1e0236390872c893de283ac3b62de3420d9",
+      "sha256_exact_match": false,
+      "binary_exact_match": false,
+      "tracked_bytes": 32839,
+      "reproduced_bytes": 32839,
+      "byte_size_match": true,
+      "binary_exact_match_after_stripping_creation_date": true,
+      "tracked_page_count": 1,
+      "reproduced_page_count": 1,
+      "page_count_match": true,
+      "tracked_extracted_text_sha256": "a156e3b6d3183c086f650c3cacf34eff442a87310b535aca92b8b3972431d8d5",
+      "reproduced_extracted_text_sha256": "a156e3b6d3183c086f650c3cacf34eff442a87310b535aca92b8b3972431d8d5",
+      "extracted_text_exact_match": true,
+      "tracked_vector_geometry": {
+        "rects": 22,
+        "lines": 29,
+        "curves": 1,
+        "total": 52
+      },
+      "reproduced_vector_geometry": {
+        "rects": 22,
+        "lines": 29,
+        "curves": 1,
+        "total": 52
+      },
+      "vector_geometry_exact_match": true,
+      "differing_pdf_metadata_keys": [
+        "CreationDate"
+      ]
+    },
+    {
+      "file": "figures/proto_similarity_heatmap.pdf",
+      "reproduced_file": "final_revised_submission/repro_evidence_c1_c2/reproduced_figures/proto_similarity_heatmap.pdf",
+      "tracked_sha256": "b71f37685d7cd554b20e5d152785e295cde899fefc9d4f24bb0cbf783879c3e2",
+      "reproduced_sha256": "3073c6bdb101af19e315ecead0d2f08175f4368aa399d93b359c898f62952b98",
+      "sha256_exact_match": false,
+      "binary_exact_match": false,
+      "tracked_bytes": 27133,
+      "reproduced_bytes": 27133,
+      "byte_size_match": true,
+      "binary_exact_match_after_stripping_creation_date": true,
+      "tracked_page_count": 1,
+      "reproduced_page_count": 1,
+      "page_count_match": true,
+      "tracked_extracted_text_sha256": "9684686493b7102149ceaca3e46726066c59a967523b3888d41458353f82a4e8",
+      "reproduced_extracted_text_sha256": "9684686493b7102149ceaca3e46726066c59a967523b3888d41458353f82a4e8",
+      "extracted_text_exact_match": true,
+      "tracked_vector_geometry": {
+        "rects": 3,
+        "lines": 32,
+        "curves": 1,
+        "total": 36
+      },
+      "reproduced_vector_geometry": {
+        "rects": 3,
+        "lines": 32,
+        "curves": 1,
+        "total": 36
+      },
+      "vector_geometry_exact_match": true,
+      "differing_pdf_metadata_keys": [
+        "CreationDate"
+      ]
+    },
+    {
+      "file": "figures/stage1_recall_curve.pdf",
+      "reproduced_file": "final_revised_submission/repro_evidence_c1_c2/reproduced_figures/stage1_recall_curve.pdf",
+      "tracked_sha256": "155188f34b52635eb2ff7ed3a19c07380e6b99d8444d1d22dec032fd3e8c779b",
+      "reproduced_sha256": "6e4d4d83a41325e564d5cefa1b38d1d9fcfbb3ff7783b95ac13375573f19e1b1",
+      "sha256_exact_match": false,
+      "binary_exact_match": false,
+      "tracked_bytes": 31479,
+      "reproduced_bytes": 31479,
+      "byte_size_match": true,
+      "binary_exact_match_after_stripping_creation_date": true,
+      "tracked_page_count": 1,
+      "reproduced_page_count": 1,
+      "page_count_match": true,
+      "tracked_extracted_text_sha256": "a212c75fc0146792c4cc6e01d5da5b4b0109806753132b10669d8fe457b6db3b",
+      "reproduced_extracted_text_sha256": "a212c75fc0146792c4cc6e01d5da5b4b0109806753132b10669d8fe457b6db3b",
+      "extracted_text_exact_match": true,
+      "tracked_vector_geometry": {
+        "rects": 33,
+        "lines": 136,
+        "curves": 88,
+        "total": 257
+      },
+      "reproduced_vector_geometry": {
+        "rects": 33,
+        "lines": 136,
+        "curves": 88,
+        "total": 257
+      },
+      "vector_geometry_exact_match": true,
+      "differing_pdf_metadata_keys": [
+        "CreationDate"
+      ]
+    }
+  ]
+}

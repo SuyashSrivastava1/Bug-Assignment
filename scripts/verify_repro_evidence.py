@@ -24,6 +24,7 @@ import pdfplumber
 
 ROOT = Path(__file__).resolve().parent.parent
 EVIDENCE_DIR = ROOT / "final_revised_submission" / "repro_evidence_0af7aba"
+C1_C2_EVIDENCE_DIR = ROOT / "final_revised_submission" / "repro_evidence_c1_c2"
 EXPECTED_MANIFEST_FILES = [
     "dataset_fingerprint_manifest.json",
     "environment_manifest.json",
@@ -103,7 +104,12 @@ def verify_pdf_parity(
     parity_path: Path | None = None,
     root: Path | None = None,
 ) -> None:
-    parity_file = parity_path if parity_path is not None else (EVIDENCE_DIR / "pdf_latex_parity.json")
+    if parity_path is not None:
+        parity_file = parity_path
+    elif (C1_C2_EVIDENCE_DIR / "pdf_latex_parity.json").exists():
+        parity_file = C1_C2_EVIDENCE_DIR / "pdf_latex_parity.json"
+    else:
+        parity_file = EVIDENCE_DIR / "pdf_latex_parity.json"
     repo_root = root if root is not None else ROOT
     par = json.loads(parity_file.read_text(encoding="utf-8"))
     pdfs = par["figures_pdf"]

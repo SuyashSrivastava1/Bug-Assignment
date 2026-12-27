@@ -192,7 +192,10 @@ def test_3_tampered_hash_table_and_quantitative_condition_fail_closed() -> None:
 
         # 2) Tamper a tracked LaTeX table
         t_p = root / "tables/tab_main_results.tex"
-        t_p.write_text(t_p.read_text(encoding="utf-8").replace("23.50", "99.99", 1), encoding="utf-8")
+        orig_tex = t_p.read_text(encoding="utf-8")
+        mutated_tex = orig_tex.replace("22.00", "99.99", 1)
+        assert mutated_tex != orig_tex, "Table tamper mutation was a no-op"
+        t_p.write_text(mutated_tex, encoding="utf-8")
 
         # 3) Tamper M-4 quantitative condition (drop 1 deterministic_numeric_diff -> 52 instead of 53)
         c_p = root / "final_revised_submission/repro_evidence_0af7aba/json_comparison_report.json"

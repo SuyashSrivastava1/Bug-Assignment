@@ -1457,10 +1457,15 @@ with _tempfile.TemporaryDirectory(prefix="tr_cache_tests_") as _tr_tmp:
 # ===========================================================================
 section("Evidence Verifier PDF Parity Regression Tests")
 from scripts.verify_repro_evidence import (
+    C1_C2_EVIDENCE_DIR as _REPRO_C1_C2_EV_DIR,
     EVIDENCE_DIR as _REPRO_EV_DIR,
     verify_pdf_parity as _verify_pdf_parity,
 )
-_real_parity_file = _REPRO_EV_DIR / "pdf_latex_parity.json"
+_real_parity_file = (
+    _REPRO_C1_C2_EV_DIR / "pdf_latex_parity.json"
+    if (_REPRO_C1_C2_EV_DIR / "pdf_latex_parity.json").exists()
+    else (_REPRO_EV_DIR / "pdf_latex_parity.json")
+)
 if _real_parity_file.exists():
     _orig_parity_obj = _json.loads(_real_parity_file.read_text(encoding="utf-8"))
     with _tempfile.TemporaryDirectory(prefix="pdf_parity_neg_tests_") as _par_tmp:
@@ -1477,28 +1482,30 @@ if _real_parity_file.exists():
             d["figures_pdf"][0]["tracked_vector_geometry"]["rects"] += 1
 
         _pdf_neg_mutations = [
-            ("corrupted raw tracked_sha256", lambda d: d["figures_pdf"][0].__setitem__("tracked_sha256", "0" * 64)),
-            ("flipped sha256_exact_match flag", lambda d: d["figures_pdf"][0].__setitem__("sha256_exact_match", True)),
-            ("flipped binary_exact_match flag", lambda d: d["figures_pdf"][0].__setitem__("binary_exact_match", True)),
-            ("wrong tracked_bytes file size", lambda d: d["figures_pdf"][0].__setitem__("tracked_bytes", 1)),
-            ("flipped byte_size_match flag", lambda d: d["figures_pdf"][0].__setitem__("byte_size_match", False)),
-            ("wrong vector geometry rects count", _mut_geom),
-            ("wrong extracted_text_sha256", lambda d: d["figures_pdf"][0].__setitem__("tracked_extracted_text_sha256", "f" * 64)),
-            ("wrong tracked_page_count", lambda d: d["figures_pdf"][0].__setitem__("tracked_page_count", 99)),
-            ("wrong differing_pdf_metadata_keys", lambda d: d["figures_pdf"][0].__setitem__("differing_pdf_metadata_keys", ["CreationDate", "Producer"])),
+            ("corrupted raw tracked_sha256", "Tracked SHA mismatch", lambda d: d["figures_pdf"][0].__setitem__("tracked_sha256", "0" * 64)),
+            ("flipped sha256_exact_match flag", "sha256_exact_match mismatch", lambda d: d["figures_pdf"][0].__setitem__("sha256_exact_match", True)),
+            ("flipped binary_exact_match flag", "binary_exact_match mismatch", lambda d: d["figures_pdf"][0].__setitem__("binary_exact_match", True)),
+            ("wrong tracked_bytes file size", "tracked_bytes mismatch", lambda d: d["figures_pdf"][0].__setitem__("tracked_bytes", 1)),
+            ("flipped byte_size_match flag", "byte_size_match mismatch", lambda d: d["figures_pdf"][0].__setitem__("byte_size_match", False)),
+            ("wrong vector geometry rects count", "Tracked vector geometry mismatch", _mut_geom),
+            ("wrong extracted_text_sha256", "Tracked text SHA mismatch", lambda d: d["figures_pdf"][0].__setitem__("tracked_extracted_text_sha256", "f" * 64)),
+            ("wrong tracked_page_count", "Tracked page count mismatch", lambda d: d["figures_pdf"][0].__setitem__("tracked_page_count", 99)),
+            ("wrong differing_pdf_metadata_keys", "", lambda d: d["figures_pdf"][0].__setitem__("differing_pdf_metadata_keys", ["CreationDate", "Producer"])),
         ]
-        for _idx, (_mlabel, _mfn) in enumerate(_pdf_neg_mutations):
+        for _idx, (_mlabel, _expected_substr, _mfn) in enumerate(_pdf_neg_mutations):
             _mut_obj = _json.loads(_json.dumps(_orig_parity_obj))
             _mfn(_mut_obj)
             _mut_file = _par_tmp_dir / f"mut_{_idx}.json"
             _mut_file.write_text(_json.dumps(_mut_obj, indent=2), encoding="utf-8")
             _failed_as_expected = False
+            _err_msg = ""
             try:
                 _verify_pdf_parity(parity_path=_mut_file)
-            except AssertionError:
-                _failed_as_expected = True
+            except AssertionError as _ae:
+                _err_msg = str(_ae)
+                _failed_as_expected = (_expected_substr in _err_msg)
             test(f"EvidencePDF: rejects {_mlabel} on isolated parity fixture",
-                 _failed_as_expected, f"Expected AssertionError for {_mlabel}")
+                 _failed_as_expected, f"Expected AssertionError containing {_expected_substr!r}, got {_err_msg!r}")
 else:
     skip("EvidencePDF: parity regression suite", f"Not found: {_real_parity_file}")
 
