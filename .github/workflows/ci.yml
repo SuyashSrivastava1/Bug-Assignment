@@ -12,6 +12,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # the historical audit step needs the pre-correction commit
 
       - name: Set up Python 3.13
         uses: actions/setup-python@v5
@@ -182,8 +184,18 @@ jobs:
         run: |
           python scripts/verify_repro_evidence.py
 
-      - name: Run public-clone scientific integrity audit verification (fail-closed)
+      - name: Verify every audit finding is resolved in the current version (fail-closed)
         run: |
+          python scripts/verify_corrected_state.py
+
+      - name: Run C-1/C-2 temporal integrity tests
+        run: |
+          python scripts/test_c1_c2_temporal_integrity.py
+
+      - name: Reproduce the historical audit on the pre-correction snapshot it describes (fail-closed)
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/pre_correction" 909b395724294fb10c22fa00f504102c57eec883
+          cd "$RUNNER_TEMP/pre_correction"
           python scripts/verify_scientific_integrity_audit.py --no-msr --no-stage1-recall --output-json /tmp/scientific_integrity_audit_public.json
           python -c "
           import json

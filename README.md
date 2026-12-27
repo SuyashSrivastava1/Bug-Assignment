@@ -171,6 +171,14 @@ In a full local submission workspace containing `final_resubmission/` and privat
 python scripts/verify_consistency.py --submission-dir final_revised_submission --source-dir final_resubmission --response-docx final_revised_submission/Response_to_Reviewers.docx --response-pdf final_revised_submission/Response_to_Reviewers.pdf --report-path final_revised_submission/Automated_Verification_Report.md
 ```
 
+To confirm that every finding of the scientific integrity audit is resolved or disclosed in the current version:
+
+```bash
+python scripts/verify_corrected_state.py
+```
+
+`scripts/verify_scientific_integrity_audit.py` is kept as the historical record of the original defects. It passes only on the pre-correction snapshot (commit `909b395`), where CI runs it.
+
 > *Note on Pretrained Model Weights:* `BugAssigner` (`all-MiniLM-L6-v2`) and `TransformerBugClassifier` (`distilroberta-base`) load pretrained weights with `local_files_only=True` to avoid silent network downloads during offline benchmark runs. Pre-populate your local HuggingFace cache before running full training, or pass `--skip-transformer` to `scripts/run_all_experiments.py` to skip DistilRoBERTa fine-tuning.
 
 ---
