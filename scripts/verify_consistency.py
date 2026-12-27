@@ -292,8 +292,8 @@ def _audit_manuscript_pdf(pdf_path: pathlib.Path, label: str, is_highlighted: bo
     check("↑" in pdf_txt and "↓" in pdf_txt, f"[Group B] {label} visibly renders ↑ and ↓ glyphs")
     check("semantically orthogonal" not in compact_m, f"[Group B] No 'semantically orthogonal' in {label}")
     check("do not by themselves show improved ranking" in compact_m, f"[Group B] Has TreeSHAP caveat in {label}")
-    check("scale-dependent augmentation" in compact_m, f"[Group B] Has Section I scale-dependent SPW framing in {label}")
-    check("58.27%" in pdf_txt, f"[Group B] Has '58.27%' in {label}")
+    check("nostatisticallysignificantstandalonecvmrrgain" in re.sub(r"[^a-z0-9]", "", compact_m), f"[Group B] States the neutral SPW ablation finding in {label}")
+    check("59.66%" in pdf_txt, f"[Group B] Has corrected conditional Top-1 '59.66%' in {label}")
     for sname in ["run_all_experiments.py", "generate_latex_artifacts.py", "verify_consistency.py", "parse_msr2013.py", "base.py", "assigner.py"]:
         check(sname in compact_ns, f"[Group B] {label} mentions script {sname}")
     p_last = pages[-1].upper()
@@ -409,11 +409,12 @@ def audit_local_sources(source_dir: pathlib.Path | None) -> str:
         check(len(errs) == 0, f"[Group C] {log_name}: 0 LaTeX errors (found {len(errs)})")
         check(len(undef) == 0, f"[Group C] {log_name}: 0 undefined refs/cites (found {len(undef)})")
         if log_name == "main.log":
+            title_line = main_tex_txt[:main_tex_txt.find("\\maketitle")].count("\n") + 4
             prose_overfull = [
                 ln for ln in log
                 if (m := re.search(r"Overfull \\hbox \((\d+\.\d+)pt too wide\) in paragraph at lines (\d+)--(\d+)", ln))
                 and float(m.group(1)) > 5.0
-                and int(m.group(2)) > 170
+                and int(m.group(2)) > title_line  # title-block box comes from ieeeaccess.cls
             ]
             check(len(prose_overfull) == 0, f"[Group C] main.log: 0 prose Overfull \\hbox > 5pt (found {len(prose_overfull)})")
 

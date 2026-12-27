@@ -19,7 +19,7 @@ Automated bug assignment routes incoming issue reports to qualified developers i
 
 1. **Stage-1 Hybrid Candidate Retrieval (`K = 20`)**: Combines dense semantic similarity (`all-MiniLM-L6-v2` Sentence-BERT) and sparse lexical matching (`TF-IDF`) to retrieve the top-20 most relevant historical bugs and extract their resolving developers.
 2. **Semantic Prototype Weighting (SPW)**: Projects each bug report onto 6 domain-expert prototype embeddings (*experience*, *fix time/urgency*, *fix reliability*, *workload/low-priority capacity*, *module/domain expertise*, *historical similarity*) to capture semantic bug-type context.
-3. **Strictly-Prior Feature Engineering (19-dim)**: Constructs strictly chronological developer-profile, bug-developer interaction, severity, and SPW features using only bugs resolved prior to the query timestamp.
+3. **Strictly-Prior Feature Engineering (19-dim)**: Constructs strictly chronological developer-profile, bug-developer interaction, severity, and SPW features using only bugs resolved prior to the query timestamp (Eclipse: `Changed`-time proxy).
 4. **Stage-2 Learning-to-Rank Reranker**: Reranks the candidate developer pool using **XGBoost LambdaMART** (`rank:ndcg`).
 5. **Interpretability & Artifact Generation**: Computes **TreeSHAP** feature attributions and programmatically generates all manuscript tables (`tables/*.tex`) and figures (`figures/*.pdf`) directly from `results/canonical_results.json`.
 
@@ -62,12 +62,12 @@ Bug-Assignment/
 
 All four benchmark repositories are derived from the **MSR 2013 Bugzilla Mining Challenge** dataset (Lamkanfi et al., MSR 2013). Using `scripts/parse_msr2013.py`, raw records are filtered strictly to **`Resolution == FIXED`** and scrubbed of non-human/placeholder accounts (`"None"`, `*.bugs`, `inbox`, etc.).
 
-| Repository | Clean Bugs | Train / Test (Single Split) | Developers | Components | Singleton Dev % | Top-10 Dev Share | Stage-1 R@20 | In-Train UB | Date Range |
+| Repository | Eligible Bugs | Train / Test (Single Split) | Developers | Components | Singleton Dev % | Top-10 Dev Share | Stage-1 R@20 | In-Train UB | Date Range |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Eclipse IDE** | 9,562 | 9,362 / 200 | 187 | 23 | 22.99% | 66.94% | 49.00% | 78.50% | 2001-10-10 to 2016-08-26 |
-| **Mozilla Firefox** | 9,589 | 9,389 / 200 | 847 | 47 | 41.91% | 27.54% | 63.00% | 96.50% | 2001-06-04 to 2012-12-29 |
-| **Mozilla Core** | 50,840 | 50,640 / 200 | 2,000 | 176 | 35.30% | 16.35% | 53.50% | 97.00% | 1997-03-28 to 2012-12-30 |
-| **Thunderbird** | 2,909 | 2,709 / 200 | 339 | 21 | 47.79% | 53.11% | 63.50% | 90.50% | 2000-04-12 to 2012-12-18 |
+| **Eclipse IDE** | 9,562 | 9,362 / 200 | 187 | 23 | 22.99% | 66.94% | 45.50% | 78.50% | 2001-10-10 to 2016-08-26 |
+| **Mozilla Firefox** | 12,273 | 12,073 / 200 | 1,047 | 64 | 41.26% | 21.39% | 58.50% | 96.00% | 2002-08-08 to 2012-12-29 |
+| **Mozilla Core** | 44,046 | 43,846 / 200 | 1,808 | 295 | 34.07% | 16.07% | 50.00% | 96.50% | 1997-03-28 to 2012-12-30 |
+| **Thunderbird** | 2,773 | 2,573 / 200 | 346 | 23 | 48.84% | 52.61% | 59.50% | 89.00% | 2003-07-27 to 2012-12-19 |
 
 ---
 
@@ -79,34 +79,34 @@ All metrics below are taken verbatim from [`results/canonical_results.json`](res
 
 | Model | Eclipse IDE (Top-1 / MRR) | Mozilla Firefox (Top-1 / MRR) | Mozilla Core (Top-1 / MRR) | Thunderbird (Top-1 / MRR) |
 | :--- | :---: | :---: | :---: | :---: |
-| **Hybrid SPW + LTR (Proposed)** | **23.50% / 0.3339** | **31.50% / 0.4261** | **27.50% / 0.3606** | **37.00% / 0.4607** |
-| Hybrid SPW + LTR + Recency (22-dim) | 25.00% / 0.3441 | 36.00% / 0.4627 | 34.50% / 0.4164 | 34.00% / 0.4513 |
-| Stage-2 Cond. (Hybrid SPW + LTR, $d^* \in C_i$) | 47.96% / 0.6815 | 50.00% / 0.6763 | 51.40% / 0.6740 | 58.27% / 0.7255 |
-| WSM-SPW | 5.00% / 0.1846 | 18.00% / 0.2971 | 16.00% / 0.2831 | 24.50% / 0.3788 |
-| kNN Majority Voting | 18.50% / 0.2661 | 24.50% / 0.3648 | 23.00% / 0.3365 | 25.00% / 0.3594 |
-| SVM (Candidate Space) | 21.00% / 0.2848 | 23.50% / 0.3562 | 26.50% / 0.3430 | 23.50% / 0.3375 |
-| DistilRoBERTa (Dipongkor 2023, Cand. Space) | 17.50% / 0.2705 | 26.50% / 0.3610 | 21.00% / 0.3044 | 27.50% / 0.3873 |
-| Alkhazi et al. (2020) [TF-IDF Pool] | 30.50% / 0.3811 | 36.00% / 0.4355 | 36.00% / 0.4152 | 31.50% / 0.4295 |
+| **Hybrid SPW + LTR (Proposed)** | **22.00% / 0.3119** | **24.50% / 0.3795** | **22.00% / 0.3139** | **35.50% / 0.4465** |
+| Hybrid SPW + LTR + Recency (22-dim) | 26.50% / 0.3435 | 35.00% / 0.4455 | 30.50% / 0.3778 | 34.00% / 0.4422 |
+| WSM-SPW | 4.50% / 0.1703 | 13.00% / 0.2506 | 16.50% / 0.2592 | 24.00% / 0.3712 |
+| kNN Majority Voting | 18.00% / 0.2542 | 25.00% / 0.3580 | 21.00% / 0.2988 | 24.50% / 0.3513 |
+| SVM (Candidate Space) | 19.50% / 0.2623 | 21.50% / 0.3258 | 22.00% / 0.2906 | 25.00% / 0.3417 |
+| DistilRoBERTa (Dipongkor 2023, Cand. Space) | 16.50% / 0.2565 | 19.50% / 0.3022 | 17.00% / 0.2614 | 21.50% / 0.3127 |
+| Alkhazi et al. (2020) [TF-IDF Pool] | 30.00% / 0.3702 | 37.00% / 0.4459 | 30.00% / 0.3596 | 39.50% / 0.4745 |
+| Alkhazi et al. (2020) [Hybrid Pool] | 27.50% / 0.3483 | 37.50% / 0.4537 | 34.00% / 0.3957 | 39.50% / 0.4728 |
 
 ### 2. 5-Fold Expanding-Window Temporal Cross-Validation (Mean ± Std)
 
 | Model | Eclipse IDE (Top-1 / MRR) | Mozilla Firefox (Top-1 / MRR) | Mozilla Core (Top-1 / MRR) | Thunderbird (Top-1 / MRR) |
 | :--- | :---: | :---: | :---: | :---: |
-| **Hybrid SPW + LTR (Proposed)** | **37.78±8.13% / 0.4821±0.0729** | **17.58±6.57% / 0.2514±0.0865** | **21.28±4.29% / 0.3045±0.0393** | **24.14±8.50% / 0.3386±0.0807** |
-| Hybrid SPW + LTR + Recency (22-dim) | 34.73±4.50% / 0.4687±0.0492 | 18.29±8.04% / 0.2689±0.0935 | 25.20±2.30% / 0.3440±0.0241 | 24.14±5.77% / 0.3405±0.0679 |
-| WSM-SPW | 16.74±9.93% / 0.3051±0.0912 | 9.94±4.23% / 0.1898±0.0547 | 13.08±1.73% / 0.2267±0.0233 | 17.79±8.26% / 0.2839±0.0815 |
-| kNN Majority Voting | 26.23±6.87% / 0.3865±0.0707 | 14.20±5.01% / 0.2191±0.0735 | 17.24±3.23% / 0.2632±0.0347 | 19.59±6.07% / 0.2869±0.0580 |
-| SVM (Candidate Space) | 27.78±6.10% / 0.3931±0.0639 | 11.40±4.75% / 0.1898±0.0674 | 18.68±3.74% / 0.2705±0.0367 | 19.72±5.46% / 0.2826±0.0571 |
-| Alkhazi et al. (2020) [TF-IDF Pool] | 40.04±5.35% / 0.5036±0.0509 | 19.42±8.10% / 0.2644±0.0912 | 25.16±2.63% / 0.3199±0.0281 | 23.31±6.33% / 0.3194±0.0748 |
-
-> *Note:* DistilRoBERTa 5-fold CV was additionally evaluated on Thunderbird (`16.97±10.47%` Top-1, `0.2636±0.1004` MRR) under the CPU fine-tuning budget.
+| **Hybrid SPW + LTR (Proposed)** | **32.43±10.13% / 0.4254±0.0836** | **13.84±3.88% / 0.2160±0.0536** | **16.16±4.32% / 0.2334±0.0467** | **20.15±9.18% / 0.2787±0.0974** |
+| Hybrid SPW + LTR + Recency (22-dim) | 31.46±3.04% / 0.4230±0.0360 | 17.72±5.44% / 0.2517±0.0594 | 19.80±4.92% / 0.2648±0.0497 | 21.59±8.00% / 0.2942±0.0892 |
+| WSM-SPW | 15.35±8.92% / 0.2852±0.0868 | 8.48±2.60% / 0.1662±0.0298 | 9.72±2.78% / 0.1730±0.0379 | 17.10±5.88% / 0.2461±0.0712 |
+| kNN Majority Voting | 25.19±6.78% / 0.3591±0.0699 | 11.88±4.58% / 0.1896±0.0549 | 13.56±3.97% / 0.2017±0.0480 | 16.52±6.32% / 0.2359±0.0674 |
+| SVM (Candidate Space) | 23.77±4.31% / 0.3413±0.0558 | 8.68±3.30% / 0.1511±0.0468 | 12.84±4.87% / 0.1938±0.0545 | 15.65±6.77% / 0.2199±0.0651 |
+| Alkhazi et al. (2020) [TF-IDF Pool] | 37.32±6.54% / 0.4614±0.0565 | 17.04±4.22% / 0.2367±0.0447 | 19.60±4.35% / 0.2502±0.0484 | 22.17±4.27% / 0.2922±0.0625 |
+| Alkhazi et al. (2020) [Hybrid Pool] | 37.20±7.71% / 0.4606±0.0645 | 17.96±4.96% / 0.2549±0.0567 | 21.00±4.80% / 0.2719±0.0500 | 23.91±4.74% / 0.3059±0.0658 |
 
 ### Key Empirical Findings
 
-- **Consistent Gains Over Neural & Classical Baselines**: `Hybrid SPW + LTR` outperforms `WSM-SPW`, `kNN Majority Voting`, `SVM (Candidate Space)`, and `DistilRoBERTa (Candidate Space)` across all four repositories on the 200-bug single splits and in 5-fold temporal CV (with DistilRoBERTa evaluated in 5-fold CV on Thunderbird).
-- **Comparison with Alkhazi et al. (2020)**: `Hybrid SPW + LTR` achieves the highest Top-1 and MRR on **Thunderbird** (`37.00% / 0.4607` single-split; `24.14% / 0.3386` 5-fold CV) and higher Top-3/Top-5 on **Mozilla Firefox** (`51.50% / 58.00%` vs. `50.00% / 56.50%`), while Alkhazi et al. (2020) leads in Top-1 on Eclipse IDE, Mozilla Firefox, and Mozilla Core due to strong recency and activity-frequency weighting in TF-IDF candidate pools. Adding strictly-prior recency (`Hybrid SPW + LTR + Recency`) surpasses Alkhazi `[TF-IDF Pool]` in 5-fold CV MRR on Mozilla Core (`0.3440` vs. `0.3199`, `p_strat < 0.0001`) and Thunderbird (`0.3405` vs. `0.3194`, `p_strat = 0.0286`).
-- **SPW Ablation & Controls**: Under strict timestamp isolation (`t(h) < t(B_new)`), Category B bug–developer interactions drive the primary LTR ranking gains (`p_holm < 0.0001` on Eclipse, Firefox, and Core), while SPW exhibits `4.70×` above-null TreeSHAP interaction strength on Mozilla Core yet remains statistically neutral against `w/o SPW`, `PCA-6`, and `RandProj-6` in 5-fold CV on Eclipse, Core, and Thunderbird (and slightly trails on Firefox); raw prototype similarities $R_1\text{--}R_6$ outperform severity-weighted $W_1\text{--}W_6$ on Eclipse (`p_holm = 0.0100`).
-- **CPU-Only Inference Latency (`K = 20`)**: End-to-end mean latency per bug is `33.66 ms` (Thunderbird), `56.70 ms` (Mozilla Firefox), `56.04 ms` (Eclipse IDE), and `168.88 ms` (Mozilla Core).
+- **Leakage correction**: results were regenerated after removing completion-time leakage (C-1) and post-triage field leakage (C-2). They are lower than earlier versions of this repository; the earlier results are archived in `results/original_canonical_results_pre_c1_c2.json`. Eclipse IDE lacks opening-time histories and is evaluated only with a conservative `Changed`-time proxy.
+- **Baselines**: in 5-fold temporal CV, `Hybrid SPW + LTR` has significantly higher MRR than WSM, Popularity, kNN and SVM baselines on all four repositories (`p_holm <= 0.0028`).
+- **Comparison with Alkhazi et al. (2020)**: the recency-aware baseline outperforms recency-free `Hybrid SPW + LTR` on all four repositories. `Hybrid SPW + LTR + Recency` surpasses Alkhazi `[TF-IDF Pool]` in CV MRR on Firefox (`p_strat = 0.0051`) and Core (`p_strat = 0.0110`); Alkhazi `[Hybrid Pool]` remains the strongest model overall.
+- **SPW ablation**: Category B bug-developer interaction features drive the LTR gains (`p_holm < 0.0001` on Eclipse, Firefox and Core). SPW gives no statistically significant standalone CV MRR gain over `w/o SPW` or `PCA-6`, and trails `w/o SPW` on Eclipse (`p_holm = 0.0115`).
+- **CPU-only latency (`K = 20`)**: mean end-to-end latency per bug is `38.51 ms` (Thunderbird), `62.25 ms` (Eclipse IDE), `81.22 ms` (Firefox) and `183.21 ms` (Core).
 
 ---
 
