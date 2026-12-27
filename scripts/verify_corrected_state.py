@@ -170,6 +170,36 @@ def main() -> int:
     row = next((ln for ln in src("tables/tab_baselines.tex").splitlines() if "TF-IDF Pool" in ln and f"{tf['top3']:.2f}" in ln), "")
     check("Mod-6", "Eclipse Alkhazi Top-3/Top-5 in Table 7 match the results file", f"{tf['top5']:.2f}" in row)
 
+    # Bootstrap p-values: (b + 1) / (n + 1), never zero, and reported consistently
+    raw_p, holm_p = [], []
+
+    def collect(node) -> None:
+        if isinstance(node, dict):
+            if "p_value_two_tailed" in node:
+                raw_p.append(node["p_value_two_tailed"])
+                if "p_value_holm_two_tailed" in node:
+                    holm_p.append(node["p_value_holm_two_tailed"])
+            for v in node.values():
+                collect(v)
+    collect(data)
+    counts = [p * 10_001 for p in raw_p]
+    check("Stats", f"all {len(raw_p)} raw bootstrap p-values equal (b+1)/10,001",
+          min(counts) > 0.99 and all(abs(c - round(c)) < 0.02 for c in counts))
+    check("Stats", f"smallest Holm value is at least 8/10,001 ({min(holm_p):.4f})", min(holm_p) >= 0.0008)
+    tab14 = src("tables/tab_temporal_cv.tex")
+    check("Stats", "no '<0.0001' bootstrap p-values in the tables or manuscript prose",
+          "<0.0001" not in tab14 + src("tables/tab_ablation.tex") + src("tables/tab_cv_significance.tex")
+          and not re.search(r"p(holm|strat|boot)<0\.0001", ns) and "computedas(b+1)/(n+1)" in ns)
+    ref, bad_arrows, n_arrows = 0.0, 0, 0
+    for line in tab14.splitlines():
+        m = re.search(r"/ (?:\\textbf\{)?(\d\.\d{4})\$\\pm\$\d\.\d{4}\}? & (.*?) \\\\$", line)
+        if m and m.group(2) == "---":
+            ref = float(m.group(1))
+        elif m and "arrow" in m.group(2):
+            n_arrows += 1
+            bad_arrows += ("downarrow" in m.group(2)) != (float(m.group(1)) > ref)
+    check("Stats", f"all {n_arrows} Table 14 arrows agree with the MRR order", n_arrows > 30 and bad_arrows == 0)
+
     # Minor findings
     spans = []
     for d in DS_ORDER:

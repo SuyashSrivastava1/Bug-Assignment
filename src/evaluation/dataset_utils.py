@@ -201,6 +201,15 @@ def compute_ranking_metrics(
     }
 
 
+def finite_resampling_p(exceed: np.ndarray) -> float:
+    """
+    Monte Carlo p-value (b + 1) / (n + 1), where b of the n null resamples are at least
+    as extreme as the observed statistic. Unlike b / n it can never be zero, so the
+    smallest reportable raw p-value for n = 10,000 is 1/10,001 (about 0.0001).
+    """
+    return round((int(np.count_nonzero(exceed)) + 1) / (len(exceed) + 1), 6)
+
+
 def paired_bootstrap_test(
     rr_a: list[float],
     rr_b: list[float],
@@ -224,8 +233,8 @@ def paired_bootstrap_test(
         sample = rng.choice(centred, size=n, replace=True)
         boot_means[idx] = sample.mean()
 
-    p_one_tailed = float(np.mean(boot_means >= obs_diff)) if obs_diff >= 0 else float(np.mean(boot_means <= obs_diff))
-    p_two_tailed = float(np.mean(np.abs(boot_means) >= abs(obs_diff)))
+    p_one_tailed = finite_resampling_p(boot_means >= obs_diff if obs_diff >= 0 else boot_means <= obs_diff)
+    p_two_tailed = finite_resampling_p(np.abs(boot_means) >= abs(obs_diff))
 
     # 95% CI on observed difference
     obs_boot = np.empty(n_resamples, dtype=float)
@@ -237,8 +246,8 @@ def paired_bootstrap_test(
         "observed_mrr_diff": round(obs_diff, 4),
         "ci_95_low": round(float(ci_low), 4),
         "ci_95_high": round(float(ci_high), 4),
-        "p_value_one_tailed": round(p_one_tailed, 4),
-        "p_value_two_tailed": round(p_two_tailed, 4),
+        "p_value_one_tailed": p_one_tailed,
+        "p_value_two_tailed": p_two_tailed,
         "significant_at_0.05": bool(p_two_tailed < 0.05),
         "n_bugs": n,
         "n_resamples": n_resamples,
@@ -284,14 +293,14 @@ def paired_bootstrap_top1_and_mrr(
 
     def _summarize(obs: float, boot: np.ndarray, null: np.ndarray, decimals: int) -> dict:
         ci_low, ci_high = np.percentile(boot, [2.5, 97.5])
-        p_one = float(np.mean(null >= obs)) if obs >= 0 else float(np.mean(null <= obs))
-        p_two = float(np.mean(np.abs(null) >= abs(obs)))
+        p_one = finite_resampling_p(null >= obs if obs >= 0 else null <= obs)
+        p_two = finite_resampling_p(np.abs(null) >= abs(obs))
         return {
             "observed_diff": round(obs, decimals),
             "ci_95_low": round(float(ci_low), decimals),
             "ci_95_high": round(float(ci_high), decimals),
-            "p_value_one_tailed": round(p_one, 4),
-            "p_value_two_tailed": round(p_two, 4),
+            "p_value_one_tailed": p_one,
+            "p_value_two_tailed": p_two,
             "significant_at_0.05": bool(p_two < 0.05),
         }
 
@@ -446,14 +455,14 @@ def fold_stratified_paired_bootstrap_top1_and_mrr(
 
     def _summarize(obs: float, boot: np.ndarray, null: np.ndarray, decimals: int) -> dict:
         ci_low, ci_high = np.percentile(boot, [2.5, 97.5])
-        p_one = float(np.mean(null >= obs)) if obs >= 0 else float(np.mean(null <= obs))
-        p_two = float(np.mean(np.abs(null) >= abs(obs)))
+        p_one = finite_resampling_p(null >= obs if obs >= 0 else null <= obs)
+        p_two = finite_resampling_p(np.abs(null) >= abs(obs))
         return {
             "observed_diff": round(obs, decimals),
             "ci_95_low": round(float(ci_low), decimals),
             "ci_95_high": round(float(ci_high), decimals),
-            "p_value_one_tailed": round(p_one, 4),
-            "p_value_two_tailed": round(p_two, 4),
+            "p_value_one_tailed": p_one,
+            "p_value_two_tailed": p_two,
             "significant_at_0.05": bool(p_two < 0.05),
         }
 

@@ -1,5 +1,7 @@
 # Original (Pre-C-1/C-2) vs. Corrected (Strict C-1/C-2) Complete Numerical Comparison
 
+> **Later change:** this report describes the original corrected run, where bootstrap p-values were stored as `b / n`. They are now `(b + 1) / (n + 1)` (`scripts/apply_finite_resampling_correction.py`), so p-values here differ slightly from the manuscript and the checksums of regenerated files no longer apply. Effect sizes, confidence intervals and all conclusions at the 0.05 level are unchanged.
+
 **Manuscript ID:** Access-2026-58588  
 **Original Snapshot:** `results/original_canonical_results_pre_c1_c2.json`  
 **Corrected Snapshot:** `results/canonical_results.json`  

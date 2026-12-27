@@ -103,9 +103,9 @@ All metrics below are taken verbatim from [`results/canonical_results.json`](res
 ### Key Empirical Findings
 
 - **Leakage correction**: results were regenerated after removing completion-time leakage (C-1) and post-triage field leakage (C-2). They are lower than earlier versions of this repository; the earlier results are archived in `results/original_canonical_results_pre_c1_c2.json`. Eclipse IDE lacks opening-time histories and is evaluated only with a conservative `Changed`-time proxy.
-- **Baselines**: in 5-fold temporal CV, `Hybrid SPW + LTR` has significantly higher MRR than WSM, Popularity, kNN and SVM baselines on all four repositories (`p_holm <= 0.0028`).
-- **Comparison with Alkhazi et al. (2020)**: the recency-aware baseline outperforms recency-free `Hybrid SPW + LTR` on all four repositories. `Hybrid SPW + LTR + Recency` surpasses Alkhazi `[TF-IDF Pool]` in CV MRR on Firefox (`p_strat = 0.0051`) and Core (`p_strat = 0.0110`); Alkhazi `[Hybrid Pool]` remains the strongest model overall.
-- **SPW ablation**: Category B bug-developer interaction features drive the LTR gains (`p_holm < 0.0001` on Eclipse, Firefox and Core). SPW gives no statistically significant standalone CV MRR gain over `w/o SPW` or `PCA-6`, and trails `w/o SPW` on Eclipse (`p_holm = 0.0115`).
+- **Baselines**: in 5-fold temporal CV, `Hybrid SPW + LTR` has significantly higher MRR than WSM, Popularity, kNN and SVM baselines on all four repositories (`p_holm <= 0.0032`).
+- **Comparison with Alkhazi et al. (2020)**: the recency-aware baseline outperforms recency-free `Hybrid SPW + LTR` on all four repositories. `Hybrid SPW + LTR + Recency` surpasses Alkhazi `[TF-IDF Pool]` in CV MRR on Firefox (`p_strat = 0.0052`) and Core (`p_strat = 0.0111`); Alkhazi `[Hybrid Pool]` remains the strongest model overall.
+- **SPW ablation**: Category B bug-developer interaction features drive the LTR gains (`p_holm = 0.0008` on Eclipse, Firefox and Core). SPW gives no statistically significant standalone CV MRR gain over `w/o SPW` or `PCA-6`, and trails `w/o SPW` on Eclipse (`p_holm = 0.0120`).
 - **CPU-only latency (`K = 20`)**: mean end-to-end latency per bug is `38.51 ms` (Thunderbird), `62.25 ms` (Eclipse IDE), `81.22 ms` (Firefox) and `183.21 ms` (Core).
 
 ---

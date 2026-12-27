@@ -1,5 +1,7 @@
 # C-1 and C-2 Reproducibility and Provenance Report
 
+> **Later change:** this report describes the original corrected run, where bootstrap p-values were stored as `b / n`. They are now `(b + 1) / (n + 1)` (`scripts/apply_finite_resampling_correction.py`), so p-values here differ slightly from the manuscript and the checksums of regenerated files no longer apply. Effect sizes, confidence intervals and all conclusions at the 0.05 level are unchanged.
+
 **Manuscript ID:** Access-2026-58588  
 **Git Branch:** `scientific-corrections-critical-c1-c2`  
 **Parent Base Commit (`main`):** `909b395724294fb10c22fa00f504102c57eec883`  

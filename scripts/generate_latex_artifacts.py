@@ -617,7 +617,7 @@ def write_tab_temporal_cv(data: dict, tab_dir: Path) -> None:
     lines = [
         r"\begin{table*}[t]",
         r"\centering",
-        r"\caption{5-fold expanding-window temporal cross-validation results under strict C-1/C-2 isolation (Track~1 Mozilla strict vs.\ Track~2 Eclipse IDE$^{\ddagger}$ conservative CSV proxy): raw per-fold Top-1 (\%) / MRR, Mean $\pm$ Std, and two-tailed fold-stratified paired bootstrap ($n=10{,}000$) Holm--Bonferroni-adjusted MRR $p_{\mathrm{holm}}$ vs.\ Hybrid SPW + LTR ($\uparrow$: Hybrid SPW + LTR significantly outperforms the baseline; $\downarrow$: the baseline significantly outperforms Hybrid SPW + LTR; for +Recency, raw fold-stratified $p_{\mathrm{strat}}$ vs.\ recency-free Hybrid SPW + LTR is shown).}",
+        r"\caption{5-fold expanding-window temporal cross-validation results under strict C-1/C-2 isolation (Track~1 Mozilla strict vs.\ Track~2 Eclipse IDE$^{\ddagger}$ conservative CSV proxy): raw per-fold Top-1 (\%) / MRR, Mean $\pm$ Std, and two-tailed fold-stratified paired bootstrap ($n=10{,}000$) Holm--Bonferroni-adjusted MRR $p_{\mathrm{holm}}$ comparing recency-free Hybrid SPW + LTR with the model in each row. $\uparrow$: Hybrid SPW + LTR has significantly higher MRR than the row's model; $\downarrow$: the row's model has significantly higher MRR than Hybrid SPW + LTR (so $\downarrow$ on the +Recency rows means that adding recency improves MRR). The +Recency rows show the raw fold-stratified $p_{\mathrm{strat}}$.}",
         r"\label{tab:temporal_cv}",
         r"\renewcommand{\arraystretch}{1.08}",
         r"\resizebox{\textwidth}{!}{%",
@@ -665,9 +665,7 @@ def write_tab_temporal_cv(data: dict, tab_dir: Path) -> None:
                     pv_c = dm.get("p_value_holm_two_tailed", dm["p_value_two_tailed"])
                     dv_c = dm["observed_diff"]
                     arr_c = r"\uparrow" if dv_c > 0 else r"\downarrow"
-                    if pv_c < 0.0001:
-                        p_str = rf"$<0.0001\;{arr_c}$"
-                    elif pv_c < 0.05:
+                    if pv_c < 0.05:
                         p_str = rf"${pv_c:.4f}\;{arr_c}$"
                     else:
                         p_str = f"{pv_c:.4f}"
